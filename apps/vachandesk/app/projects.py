@@ -62,6 +62,7 @@ def view(project_id):
     store = g.store
     with tx(write=False):
         project, client, rows, billed = _load(store, project_id)
+        undo = items.billing_ids(store)
         questions = store.query(
             "SELECT q.* FROM questions q JOIN items i ON i.id=q.item_id "
             "WHERE q.workspace_id=:wid AND i.project_id=:pid", {"pid": project_id})
@@ -74,7 +75,7 @@ def view(project_id):
         entry = {"item": row, "state": items.view_state(row, later_of[row["id"]], now),
                  "billed": row["id"] in billed, "answered": row["id"] in answered,
                  "already": figures["already"].get(row["id"], 0),
-                 "refused": figures["refused"].get(row["id"]),
+                 "refused": figures["refused"].get(row["id"]), "undo": undo.get(row["id"]),
                  "counted": row["id"] in figures["counted_ids"]}
         if row["kind"] == "scope":
             scope = entry

@@ -186,6 +186,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
         client = store.get("clients", project["client_id"])
         rows = items.rows(store, project["id"])
         billed = items.billed(store)
+        undo = items.billing_ids(store).get(item_id)
         later = items.chain(store, item)
         record = store.find("approvals", item_id)
         cut = items.current_cut(store, item)
@@ -207,7 +208,8 @@ def _item_page(item_id, status=200, errors=None, values=None):
     return render_template(
         "item.html", item=item, project=project, client=client, state=state, offer=shown,
         record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
-        already=already, cut=cut, refused=refused,
+        already=already, cut=cut, refused=refused, undo=undo,
+        undo_refused=items.billing_ids(store).get(refused[0]) if refused else None,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
         events=events, errors=errors or {}, values=values or {}), status
 
@@ -350,15 +352,20 @@ def _came_from(item_id):
 
 @bp.post("/items/<int:item_id>/billed")
 def billed(item_id):
-    items.mark_billed(g.store, item_id)
-    auth.flash(f"flash.billed:{item_id}")
+    if items.mark_billed(g.store, item_id, request.form.get("owed")):
+        billing = items.billing_ids(g.store)[item_id]
+        auth.flash(f"flash.billed:{item_id}.{billing}")
+    else:
+        auth.flash("flash.amount_changed")
     return _came_from(item_id)
 
 
 @bp.post("/items/<int:item_id>/unbilled")
 def unbilled(item_id):
-    items.unbill(g.store, item_id)
-    auth.flash("flash.unbilled")
+    named = request.form.get("billing", "")
+    named = int(named) if named.isascii() and named.isdigit() and len(named) <= 18 else None
+    undone = items.unbill(g.store, item_id, named)
+    auth.flash("flash.unbilled" if undone else "flash.already_undone")
     return _came_from(item_id)
 
 

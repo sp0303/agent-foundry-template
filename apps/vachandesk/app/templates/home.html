@@ -17,6 +17,7 @@
   </p>
   {% for r in over %}
   <p class="billing-note"><a href="{{ url_for('extras.view', item_id=r.id) }}">{{ r.title }}</a>: {{ r.billing_note }}</p>
+  {% if r.billing %}{{ m.post(url_for('extras.unbilled', item_id=r.id), 'action.undo_billed', fields={'from': 'home', 'billing': r.billing}) }}{% endif %}
   {% endfor %}
   {% if headline_noted %}<p class="noted-mark">{{ t('home.noted_part', amount=rupees(headline_noted)) }}</p>{% endif %}
   {% if questions or waiting %}
@@ -83,7 +84,7 @@
       <span class="money">{{ rupees(r.price_paise) }}</span>
       {% if r.noted %}{{ m.noted_words() }}{% endif %}
       {% if r.billing_note %}<span class="billing-note">{{ r.billing_note }}</span>{% endif %}
-      {{ m.post(url_for('extras.billed', item_id=r.id), 'action.mark_billed', fields={'from': 'home'}) }}
+      {{ m.post(url_for('extras.billed', item_id=r.id), 'action.mark_billed', fields={'from': 'home', 'owed': r.price_paise}) }}
     </li>
   {% endfor %}
   </ul>

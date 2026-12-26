@@ -123,7 +123,7 @@ def test_dearer_confirmation_bills_only_the_difference(owner, late, revise):
     assert row["Amount (INR)"] == "1000.00" and row["Billing note"] == words
     owner.ok(owner.post(f"/items/{ask}/billed"))
     assert "All billed" in owner.text("/") and csv_rows(owner) == []
-    owner.ok(owner.post(f"/items/{ask}/unbilled"))
+    owner.ok(owner.undo(ask))
     assert "Not billed yet: ₹1,000" in owner.text(f"/projects/{project}")
 
 
@@ -143,7 +143,7 @@ def test_same_price_stays_billed_and_can_be_undone(owner):
     project, ask = confirmed(owner, "2000")
     assert "Not billed yet: ₹0" in owner.text(f"/projects/{project}") and csv_rows(owner) == []
     assert "Billed on" in owner.text(f"/items/{ask}")
-    owner.ok(owner.post(f"/items/{ask}/unbilled"))
+    owner.ok(owner.undo(ask))
     assert "Not billed yet: ₹2,000" in owner.text(f"/projects/{project}")
     assert "already billed" not in text_of(owner.get("/"))
 

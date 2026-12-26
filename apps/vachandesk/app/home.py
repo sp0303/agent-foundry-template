@@ -32,7 +32,7 @@ def approvals(store):
     return {a["item_id"]: a for a in store.query("SELECT * FROM approvals WHERE workspace_id=:wid")}
 
 
-def _row(project, item, records, owed, note, status=None):
+def _row(project, item, records, owed, note, status=None, billing=None):
     record = records.get(item["id"])
     noted = item["kind"] == "noted"
     return {
@@ -44,13 +44,14 @@ def _row(project, item, records, owed, note, status=None):
         "approved_by": "" if noted else record["approver_name"],
         "date": item["agreed_on"] if noted
                 else clock.local(record["approved_at"]).date().isoformat(),
-        "billing_note": note}
+        "billing_note": note, "billing": billing}
 
 
 def unbilled_rows(store, data, over=False):
     """The items behind the headline figure, oldest first. With `over`, the ones billed for more
     than was agreed: nothing is owed on them."""
     records = approvals(store)
+    named = items.billing_ids(store) if over else {}
     rows = []
     for project in data["projects"]:
         for item in project["figures"]["overbilled" if over else "unbilled_items"]:
@@ -64,7 +65,7 @@ def unbilled_rows(store, data, over=False):
                 owed = item["owed_paise"]
                 note = t("billing.already", amount=money.fmt(item["already_paise"])) \
                     if item["already_paise"] else ""
-            rows.append(_row(project, item, records, owed, note, status))
+            rows.append(_row(project, item, records, owed, note, status, named.get(item["id"])))
     return sorted(rows, key=lambda r: (r["date"], r["id"]))
 
 
@@ -83,13 +84,15 @@ def index():
     project_of = {p["id"]: p for p in data["projects"]}
 
     waiting, closed, open_ids, resend = [], [], {}, []
+    removed = {i["id"] for i in data["items"] if i["status"] == "removed"}
     for item in data["items"]:
         later = later_of[item["id"]]
         state = items.view_state(item, later, now)
         project = project_of[item["project_id"]]
         entry = {"item": item, "project": project, "client": project["client"], "state": state}
         # Closed by the cut itself: the link was live then, and the client is waiting on a new one.
-        if state in ("withdrawn", "updating") and cut.get(item["id"]) == item["closed_at"]:
+        if (state in ("withdrawn", "updating") and cut.get(item["id"]) == item["closed_at"]
+                and item["link_dropped_at"] is None and item["confirms_id"] not in removed):
             resend.append(entry)
         if state == "open":
             open_ids[item["id"]] = entry

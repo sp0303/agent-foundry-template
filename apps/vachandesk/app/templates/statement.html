@@ -30,9 +30,9 @@
       <tr>
         <td data-th="{{ t('statement.extra') }}">{{ r.title }}</td>
         <td data-th="{{ t('statement.by') }}">{{ r.name }}</td>
-        <td data-th="{{ t('statement.when') }}">{{ moment(r.at) }}</td>
+        <td data-th="{{ t('statement.when') }}" class="when">{{ moment(r.at) }}</td>
         <td data-th="{{ t('statement.days') }}" class="num">{{ r.extra_days }}</td>
-        <td data-th="{{ t('statement.amount') }}" class="num">{% if r.no_charge %}{{ t('statement.no_charge', value=rupees(r.value_paise)) }}{% else %}{{ rupees(r.price_paise) }}{% endif %}</td>
+        <td data-th="{{ t('statement.amount') }}" class="num">{% if r.no_charge %}<span class="words">{{ t('statement.no_charge', value=rupees(r.value_paise)) }}</span>{% else %}{{ rupees(r.price_paise) }}{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -50,7 +50,7 @@
       <tr>
         <td data-th="{{ t('statement.extra') }}">{{ r.title }}</td>
         <td data-th="{{ t('statement.status') }}">{{ t('noted.words_public', business=g.workspace.business_name) }}</td>
-        <td data-th="{{ t('statement.agreed_on') }}">{{ date_text(r.agreed_on) }}</td>
+        <td data-th="{{ t('statement.agreed_on') }}" class="when">{{ date_text(r.agreed_on) }}</td>
         <td data-th="{{ t('statement.days') }}" class="num">{{ r.extra_days }}</td>
         <td data-th="{{ t('statement.amount') }}" class="num">{{ rupees(r.price_paise) }}</td>
       </tr>

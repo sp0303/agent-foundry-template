@@ -145,7 +145,7 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 .tally dd.long { font-size: var(--text-m); }
 .tally .total dd.long { font-size: var(--text-l); }
 /* A figure never breaks across lines; words around it wrap instead. */
-.money, .figure, .figures b, .price b, .headline b { white-space: nowrap; overflow-wrap: normal; }
+.money, .figure, .figures b, .price b, .headline b, .sheet .num { white-space: nowrap; overflow-wrap: normal; }
 
 /* Stamp */
 .stamp {
@@ -220,8 +220,8 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 .sheet table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; }
 .sheet th, .sheet td { text-align: left; vertical-align: top; padding: var(--space-2) var(--space-2) var(--space-2) 0; border-bottom: var(--line) solid var(--rule); }
 .sheet thead th { border-bottom: var(--line-strong) solid var(--ink); font-size: var(--text-s); }
-.sheet th, .sheet td { overflow-wrap: break-word; }  /* does not squeeze a column to a letter */
-.sheet td:first-child { overflow-wrap: anywhere; }  /* long titles give way to the figures */
+.sheet { overflow-wrap: anywhere; }  /* emails and one-word names break; .num never does */
+.sheet .when, .sheet .words { overflow-wrap: normal; white-space: normal; }  /* only at spaces */
 .sheet .num { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
 .sheet-tally { max-width: 22rem; margin-left: auto; margin-bottom: var(--space-4); }
 

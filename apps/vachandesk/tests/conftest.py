@@ -155,6 +155,13 @@ class Owner:
         html = self.web.get(f"/items/{item_id}/share").get_data(as_text=True)
         return re.search(r'value="http://localhost:8000[^"]*?(/c/[a-z2-7]{26})"', html).group(1)
 
+    def undo(self, item_id, data=None, **kw):
+        """Press "Undo billed" on an item: its own billing, or else its note's."""
+        named = self.one("SELECT id FROM billings WHERE item_id=? OR item_id="
+                         "(SELECT confirms_id FROM items WHERE id=?) "
+                         "ORDER BY item_id<>? LIMIT 1", item_id, item_id, item_id)
+        return self.post(f"/items/{item_id}/unbilled", {"billing": str(named), **(data or {})}, **kw)
+
     def status(self, item_id):
         return self.one("SELECT status FROM items WHERE id=?", item_id)
 

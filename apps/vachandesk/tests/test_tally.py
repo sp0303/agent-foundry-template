@@ -110,8 +110,8 @@ def test_billed_and_undo(owner):
     assert "Marked as billed." in home and "Undo" in home and "All billed. Nice." in home
     assert owner.post(f"/items/{item}/billed").status_code == 303  # idempotent
     assert owner.one("SELECT COUNT(*) FROM billings") == 1
-    owner.post(f"/items/{item}/unbilled", {"from": "project"})
-    owner.post(f"/items/{item}/unbilled")
+    owner.undo(item, {"from": "project"})
+    owner.undo(item)
     assert "₹4,000 approved, not billed yet" in owner.text("/")
     waiting = owner.extra(project, title="W")
     assert owner.post(f"/items/{waiting}/billed").status_code == 409

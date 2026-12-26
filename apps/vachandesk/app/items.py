@@ -44,6 +44,18 @@ def billed(store):
     return found
 
 
+def billing_ids(store):
+    """{item id: the billing an "Undo billed" on it takes back}: its own, or else what was billed
+    on the note it confirms."""
+    found = {r["item_id"]: r["id"]
+             for r in store.query("SELECT item_id, id FROM billings WHERE workspace_id=:wid")}
+    for row in store.query(
+            "SELECT i.id AS item, b.id AS billing FROM items i JOIN billings b "
+            "ON b.item_id=i.confirms_id WHERE i.workspace_id=:wid AND i.status='approved'"):
+        found.setdefault(row["item"], row["billing"])
+    return found
+
+
 def successors(all_rows):
     return {r["replaces_id"]: r for r in all_rows if r["replaces_id"]}
 
@@ -160,6 +172,9 @@ def delete_draft(store, item_id):
         if item["status"] != "draft":
             raise Refused("error.not_draft")
         store.delete("items", item_id)
+        if item["replaces_id"] and item["replaces_id"] in dead(store):
+            # Deleting the replacement says this link is not going out again.
+            store.update("items", item["replaces_id"], {"link_dropped_at": clock.now()})
         return item
 
 
@@ -324,26 +339,40 @@ def remove_noted(store, note_id):
         store.update("items", note_id, {"status": "removed", "closed_at": now})
 
 
-def mark_billed(store, item_id):
+def mark_billed(store, item_id, owed=None):
+    """False, and nothing billed, when `owed` (what the button showed) is no longer what is owed."""
     with tx():
         item = store.get("items", item_id)
-        live = {i["id"] for i in tally.counted(rows(store, item["project_id"]))}
-        if item_id not in live or item["no_charge"]:
+        everything = rows(store, item["project_id"])
+        live = tally.counted(everything)
+        if item_id not in {i["id"] for i in live} or item["no_charge"]:
             raise Refused("error.not_billable")
-        if item_id not in billed(store):
+        done = billed(store)
+        if item_id not in done:
+            already = tally.already_billed(live, everything, done).get(item_id, 0)
+            if owed is not None and owed != str(item["price_paise"] - already):
+                return False
             now = clock.now()
             store.insert("billings", {"item_id": item_id, "billed_at": now})
             store.stamp_workspace("first_billed_at", now)
+        return True
 
 
-def unbill(store, item_id):
+def unbill(store, item_id, billing_id):
+    """Takes back one named billing. False when it has gone already."""
     with tx():
         item = store.get("items", item_id)
-        if store.find("billings", item_id):
-            store.delete("billings", item_id)
-        elif (item["status"] == "approved" and item["confirms_id"]
-              and store.find("billings", item["confirms_id"])):
-            store.delete("billings", item["confirms_id"])  # what was billed on the note
+        row = None
+        if billing_id is not None:
+            row = store.one("SELECT item_id FROM billings WHERE workspace_id=:wid AND id=:id",
+                            {"id": billing_id})
+        allowed = {item_id}
+        if item["status"] == "approved" and item["confirms_id"]:
+            allowed.add(item["confirms_id"])  # what was billed on the note
+        if not row or row["item_id"] not in allowed:
+            return False
+        store.delete("billings", row["item_id"])
+        return True
 
 
 def dead(store):

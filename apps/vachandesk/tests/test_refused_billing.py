@@ -46,7 +46,7 @@ def test_the_billed_money_stays_in_sight_and_out_of_the_total(owner):
 def test_it_goes_when_the_billing_is_undone_or_the_note_removed(owner, move):
     project, note, ask = refused(owner)
     assert f"/items/{note}/{move}" in owner.get(f"/items/{note}").get_data(as_text=True)
-    owner.ok(owner.post(f"/items/{note}/{move}"))
+    owner.ok(owner.undo(note) if move == "unbilled" else owner.post(f"/items/{note}/{move}"))
     assert shown_everywhere(owner, project, note, ask) == [False] * 4
     assert rows(owner) == []
     assert owner.one("SELECT COUNT(*) FROM billings") == 0

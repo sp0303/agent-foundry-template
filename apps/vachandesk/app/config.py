@@ -58,13 +58,14 @@ def _codes(text):
 def _plans(text):
     try:
         plans = json.loads(text)
-        assert "free" in plans
+        assert isinstance(plans, dict) and "free" in plans
         for limits in plans.values():
+            assert isinstance(limits, dict)
             limits.setdefault("clients", 200)
             limits.setdefault("versions", 50)
             for key in ("projects", "extras", "clients", "versions"):
                 assert type(limits[key]) is int and limits[key] >= 0
-    except (ValueError, TypeError, KeyError, AssertionError):
+    except (ValueError, KeyError, AssertionError, RecursionError):
         _bad("PLANS_JSON", 'must look like {"free":{"projects":50,"extras":1000}}')
     return plans
 

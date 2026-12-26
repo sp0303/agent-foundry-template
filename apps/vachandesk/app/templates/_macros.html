@@ -6,8 +6,10 @@
 <div class="banner banner--ok" role="status">
   <p>{{ t(message[0]) }}</p>
   {% if message[0] == 'flash.billed' %}
-  <form method="post" action="{{ url_for('extras.unbilled', item_id=message[1]|int) }}">
+  {% set named = message[1].split('.') %}
+  <form method="post" action="{{ url_for('extras.unbilled', item_id=named[0]|int) }}">
     {{ csrf() }}
+    <input type="hidden" name="billing" value="{{ named[1]|int }}">
     <input type="hidden" name="from" value="{{ {'home.index': 'home', 'projects.view': 'project'}.get(request.endpoint, 'item') }}">
     <button class="link-btn">{{ t('action.undo') }}</button>
   </form>

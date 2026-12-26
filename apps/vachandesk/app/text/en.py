@@ -64,6 +64,8 @@ TEXT = {
     "flash.removed": "Removed. It no longer counts.",
     "flash.billed": "Marked as billed.",
     "flash.unbilled": "Put back in the unbilled list.",
+    "flash.already_undone": "That was already undone. Nothing changed.",
+    "flash.amount_changed": "The amount changed since that page was loaded. Nothing was marked.",
     "flash.password": "Password changed. Other devices are signed out.",
 
     "error.summary": "Fix this first:",

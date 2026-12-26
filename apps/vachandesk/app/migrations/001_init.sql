@@ -88,6 +88,7 @@ CREATE TABLE items (
   closed_at INTEGER,
   decline_reason TEXT,
   nudged_at INTEGER,
+  link_dropped_at INTEGER,                      -- the owner deleted the replacement for a cut link
   UNIQUE (id, workspace_id),
   UNIQUE (workspace_id, form_key),
   CHECK ((kind = 'noted') = (status IN ('noted','removed'))),
@@ -135,7 +136,8 @@ CREATE TABLE questions (
 CREATE INDEX questions_item ON questions(item_id);
 CREATE INDEX questions_workspace ON questions(workspace_id, replied_at);
 CREATE TABLE billings (                         -- separate, so undoing it never touches the record
-  item_id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,         -- never reused: an undo names exactly one
+  item_id INTEGER NOT NULL UNIQUE,
   workspace_id INTEGER NOT NULL,
   billed_at INTEGER NOT NULL,
   FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE

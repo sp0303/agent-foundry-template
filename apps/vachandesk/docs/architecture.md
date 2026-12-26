@@ -125,6 +125,7 @@ CREATE TABLE items (
   closed_at INTEGER,
   decline_reason TEXT,
   nudged_at INTEGER,
+  link_dropped_at INTEGER,                      -- the owner deleted the replacement for a cut link
   UNIQUE (id, workspace_id),
   UNIQUE (workspace_id, form_key),
   CHECK ((kind = 'noted') = (status IN ('noted','removed'))),
@@ -172,7 +173,8 @@ CREATE TABLE questions (
 CREATE INDEX questions_item ON questions(item_id);
 CREATE INDEX questions_workspace ON questions(workspace_id, replied_at);
 CREATE TABLE billings (                         -- separate, so undoing it never touches the record
-  item_id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,         -- never reused: an undo names exactly one
+  item_id INTEGER NOT NULL UNIQUE,
   workspace_id INTEGER NOT NULL,
   billed_at INTEGER NOT NULL,
   FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
@@ -414,6 +416,11 @@ note's price, the confirmation counts as billed (`items.billed`; no second row).
 billed note, it leaves the total but the item, project, Home and CSV ("Client said no", amount 0.00) say "You billed ₹X for this, and the client
 said no" until the billing is undone or the note removed. Home, the project, the item
 page and the CSV (column "Billing note"; over-billed rows carry amount 0.00) show the same.
+**Stale and double presses.** An "Undo billed" form names the one billing it takes back (`billings.id`, never reused); if that has gone, nothing
+changes and it says so. A "Mark billed" form carries the amount it showed; if what is owed has changed since, nothing is marked. Undo is offered
+wherever a billing message appears.
+
+**Send these links again** (after a restore) drops an item once its new version is sent or its new draft deleted, or its note removed.
 
 **Dates.** A year is printed when it is not the current one or the two dates shown differ in year; approved pages and statements always
 print it. Project dates are from 2000-01-01 to about ten years ahead; arithmetic on stored dates clamps and never raises.
