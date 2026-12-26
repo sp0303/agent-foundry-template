@@ -1,4 +1,4 @@
-# Parchi: competitor watch
+# SmritiCare: competitor watch
 
 **Last checked: 2026-12-26 (baseline).** Update in place; log changes in section 6.
 
@@ -119,6 +119,6 @@ Pages to recheck (version, date, installs, rating, price, one-star reviews):
 
 **Do by hand first:** install Aumi Care and Ayu on an Indian phone and run one full visit.
 
-|Date | Competitor | What changed | Source | Effect on Parchi|
+|Date | Competitor | What changed | Source | Effect on SmritiCare|
 |---|---|---|---|---|
 |2026-12-26 | All | Baseline. No full loop found in India; Aumi closest | Section 2 | Lead with wrap-up and changes since last visit|

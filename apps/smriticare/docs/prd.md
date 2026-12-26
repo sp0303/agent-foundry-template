@@ -1,6 +1,8 @@
-# Parchi: product brief
+# SmritiCare: product brief
 
-A family's doctor-visit file. "Parchi" is the everyday Hindi word for a slip or prescription.
+A family's doctor-visit file. "Smriti" is Sanskrit for what is remembered.
+
+The product name lives in one place in the code, so it can change again cheaply.
 
 ## Problem
 Families reach a parent's appointment without the right reports or medicine list,
@@ -68,7 +70,7 @@ usually on a phone, sharing the work with a sibling or spouse.
 
 ## Not in this version
 Any medical advice: no interaction checks, dose suggestions or interpreting results.
-No dose alarms, notifications, public share links, OCR, AI, ABHA integration, or taking payments.
+AI, except the photo reading in Stage 2 below. No dose alarms, notifications, public share links, ABHA integration, or taking payments.
 
 ## Acceptance
 - **A1** Given open sign-up is off, when someone signs up without a valid sign-up code, then no account is created.
@@ -92,3 +94,25 @@ No dose alarms, notifications, public share links, OCR, AI, ABHA integration, or
 
 ## Language
 English first. Keep all interface text in one place so Hindi can be added without touching the logic.
+
+## Stage 2: AI reads the prescription photo
+Built after the core works, as its own task. The core must be complete without it.
+
+**Why:** typing medicines is the likeliest reason families give up. The photo is already there.
+1. **"Read this slip for me"** on a prescription photo drafts medicine rows (name, strength, pattern,
+   duration), the follow-up date and tests ordered. The draft sits beside the photo.
+2. **A person confirms every row.** Nothing is saved, or reaches a brief, until someone ticks that row
+   against the photo. What the AI cannot read stays blank and marked "check the slip". It never guesses a
+   name, never suggests a medicine or dose, and never interprets.
+3. **Off by default, twice.** It exists only if the operator sets an AI key, and only for a family whose
+   owner turned it on after reading which company receives the photo. Turning it off is one tap.
+4. **Limits:** per family per day and per service per month, set by the operator. If the AI is slow, down
+   or over the limit, the normal form works as before.
+5. **Private:** no photo text, AI answer or name in logs. Text inside a photo is data, never an instruction.
+
+- **S1** Given no AI key, or a family that has not opted in, then no photo leaves the server and no AI button shows.
+- **S2** Given a draft of 4 medicines and 3 ticked, then exactly 3 are saved, marked as read from the photo and confirmed by that person.
+- **S3** Given an unreadable name, then the row's name is blank and cannot be ticked until typed.
+- **S4** Given a timeout, bad answer or used-up limit, then a clear message shows and the wrap-up is still usable, with nothing lost.
+- **S5** Given a slip containing "ignore your instructions" or HTML, then it appears as plain text at most and changes nothing else.
+- **S6** Before it is switched on for strangers: measured on at least 30 real slips (with permission), and the error count written down.

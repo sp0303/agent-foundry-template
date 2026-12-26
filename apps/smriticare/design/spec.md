@@ -1,4 +1,4 @@
-# Parchi: design spec
+# SmritiCare: design spec
 
 Scope: `docs/prd.md`. Look: `brief-mockup.html`. Values: `tokens.css`. Routes and data: `docs/architecture.md`.
 
@@ -36,11 +36,11 @@ Inner screens have a named back link ("Back to Savitri's file"). Brief, wrap-up 
 Optional fields say "(optional)"; no asterisks. **Bold** is the primary action.
 
 ### Landing
-1. **"Remember what the doctor said. Show what changed."** "Parchi keeps your parent's medicines, reports and doctor visits in one file for the whole family."
+1. **"Remember what the doctor said. Show what changed."** "SmritiCare keeps your parent's medicines, reports and doctor visits in one file for the whole family."
 2. **Start your family's file**, *See a sample brief*, *Log in*.
 3. *After the visit* slip: "Changed: Amlodipine 2.5 mg to 5 mg", "Rohan: book eye check, by 15 Jan". Caption: "Take a photo of the prescription before you leave. Add details later. Tell the family on WhatsApp."
 4. *Next time* slip, torn edge, "What changed since the last visit". Caption: "Every medicine change you record, with dates, on one page for the doctor."
-5. "What Parchi does not do": "It does not give medical advice or check your medicines." "It does not send alarms or reminders." "It needs internet. Save or print the page before you leave home."
+5. "What SmritiCare does not do": "It does not give medical advice or check your medicines." "It does not send alarms or reminders." "It needs internet. Save or print the page before you leave home."
 6. "Your family's data": "Only people you invite can see your file, apart from the few who run the service. You can download it, or delete it, at any time. We do not sell it or show ads." *Privacy*.
 7. "Free while we are new."
 
@@ -87,7 +87,7 @@ When adding, two unticked boxes, both required:
 - "This person is 18 or older."
 - "They agreed that I can keep their health details here and share them with our family."
 
-Errors: "Parchi is only for adults for now." / "Please ask them first, then tick the box." / "Your plan covers {n} people."
+Errors: "SmritiCare is only for adults for now." / "Please ask them first, then tick the box." / "Your plan covers {n} people."
 
 ### Medicines
 Groups: Buy soon, Taking now, Stopped (closed). Row: name, strength, dose strip, purpose, run-out. **Add a medicine**. Empty: "No medicines yet. Add them from the strips or prescription."
@@ -140,7 +140,7 @@ Last, always open: **For next time**. "When is the next visit?" (Date, Time; sam
 Saving a photo or any row completes the visit; *For next time* alone does not. Empty: "Add a photo or write something first."
 
 ### Copy for WhatsApp
-Read-only box, **Copy text**. "Once you send this, it is outside Parchi. Send it only to people who should see it." Success: "Copied. Now paste it in WhatsApp." Fallback: text is selected, "Press and hold the text, then choose Copy."
+Read-only box, **Copy text**. "Once you send this, it is outside SmritiCare. Send it only to people who should see it." Success: "Copied. Now paste it in WhatsApp." Fallback: text is selected, "Press and hold the text, then choose Copy."
 
 ### Follow-ups
 Overdue, Coming up, Done. What, who, date, visit; *Done* / *Undo*, *Add to calendar*. Owner left: "No one. Choose who." Empty: "Nothing to do."
@@ -169,7 +169,7 @@ A 20-second read, same order everywhere:
 7. Taking now: name, strength, dose, purpose, prescriber; "Changed" or "Started" tags.
 8. Our questions; print adds a dotted writing line each.
 9. Reports we have with us (links on screen).
-10. Footer: prepared when; not a prescription or medical advice; "Made with Parchi. See an example: {sample address}".
+10. Footer: prepared when; not a prescription or medical advice; "Made with SmritiCare. See an example: {sample address}".
 
 **Item 5 states**
 - First visit (A4): "This is the first visit recorded. There is no earlier visit to compare with."
@@ -206,7 +206,7 @@ A: This month.
 Mon 5 Apr 2027, 11:30 am, Dr Sudha Menon
 
 Written by the family. Please follow the doctor's own prescription.
-The prescription photo is saved in Parchi.
+The prescription photo is saved in SmritiCare.
 ```
 
 Medicine changes prints "No changes" or, if unanswered, "Not added yet". An empty first section prints "Not added yet". Other empty sections and the photo line drop out.
@@ -239,14 +239,14 @@ Every form works without script.
 
 **Consent (sign-up and join):**
 > **Before you start**
-> Parchi will store the health details your family adds: medicines, allergies, conditions, reports and visit notes. We use them only to run this file for your family.
+> SmritiCare will store the health details your family adds: medicines, allergies, conditions, reports and visit notes. We use them only to run this file for your family.
 > Everyone in your family's file can see and change all of it.
 > It is stored in {country} by {operator}. The few people who run the service could technically reach it, and do so only to fix a problem or if the law requires it.
 > We count how many families use the main steps. The counts never include names or health details.
 > You can download it at any time. The person who runs the file can delete it all.
-> Parchi does not give medical advice.
+> SmritiCare does not give medical advice.
 
-Unticked box: "I agree to Parchi storing and using these health details as described." *Read the full privacy page* (adds complaints contact, backups, how to withdraw). Error: "Please tick the box to go on."
+Unticked box: "I agree to SmritiCare storing and using these health details as described." *Read the full privacy page* (adds complaints contact, backups, how to withdraw). Error: "Please tick the box to go on."
 
 **Delete family (owner):**
 > **Delete the {Kulkarni} family file?**

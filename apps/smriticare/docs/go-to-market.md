@@ -1,10 +1,10 @@
-# Parchi: go-to-market plan
+# SmritiCare: go-to-market plan
 
 *26 December 2026. Sources were read as search summaries, not full pages (page fetches were blocked). Confirm prices and law before acting. "Assumed" means my estimate, not data. US$1 = [₹93](https://www.deccanherald.com/business/markets/rupee-falls-21-paise-to-close-at-9300-against-us-dollar-4266321).*
 
 ## 1. Verdict
 
-Parchi is worth launching as a small, free service, but on these assumptions consumer subscriptions will not pay for the sponsor's time. Do not charge until 100 families have tried it and at least 40% prepare a second visit; then test ₹999 a year. If home-care agencies also refuse to pay, keep it as a low-cost public service or stop.
+SmritiCare is worth launching as a small, free service, but on these assumptions consumer subscriptions will not pay for the sponsor's time. Do not charge until 100 families have tried it and at least 40% prepare a second visit; then test ₹999 a year. If home-care agencies also refuse to pay, keep it as a low-cost public service or stop.
 
 ## 2. Who pays, and why
 
@@ -148,13 +148,13 @@ Nudges need consent. The product collects no phone or email, so the sponsor keep
 ## 9. Drafts
 
 **WhatsApp to friends**
-> Hi! I'm building Parchi, a free web tool that puts a parent's medicines, what changed, and your questions on one page for the doctor. Do you have a parent's appointment in the next two weeks? I'd like to set it up with you (45 min call) and hear what's bad about it. It gives no medical advice, and you can download or delete everything.
+> Hi! I'm building SmritiCare, a free web tool that puts a parent's medicines, what changed, and your questions on one page for the doctor. Do you have a parent's appointment in the next two weeks? I'd like to set it up with you (45 min call) and hear what's bad about it. It gives no medical advice, and you can download or delete everything.
 
 **Caregiver community** (with the admin's permission)
-> I make Parchi, so I'm biased. It's a free web tool for families: medicines, reports, questions, and one page for each doctor visit. No dose alarms, no medical advice. It's new and I want honest criticism. What do you carry to appointments now, and what gets forgotten? Message me for a link.
+> I make SmritiCare, so I'm biased. It's a free web tool for families: medicines, reports, questions, and one page for each doctor visit. No dose alarms, no medical advice. It's new and I want honest criticism. What do you carry to appointments now, and what gets forgotten? Message me for a link.
 
 **Clinic pitch**
-> Doctor, may I leave 50 cards at reception? Parchi is a free tool families use to bring one page: current medicines, changes since the last visit, and their questions. Your clinic installs nothing and shares no patient data with us. We pay no commission and ask for no endorsement. May I show you a sample and ask what is missing?
+> Doctor, may I leave 50 cards at reception? SmritiCare is a free tool families use to bring one page: current medicines, changes since the last visit, and their questions. Your clinic installs nothing and shares no patient data with us. We pay no commission and ask for no endorsement. May I show you a sample and ask what is missing?
 
 **Landing page**
 > **Walk in prepared. Walk out with nothing forgotten.**
