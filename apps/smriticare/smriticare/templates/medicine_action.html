@@ -28,8 +28,7 @@
       <button class="btn btn-main" type="submit">{{ t('medicine.mark_stopped') }}</button>
     {% else %}
       <p>{{ t('medicine.correct_note') }}</p>
-      {{ m.field('name', t('medicine.name'), values, errors, required=true) }}
-      {{ m.dose_fields('', values, errors) }}
+      {{ m.dose_fields('', values, errors, named=true, name_required=true) }}
       {{ m.field('purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
       {{ m.field('prescriber', t('medicine.prescriber'), values, errors, optional=true) }}
       {{ m.field('start_date', t('medicine.start_date'), values, errors, type='date', optional=true) }}

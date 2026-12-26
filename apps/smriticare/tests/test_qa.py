@@ -282,7 +282,7 @@ def test_two_doctors_with_one_name_are_never_merged_silently(owner, now):
     data = {"doctor": "new", "doctor_name": "Dr. Sharma", "specialty": "dentist", "visit_date": now.day(1),
             "form_key": "b" * 32}
     page = text(owner.ok(path, data, status=409))
-    assert "Same doctor?" in page and "heart" in page
+    assert "Same doctor?" in page and "Yes: Dr Sharma (heart)" in page
     assert owner.value("SELECT COUNT(*) FROM visits") == 1
     visit = owner.ok(path, {**data, "same_doctor": "different"}).headers["Location"]
     assert owner.value("SELECT COUNT(*) FROM doctors") == 2
@@ -430,3 +430,35 @@ def test_reopening_keeps_the_medicine_answer(owner, now):
     unchanged(owner, visit)
     owner.ok(f"/visits/{visit}/reopen")
     assert owner.value("SELECT medicines_reviewed FROM visits") == 1
+
+
+# --- dose entry is compact, and an empty column is not printed ----------------------
+
+def test_other_dose_sits_behind_a_disclosure_everywhere_doses_are_entered(owner, now):
+    person = owner.add_person()
+    medicine = owner.add_medicine(person, other="If needed")
+    plain = owner.add_medicine(person, "Amlo", morning="1")
+    visit = owner.add_visit(person, now.day())
+    second = owner.add_person("B")
+    pages = (f"/people/{person}/medicines/new", f"/medicines/{plain}/change", f"/medicines/{plain}/correct",
+             f"/visits/{visit}/wrap-up", f"/start/{second}/medicines")
+    for path in pages:
+        page = owner.page(path)
+        assert "Not a daily pattern?" in page, path
+        for block in re.findall(r"<div data-dose.*?</details>", page, re.S):
+            assert re.search(r"<details class=\"more\"[^>]*>.*name=\"[a-z0-9-]*other\"", block, re.S), path
+    assert '<details class="more">' in owner.page(f"/medicines/{plain}/change")
+    assert '<details class="more" open>' in owner.page(f"/medicines/{medicine}/change")
+    page = text(owner.ok(f"/people/{person}/medicines/new", {"name": "X", "morning": "1", "other": "daily"},
+                         status=400))
+    assert '<details class="more" open>' in page
+
+
+def test_the_for_column_is_left_out_when_every_row_is_empty(owner, now):
+    person = owner.add_person()
+    owner.add_medicine(person, "Amlo")
+    visit = owner.add_visit(person, now.day(1))
+    path = f"/visits/{visit}/brief"
+    assert "For, and who prescribed it" not in owner.page(path)
+    owner.add_medicine(person, "Telma", purpose="Pressure")
+    assert "For, and who prescribed it" in owner.page(path)

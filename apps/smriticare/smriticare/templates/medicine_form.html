@@ -9,9 +9,8 @@
   {{ m.errors_summary(errors) }}
   <form method="post" action="{{ url_for('medicines.new', person_id=person['id']) }}">
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
-    {{ m.field('name', t('medicine.name'), values, errors, required=true) }}
     {{ m.duplicate('dup', values, errors) }}
-    {{ m.dose_fields('', values, errors) }}
+    {{ m.dose_fields('', values, errors, named=true, name_required=true) }}
     {{ m.field('purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
     {{ m.field('prescriber', t('medicine.prescriber'), values, errors, optional=true, list='doctors') }}
     <datalist id="doctors">{% for name in prescribers %}<option value="{{ name }}">{% endfor %}</datalist>

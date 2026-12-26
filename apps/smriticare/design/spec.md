@@ -92,7 +92,7 @@ Errors: "SmritiCare is only for adults for now." / "Please ask them first, then 
 ### Medicines
 Groups: Buy soon, Taking now, Stopped (closed). Row: name, strength, dose strip, purpose, run-out. **Add a medicine**. Empty: "No medicines yet. Add them from the strips or prescription."
 
-**Add:** Name of medicine; Strength; When it is taken: Morning, Afternoon, Night steppers or *Other* text ("If needed"); Units per day (filled from the pattern, editable); What it is for; Prescribed by; Started on; Tablets left and Counted on. Only name is required. **Save**, *Save and add another*
+**Add:** Name of medicine and Strength on one row; Morning, Afternoon, Night boxes side by side; behind *Not a daily pattern?* (a disclosure, open when it holds something or has an error): *Other* text ("If needed") and Units per day (filled from the pattern, editable); What it is for; Prescribed by; Started on; Tablets left and Counted on. Only name is required. **Save**, *Save and add another*
 
 **Medicine page:** dose, run-out, history, four actions:
 - *Dose or strength changed*: new values, Date, Reason, Changed by. "This will show on the next brief."
@@ -100,7 +100,9 @@ Groups: Buy soon, Taking now, Stopped (closed). Row: name, strength, dose strip,
 - *Fix a typing mistake*: "Only if it was entered wrongly. It will not show as a change." History keeps it as a correction.
 - *Count again*: one number, today's date filled. **Save count**
 
-Run-out: "Runs out 5 Jan 2027. Enough up to 4 Jan. Worked out from your count on 26 Dec."
+Run-out: "Runs out 5 Jan 2027. Enough up to 4 Jan. This is an estimate from the stock on 26 Dec; doses taken only when needed are not counted."
+
+**Already on the list:** "Already on the list. Same medicine?" with a box "Add it as a second entry anyway". Same everywhere medicines are added.
 
 ### Questions
 "What do you want to ask?" **Add question**. Then Open, then Answered. Empty: "Add questions as you think of them. They go on the next brief."
@@ -111,6 +113,7 @@ Errors: "This file is too big. The limit is 10 MB. Nothing was saved." / "We can
 
 ### Visit
 Doctor, Date; optional Specialty, Place, Time, Reason, What to tell the doctor ("New problems, readings at home"). **Save visit**
+A typed new name beside a chosen doctor is an error. A name that matches a doctor with another specialty or place asks "Same doctor?": *Yes: name (specialty, place)* or *No, a different doctor*. When editing a visit that has medicine changes, under Date: "Medicine changes recorded with this visit move with it."
 Before: details, *Add to calendar*, questions and report tick boxes under "Going on the brief", **Open the brief**, *After the visit*. After: prescription photo, wrap-up, then the earlier brief content.
 
 **Add to calendar** (visits, follow-ups) downloads a file. "Your calendar app can remind you. If the date changes, add it again and delete the old one." Visit entry: "Visit: Dr Sudha Menon", place, time (all-day if none). No patient name, reason or medicines, because calendars show on lock screens. Follow-up entry: its task, all-day; "The task will show in your calendar."
@@ -136,6 +139,8 @@ Last, always open: **For next time**. "When is the next visit?" (Date, Time; sam
 *Nothing more to add* clears the Home prompt; it does not answer row 2.
 
 **State 3:** "Saved. Everyone in the family can see this." **Copy for WhatsApp**, *Edit*.
+
+A camera photo and a chosen file are both kept. An answer someone else already saved is shown with their name; yours stays in the box; save again to replace theirs.
 
 Saving a photo or any row completes the visit; *For next time* alone does not. Empty: "Add a photo or write something first."
 
@@ -166,7 +171,7 @@ A 20-second read, same order everywhere:
 4. Conditions.
 5. **What changed since the last visit**: the loudest heading. Last visit's date and doctor, then Stopped, Started, Changed items, newest first: old and new dose, date, reason.
 6. What we want to tell you.
-7. Taking now: name, strength, dose, purpose, prescriber; "Changed" or "Started" tags.
+7. Taking now: name, strength, dose, purpose, prescriber; "Changed" or "Started" tags. The "For, and who prescribed it" column is left out when every row is empty. A dose whose pattern does not state units shows them: "after breakfast (0.5 a day)".
 8. Our questions; print adds a dotted writing line each.
 9. Reports we have with us (links on screen).
 10. Footer: prepared when; not a prescription or medical advice; "Made with SmritiCare. See an example: {sample address}".
@@ -180,7 +185,7 @@ Other empty sections are left out, except "No medicines recorded".
 
 **Screen:** one column; from 44rem, 5 and 6 pair up, as do 8 and 9. Above: **Print or save as PDF**, *Copy for WhatsApp*, *Change what is in it*.
 **Print:** A4, margins 11 by 13mm, 10pt body, 9pt smallest, pure black; photocopies stay readable. Overflow goes to page 2; never cut or shrink.
-**WhatsApp:** layout in the mockup. Strip asterisks, underscores, tildes and backticks from user text.
+**WhatsApp:** layout in the mockup. Replace asterisks, underscores, tildes and backticks in user text with look-alikes; never drop a character.
 
 ### Wrap-up text (A16)
 
@@ -222,7 +227,8 @@ Medicine changes prints "No changes" or, if unanswered, "Not added yet". An empt
 |Button|Primary, second (outline), quiet (underlined), danger; hover, focus, sending|
 |Field|Label above, hint, error below; default, focus, error|
 |Dose strip|Cells labelled Morning, Afternoon, Night; or free text|
-|Stepper|Minus, number input, plus|
+|Stepper|Minus, number input, plus. Three in one row; minus and plus hidden when the row is narrow (number keyboard instead); one under another at very large text|
+|Changed-meanwhile notice|"{Name} changed this after you opened it. Nothing was saved." Lists each changed field, now saved and typed. Form keeps what was typed; save again or leave|
 |Change item|Pen mark plus verb|
 |Tag|Changed, Started, Stopped, Overdue, Due today, Buy soon|
 |Photo picker|Empty, chosen, sending, saved, failed|

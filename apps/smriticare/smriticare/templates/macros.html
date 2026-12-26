@@ -64,21 +64,35 @@
 </div>
 {% endmacro %}
 
-{% macro dose_fields(prefix, values, errors, units=true) %}
-<div data-dose>
-{{ field(prefix ~ 'strength', t('medicine.strength'), values, errors, optional=true, hint=t('medicine.strength_hint')) }}
+{# Morning, afternoon and night side by side. Anything else sits behind a disclosure that
+   works without JavaScript and is open whenever it holds something or has an error. #}
+{% macro dose_fields(prefix, values, errors, units=true, named=false, name_required=false) %}
+{% set slots = values.get(prefix ~ 'morning') or values.get(prefix ~ 'afternoon') or values.get(prefix ~ 'night') %}
+{% set more = values.get(prefix ~ 'other') or errors.get(prefix ~ 'other') or errors.get(prefix ~ 'units') or (units and values.get(prefix ~ 'units') and not slots) %}
+<div data-dose class="dose-entry">
+<div class="name-strength">
+  {% if named %}{{ field(prefix ~ 'name', t('medicine.name'), values, errors, required=name_required) }}{% endif %}
+  <div class="field strength{% if errors.get(prefix ~ 'strength') %} has-error{% endif %}">
+    <label for="f-{{ prefix }}strength">{{ t('medicine.strength') }}</label>
+    <input id="f-{{ prefix }}strength" name="{{ prefix }}strength" type="text" value="{{ values.get(prefix ~ 'strength', '') }}" maxlength="120" placeholder="{{ t('medicine.strength_hint') }}"{{ described(prefix ~ 'strength', errors, none) }}>
+    {{ hints(prefix ~ 'strength', errors, none) }}
+  </div>
+</div>
 <fieldset>
-  <legend>{{ t('medicine.when') }} <span class="opt">{{ t('common.optional') }}</span></legend>
+  <legend class="visually-hidden">{{ t('medicine.when') }} {{ t('common.optional') }}</legend>
   <div class="steps">
     {{ stepper(prefix ~ 'morning', t('dose.morning'), values, errors) }}
     {{ stepper(prefix ~ 'afternoon', t('dose.afternoon'), values, errors) }}
     {{ stepper(prefix ~ 'night', t('dose.night'), values, errors) }}
   </div>
-  {{ field(prefix ~ 'other', t('medicine.other'), values, errors, hint=t('medicine.other_hint')) }}
 </fieldset>
-{% if units %}
-{{ field(prefix ~ 'units', t('medicine.units'), values, errors, optional=true, hint=t('medicine.units_hint'), mode='decimal', maxlength=7) }}
-{% endif %}
+<details class="more"{% if more %} open{% endif %}>
+  <summary class="quiet">{{ t('medicine.not_daily') }}</summary>
+  {{ field(prefix ~ 'other', t('medicine.other'), values, errors, hint=t('medicine.other_hint')) }}
+  {% if units %}
+  {{ field(prefix ~ 'units', t('medicine.units'), values, errors, optional=true, hint=t('medicine.units_hint'), mode='decimal', maxlength=7) }}
+  {% endif %}
+</details>
 </div>
 {% endmacro %}
 
@@ -148,7 +162,7 @@
   <legend>{{ t('doctor.same_title') }}</legend>
   <p>{{ t('doctor.same_text', name=choice['name']) }}</p>
   {% for d in choice['matches'] %}
-  <label class="tick"><input type="radio" name="same_doctor" value="{{ d['id'] }}" required> <span>{{ t('doctor.same_yes', name=d['label']) }}</span></label>
+  <label class="tick"><input type="radio" name="same_doctor" value="{{ d['id'] }}" required> <span>{{ t('doctor.same_yes', name=d['name']) }}{% if d['specialty'] or d['place'] %} ({{ [d['specialty'], d['place']]|select|join(', ') }}){% endif %}</span></label>
   {% endfor %}
   <label class="tick"><input type="radio" name="same_doctor" value="different"> <span>{{ t('doctor.same_no') }}</span></label>
 </fieldset>

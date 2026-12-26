@@ -269,6 +269,14 @@ CREATE INDEX follow_ups_visit ON follow_ups(visit_id);
 | Birth year | 1900 to this year − 18 (adults only) |
 | Units per day; stock | 0.01-100; 0-10,000; at most 3 decimals |
 
+Migration 002 adds the one later table:
+
+```sql
+CREATE TABLE edits (family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, row_id INTEGER NOT NULL, by_name TEXT NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (family_id, kind, row_id));    -- who last saved a shared record (5.12)
+```
+
 ## 4. Routes
 
 Paths sit under the optional URL prefix. "User" = any logged-in member. Every id is looked up inside the caller's
@@ -355,21 +363,27 @@ always both in one transaction.
 - **changed:** strength, pattern or units must differ, else 400. "Changed by", if filled, becomes the prescriber.
 - **stopped:** the reason is prompted, not required. To restart, add the medicine again.
 - **corrected, stop_undone, voided:** dated today. Name, purpose and start date change only by `correct`.
+  A correction is not a change (5.2). History keeps the original.
 - **Dates:** a change or stop is ≤ today and ≥ the start date and the latest remaining change or stop.
   A corrected start date is ≤ today and ≤ the first later change.
 - **Stale forms:** change, stop and correct forms carry the medicine's latest event id; if it has moved on, answer 409
-  with the present values, so relatives cannot overwrite each other unnoticed.
+  saying who changed it (5.12). What was typed is kept, and fields left alone show the present values (dose fields as one group).
 - **Pattern and units:** if the pattern is 3 or 4 numbers joined by `-` (`1-0-1`, `0.5-0-0.5-0`), units per day equal their
   sum: blank is filled in, a mismatch is a 400. Any other pattern is free text.
 - **Stock on a change:** new strength clears the stock (old tablets no longer match). If only units changed and
   `stock_date ≤ change date`, set stock to `max(0, stock − old_units × days between)` and `stock_date` to the change
-  date. A correction leaves stock alone.
+  date, counting as-needed use (no units) as zero. The run-out date is labelled an estimate. A correction leaves stock alone.
+- **Already on the list:** adding a medicine whose normalised name (5.2) matches a current one is a 409 with "Already on the
+  list. Same medicine?" and a box to add it anyway. This holds on the add page, in the wrap-up and in first steps.
 
 ### 5.2 Doctors, and changes since the last visit
 
-**One doctor, one row.** Visit forms offer the family's known doctors as a list plus "someone new" with a name box. A new name reuses an existing
+**One doctor, one row; two doctors with one name stay two.** Visit forms offer the family's known doctors as a list plus "someone new" with a name box. A new name reuses an existing
 doctor if `name_key` matches: casefold, turn punctuation into spaces, drop a leading `dr`, `doctor` or `डॉ`, collapse spaces. "Dr. Menon" and
-"menon" match; "Sudha Menon" does not, so `/doctors/<id>/edit` can merge two rows (move the visits, delete the empty row). Specialty and place
+"menon" match; "Sudha Menon" does not, so `/doctors/<id>/edit` can merge two rows (move the visits, delete the empty row). If the typed
+specialty or place differs from the matching doctor's latest, or several doctors match and no typed detail picks one, the page asks
+"Same doctor?" (409) and saves nothing until answered. A different doctor gets `name_key` `menon#2` and so on, and is listed with
+specialty or place. A visit form that picks a doctor from the list and also carries a different typed name is a 400. Specialty and place
 are kept per visit and prefilled from that doctor's latest visit. Whenever a visit's doctor changes or a visit is deleted, delete doctors left without visits.
 
 **The visit compared with (`V`)**, for the brief of planned visit `B`, among the person's completed visits, latest by
@@ -384,7 +398,8 @@ are kept per visit and prefilled from that doctor's latest visit. Whenever a vis
 ```
 started      append Started(date = medicines.start_date, to = values);          cur = values
 changed      append Changed(date, reason, from = cur, to = values);             cur = values
-corrected    cur = values; set .to of the latest Started/Changed entry = values
+corrected    for each corrected field (strength; pattern with units): walk entries backwards, writing the new value
+             into them, and stop after the entry that last really changed that field (only its .to).  cur = values
 stopped      append Stopped(date, reason, from = cur)
 stop_undone  drop the latest Stopped entry
 ```
@@ -397,6 +412,10 @@ else:                       keep if date is known and date >= V.visit_date
 ```
 
 So a change dated on V's day but not recorded in V's wrap-up is kept. List every kept entry, not the net effect, newest first.
+
+Where the pattern does not state units per day ("after breakfast"), units are shown with it: "after breakfast (0.5 a day)".
+Correcting a visit's date moves the events (and start dates) recorded in that visit whose date equals the old visit date; the
+form says so.
 
 **Warning:** for each of the person's completed visits, with any doctor, dated on or after V and with `medicines_reviewed = 0`, warn that its medicine
 changes have not been added and the list may be out of date. It stands above any known changes.
@@ -423,7 +442,8 @@ data, so only planned visits have one. It holds:
   the kept entries;
 - all open questions, oldest first; chosen reports (date, title, type); prepared date and time.
 
-Text output strips `* _ ~` and backticks from user text. It sits in a read-only textarea; a button copies it, or selects it if
+Text output replaces `* _ ~` and backticks in user text with look-alikes (`∗ ˍ ∼ ˋ`) that WhatsApp does not format; no
+character is dropped. The "For, and who prescribed it" column is left out when every row is empty. It sits in a read-only textarea; a button copies it, or selects it if
 copying is unavailable. No `wa.me` link: that puts health data in a URL. Nothing is ever cut to fit.
 
 **Sample:** `/sample` renders the same template from a fixed fictional dict, dated relative to today. It never touches the database.
@@ -447,10 +467,10 @@ Each part except `next` and `finish` also completes the visit in the same transa
 
 | Part | Does |
 |---|---|
-| `photo` | Section 7 upload; report of type `prescription`, titled from doctor and date, visit's date, `visit_id` set. Repeat for more photos |
+| `photo` | Section 7 upload; report of type `prescription`, titled from doctor and date, visit's date, `visit_id` set. A camera photo and a chosen file are both kept; if either is refused, neither is. Repeat for more photos |
 | `said` | Sets `doctor_said`. The form carries a hash of the text it showed; if that changed, 409 showing both texts |
 | `medicines` | "No changes", or changes, stops and additions through `medicines.py` with this `visit_id`, dated to the visit; all or nothing. Sets `medicines_reviewed=1`. If 5.1 refuses the date, the row comes back with a date field. New medicines default to this doctor |
-| `answers` | Sets answer, `answered_visit_id`, `answered_at` for non-blank boxes whose question is still open; the rest stay open |
+| `answers` | Sets answer, `answered_visit_id`, `answered_at` for non-blank boxes. If someone already saved a different answer, 409 naming them, nothing saved; the box keeps yours, and saving again replaces theirs (or empty it to keep it). The same words are ignored |
 | `follow-ups` | Adds rows; who defaults to me |
 | `next` | Optional next visit (same doctor by default; specialty and place carried over) and optional open question |
 | `finish` | Sets `details_done=1`; on a visit that is still planned, 400 |
@@ -539,6 +559,14 @@ cross-family link impossible. Related records named in a form must also match th
 A restore brings back old sessions, invites, members and passwords. The operator runs `end-sessions` (deletes all sessions and
 unused invites) and repeats later removals, resets and deletions; the logs show their route and family number. The 2027 rules may
 require keeping some data longer: get legal advice before strangers sign up. It may change this table.
+
+### 5.12 No silent overwrites
+
+Edit forms for person, visit, report, question, follow-up, doctor and stock count carry `base`, the values as opened. Saving
+compares, inside the write transaction: if the record holds neither `base` nor what was submitted (or `base` is missing), answer
+409, save nothing, say who changed what (table `edits`, migration 002: last saver per record), keep what was typed, show the
+present values in untouched fields, and let the person save again or leave. Medicine forms use the latest event id (5.1),
+"What the doctor said" a hash of the text, answers the rule in 5.6. All work without JavaScript. `edits` is part of the export.
 
 ## 6. Time and language
 
@@ -658,6 +686,7 @@ and one throttle: the README must say so.
 | Removed users are deleted | Disabled flag | Less personal data kept; the login name becomes free |
 | Wrap-up saved in parts | One form, one transaction | Survives weak signal; a visit can be half recorded, hence the brief's warning |
 | Doctors matched by exact normalised name, merged by hand | Fuzzy matching | Never joins two real doctors by guess; a misspelling needs a merge |
+| Last saver kept in `edits` (migration 002); form carries its opening values | A version column on every table | One small table; names who changed what. Not a full edit history |
 | Text in one Python dict | gettext | No build step or tools; no translation workflow |
 | Counts as stamps on the family | Event log | No activity trail is kept; deleted families leave the counts |
 | `medicine_events.source` from the start | Adding it with Stage 2 | Every row says where it came from, history included; one unused value for now |

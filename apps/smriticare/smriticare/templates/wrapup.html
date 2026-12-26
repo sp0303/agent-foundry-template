@@ -111,9 +111,8 @@
         {% if i < 3 or typed %}
         <details class="repeat" data-row{% if typed %} open{% endif %}>
           <summary>{{ t('wrap.new_number', n=i + 1) }}</summary>
-          {{ m.field(p ~ 'name', t('medicine.name'), values, errors) }}
           {{ m.duplicate(p ~ 'dup', values, errors) }}
-          {{ m.dose_fields(p, values, errors) }}
+          {{ m.dose_fields(p, values, errors, named=true) }}
           {{ m.field(p ~ 'purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
         </details>
         {% endif %}

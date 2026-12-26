@@ -121,11 +121,23 @@ dt { color: var(--ink-2); font-size: var(--text-s); }
 .row > .dose { font-size: var(--text-l); }
 .nowrap { white-space: nowrap; }
 ul:not([class]) { padding-left: 1.2rem; }
-.steps { display: flex; flex-direction: column; gap: var(--space-2); }
-.step label { display: block; font-weight: var(--weight-normal); }
-.step-row { display: flex; gap: var(--space-2); }
-.step-row input { text-align: center; flex: 1; min-width: 0; }
+.dose-entry { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.name-strength { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
+.name-strength > .field:not(.strength) { flex: 2 1 9em; }
+.name-strength > .strength { flex: 1 1 5.5em; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); align-items: start; }
+.step { min-width: 0; }
+.step label { display: block; font-weight: var(--weight-normal); overflow-wrap: anywhere; }
+.step-row { display: flex; gap: var(--space-1); }
+.step-row input:not([type=checkbox]):not([type=radio]) { text-align: center; flex: 1; min-width: 0; padding-left: var(--space-1); padding-right: var(--space-1); }
 .step-btn { flex: none; width: var(--target); min-height: var(--target); font-size: var(--text-l); color: var(--pen); background: var(--slip); border: var(--line-strong) solid var(--pen); border-radius: var(--radius-control); cursor: pointer; }
+/* Narrow: the boxes alone, with the number keyboard. Very large text: one under another. */
+@container (max-width: 29.9em) { .step-row .step-btn.step-btn { display: none; } }
+@container (max-width: 15em) { .steps { grid-template-columns: 1fr; } }
+details.more > summary { padding: 0; }
+details.more > * + * { margin-top: var(--space-2); }
+.repeat.repeat > * + * { margin-top: var(--space-2); }
+.repeat { gap: var(--space-2); }
 
 /* wrap-up */
 .picker { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -192,8 +204,6 @@ table.plain th, table.plain td { text-align: left; vertical-align: top; padding:
   .sheet { padding: 2rem 2.25rem 1.5rem; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
   .pair-asks { grid-template-columns: 3fr 2fr; }
-  .steps { flex-direction: row; }
-  .steps .step { flex: 1; }
 }
 
 /* bottom bar; a left rail on wide screens */
