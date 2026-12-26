@@ -23,12 +23,20 @@ def safe_cell(value):
     return value
 
 
+def _writer(out):
+    return csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+
+
+def _cells(row):
+    return [safe_cell("" if cell is None else cell) for cell in row]
+
+
 def to_csv(header, rows):
     out = io.StringIO()
-    writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+    writer = _writer(out)
     writer.writerow(header)
     for row in rows:
-        writer.writerow([safe_cell("" if cell is None else cell) for cell in row])
+        writer.writerow(_cells(row))
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
@@ -47,22 +55,41 @@ def _clean(row):
     return {k: v for k, v in row.items() if k not in LEFT_OUT}
 
 
-def archive(store):
-    """A ZIP with data.json and one CSV per table. Call inside a read transaction."""
-    tables = {"workspaces": [_clean(store.workspace())]}
-    columns = {}
-    for table, order in EXPORTED.items():
-        rows = store.query(f"SELECT * FROM {table} WHERE workspace_id=:wid ORDER BY {order}")
-        tables[table] = [_clean(r) for r in rows]
-    for table in tables:
-        columns[table] = [name for name in _columns(store, table) if name not in LEFT_OUT]
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as bundle:
-        bundle.writestr("data.json", json.dumps(tables, ensure_ascii=False, indent=2))
-        for table, rows in tables.items():
-            bundle.writestr(f"csv/{table}.csv",
-                            to_csv(columns[table], [[r[c] for c in columns[table]] for r in rows]))
-    return out.getvalue()
+def _rows(store, table):
+    """One row at a time, so a large download is never held in memory."""
+    if table == "workspaces":
+        yield _clean(store.workspace())
+        return
+    for row in store.each(
+            f"SELECT * FROM {table} WHERE workspace_id=:wid ORDER BY {EXPORTED[table]}"):
+        yield _clean(row)
+
+
+def _write_json(out, store, tables):
+    out.write("{")
+    for n, table in enumerate(tables):
+        out.write(("," if n else "") + f"\n{json.dumps(table)}: [")
+        for m, row in enumerate(_rows(store, table)):
+            out.write(("," if m else "") + "\n" + json.dumps(row, ensure_ascii=False, indent=2))
+        out.write("\n]")
+    out.write("\n}\n")
+
+
+def archive(store, target):
+    """Write a ZIP with data.json and one CSV per table. Call inside a read transaction."""
+    tables = ["workspaces", *EXPORTED]
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as bundle:
+        with bundle.open("data.json", "w") as raw, io.TextIOWrapper(raw, "utf-8", newline="") as out:
+            _write_json(out, store, tables)
+        for table in tables:
+            names = [name for name in _columns(store, table) if name not in LEFT_OUT]
+            with bundle.open(f"csv/{table}.csv", "w") as raw, \
+                    io.TextIOWrapper(raw, "utf-8", newline="") as out:
+                out.write("\ufeff")
+                writer = _writer(out)
+                writer.writerow(names)
+                for row in _rows(store, table):
+                    writer.writerow(_cells(row[name] for name in names))
 
 
 def _columns(store, table):

@@ -1,5 +1,8 @@
 """Business details, password, recovery code, download and deletion."""
+import fcntl
 import logging
+import os
+import tempfile
 
 from flask import (Blueprint, Response, current_app, g, redirect, render_template, request,
                    url_for)
@@ -63,7 +66,8 @@ def setup():
 
 def _settings_page(values, errors, status=200):
     store = g.store
-    used = {"projects": store.one("SELECT COUNT(*) AS n FROM projects WHERE workspace_id=:wid")["n"],
+    used = {"clients": store.one("SELECT COUNT(*) AS n FROM clients WHERE workspace_id=:wid")["n"],
+            "projects": store.one("SELECT COUNT(*) AS n FROM projects WHERE workspace_id=:wid")["n"],
             "extras": items.count_extras(store)}
     return render_template("settings.html", values=values, errors=errors, used=used,
                            limits=limits(store), plan=g.workspace["plan"],
@@ -122,11 +126,31 @@ def recovery_code():
 
 @bp.get("/settings/export")
 def download():
-    with tx(write=False):
-        body = export.archive(g.store)
+    data_dir = current_app.config["DATA_DIR"]
+    # A file lock, so it holds across worker processes. It lasts until the response is sent.
+    lock = open(os.path.join(data_dir, f"export-{g.store.workspace_id}.lock"), "ab")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise items.Refused("error.export.busy", 429) from None
+    out = tempfile.TemporaryFile(dir=data_dir)  # already unlinked; the system removes it
+    try:
+        with tx(write=False):
+            export.archive(g.store, out)
+        size = out.tell()
+        out.seek(0)
+    except BaseException:
+        out.close()
+        lock.close()
+        raise
     name = f"my-data-{clock.today().isoformat()}.zip"
-    return Response(body, mimetype="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    response = Response(iter(lambda: out.read(65536), b""), mimetype="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"',
+                                 "Content-Length": str(size)})
+    response.call_on_close(out.close)
+    response.call_on_close(lock.close)
+    return response
 
 
 @bp.route("/settings/delete", methods=["GET", "POST"])

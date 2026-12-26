@@ -60,7 +60,9 @@ def _plans(text):
         plans = json.loads(text)
         assert "free" in plans
         for limits in plans.values():
-            for key in ("projects", "extras"):
+            limits.setdefault("clients", 200)
+            limits.setdefault("versions", 50)
+            for key in ("projects", "extras", "clients", "versions"):
                 assert type(limits[key]) is int and limits[key] >= 0
     except (ValueError, TypeError, KeyError, AssertionError):
         _bad("PLANS_JSON", 'must look like {"free":{"projects":50,"extras":1000}}')

@@ -106,8 +106,7 @@ def new():
             else:
                 items.check_extra_limit(store, settings.limits(store))
                 if project_id is None:
-                    client_id = store.insert("clients",
-                                             {**client_values, "created_at": clock.now()})
+                    client_id = clients.new_client(store, client_values)
                     project_id = clients.new_project(store, client_id, project_values)
                 project = store.get("projects", project_id)
                 item_id = items.create_draft(store, project, fields, form_key)
@@ -300,7 +299,7 @@ def withdraw(item_id):
 
 @bp.post("/items/<int:item_id>/revise")
 def revise(item_id):
-    new_id = items.revise(g.store, item_id)
+    new_id = items.revise(g.store, item_id, settings.limits(g.store))
     return redirect(url_for("extras.edit", item_id=new_id), 303)
 
 
@@ -313,7 +312,7 @@ def delete(item_id):
 
 @bp.post("/items/<int:item_id>/confirm")
 def confirm(item_id):
-    new_id = items.confirm(g.store, item_id)
+    new_id = items.confirm(g.store, item_id, settings.limits(g.store))
     return redirect(url_for("extras.view", item_id=new_id), 303)
 
 

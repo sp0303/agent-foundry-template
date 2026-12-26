@@ -3,7 +3,7 @@ import json
 
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
-from . import auth, clients, clock, forms, items, tally
+from . import auth, clients, clock, forms, items, settings, tally
 from .db import tx
 from .items import Refused
 
@@ -66,13 +66,12 @@ def view(project_id):
             "SELECT q.* FROM questions q JOIN items i ON i.id=q.item_id "
             "WHERE q.workspace_id=:wid AND i.project_id=:pid", {"pid": project_id})
     figures = tally.project(project["agreed_paise"], project["delivery_date"], rows, billed)
-    by_replaces = items.successors(rows)
+    later_of = items.later_by_id(rows)
     now = clock.now()
     answered = tally.answered_notes(rows)
     extras, scope = [], None
     for row in rows:
-        later = items.later_versions(row, by_replaces)
-        entry = {"item": row, "state": items.view_state(row, later, now),
+        entry = {"item": row, "state": items.view_state(row, later_of[row["id"]], now),
                  "billed": row["id"] in billed, "answered": row["id"] in answered,
                  "already": figures["already"].get(row["id"], 0),
                  "counted": row["id"] in figures["counted_ids"]}
@@ -121,7 +120,7 @@ def edit(project_id):
 
 @bp.post("/projects/<int:project_id>/scope")
 def scope(project_id):
-    item_id = items.send_scope(g.store, project_id)
+    item_id = items.send_scope(g.store, project_id, settings.limits(g.store))
     return redirect(url_for("extras.share", item_id=item_id), 303)
 
 

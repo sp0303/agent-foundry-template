@@ -64,6 +64,13 @@ class WorkspaceStore:
         bound = {**(params or {}), "wid": self.workspace_id}
         return [dict(row) for row in self.conn.execute(sql, bound)]
 
+    def each(self, sql, params=None):
+        """Like query, one row at a time."""
+        if ":wid" not in sql:
+            raise ValueError("query must be scoped with :wid")
+        for row in self.conn.execute(sql, {**(params or {}), "wid": self.workspace_id}):
+            yield dict(row)
+
     def one(self, sql, params=None):
         rows = self.query(sql, params)
         return rows[0] if rows else None

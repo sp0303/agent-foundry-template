@@ -74,12 +74,12 @@ def index():
         over = unbilled_rows(store, data, over=True)
         questions = store.query(
             "SELECT * FROM questions WHERE workspace_id=:wid AND reply IS NULL ORDER BY asked_at, id")
-    by_replaces = items.successors(data["items"])
+    later_of = items.later_by_id(data["items"])
     project_of = {p["id"]: p for p in data["projects"]}
 
     waiting, closed, open_ids = [], [], {}
     for item in data["items"]:
-        later = items.later_versions(item, by_replaces)
+        later = later_of[item["id"]]
         state = items.view_state(item, later, now)
         project = project_of[item["project_id"]]
         entry = {"item": item, "project": project, "client": project["client"], "state": state}

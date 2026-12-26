@@ -32,6 +32,14 @@ def read_project(form, title_field="title", price_field="agreed_price", full=Tru
     return values
 
 
+def new_client(store, values):
+    """Inside the caller's transaction."""
+    count = store.one("SELECT COUNT(*) AS n FROM clients WHERE workspace_id=:wid")["n"]
+    if count >= settings.limits(store)["clients"]:
+        raise Refused("error.plan.clients")
+    return store.insert("clients", {**values, "created_at": clock.now()})
+
+
 def new_project(store, client_id, values):
     """Inside the caller's transaction."""
     count = store.one("SELECT COUNT(*) AS n FROM projects WHERE workspace_id=:wid")["n"]
@@ -67,8 +75,13 @@ def new():
     values = read_client(form)
     if form.errors:
         return _client_form(None, request.form, form.errors, 400)
-    with tx():
-        client_id = g.store.insert("clients", {**values, "created_at": clock.now()})
+    try:
+        with tx():
+            client_id = new_client(g.store, values)
+    except Refused as refused:
+        if not refused.over_limit:
+            raise
+        return _client_form(None, request.form, {"plan": refused.key}, refused.status)
     auth.flash("flash.client_saved")
     return redirect(url_for("clients.view", client_id=client_id), 303)
 

@@ -173,8 +173,8 @@ def test_plan_limits(make_app):
     owner.noted(project)
     response = owner.post("/extras/new", {"project": str(project), "title": "t", "price": "1"})
     assert response.status_code == 409 and "limit for extras" in text_of(response)
-    owner.ok(owner.post(f"/items/{first}/revise"))  # a new version ignores the limit
-    assert "3 of 2 extras used" in owner.text("/settings")
+    assert owner.post(f"/items/{first}/revise").status_code == 409  # versions count too
+    assert "2 of 2 extras used" in owner.text("/settings")
 
 
 def test_gst_change_reaches_only_untouched_projects(owner):

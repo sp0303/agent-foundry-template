@@ -48,23 +48,29 @@ def successors(all_rows):
     return {r["replaces_id"]: r for r in all_rows if r["replaces_id"]}
 
 
-def later_versions(item, by_replaces):
-    found = []
-    while item["id"] in by_replaces:
-        item = by_replaces[item["id"]]
-        found.append(item)
+def later_by_id(all_rows):
+    """{id: the later versions that decide its state}: at most one that was sent and one that was
+    not, worked out for every row in a single pass."""
+    by_replaces = successors(all_rows)
+    found = {}
+    for row in sorted(all_rows, key=lambda r: r["id"], reverse=True):  # later versions first
+        after = by_replaces.get(row["id"])
+        if after is None:
+            found[row["id"]] = []
+            continue
+        kept = {v["sent_at"] is None: v for v in found[after["id"]] + [after]}
+        found[row["id"]] = list(kept.values())
     return found
 
 
 def chain(store, item):
     """Every version after this one, oldest first."""
-    found = []
-    while True:
-        item = store.one("SELECT * FROM items WHERE workspace_id=:wid AND replaces_id=:id",
-                         {"id": item["id"]})
-        if item is None:
-            return found
-        found.append(item)
+    return store.query(
+        "WITH RECURSIVE after(id) AS ("
+        " SELECT id FROM items WHERE workspace_id=:wid AND replaces_id=:id"
+        " UNION ALL SELECT i.id FROM items i JOIN after a ON i.replaces_id=a.id) "
+        "SELECT * FROM items WHERE workspace_id=:wid AND id IN after ORDER BY id",
+        {"id": item["id"]})
 
 
 def view_state(item, later, now):
@@ -99,6 +105,11 @@ def count_extras(store):
 def check_extra_limit(store, plan):
     if count_extras(store) >= plan["extras"]:
         raise Refused("error.plan.extras")
+
+
+def check_version_limit(previous, plan):
+    if previous["version"] >= plan["versions"]:
+        raise Refused("error.plan.versions")
 
 
 # ---- drafts and sending (callers hold the transaction) -----------------------
@@ -152,7 +163,7 @@ def delete_draft(store, item_id):
         return item
 
 
-def send_scope(store, project_id):
+def send_scope(store, project_id, plan):
     """Send the starting scope; an open one is reused. Returns the item id."""
     with tx():
         project = store.get("projects", project_id)
@@ -166,6 +177,8 @@ def send_scope(store, project_id):
             if now < previous["expires_at"]:
                 return previous["id"]
             store.update("items", previous["id"], {"status": "withdrawn", "closed_at": now})
+        if previous:
+            check_version_limit(previous, plan)
         today = clock.today()
         item_id = create_draft(
             store, project,
@@ -238,7 +251,7 @@ def withdraw(store, item_id):
             raise Refused("error.not_open")
 
 
-def revise(store, item_id):
+def revise(store, item_id, plan):
     """A new draft version. An open one is withdrawn in the same step."""
     with tx():
         item = store.get("items", item_id)
@@ -247,6 +260,8 @@ def revise(store, item_id):
             raise Refused("error.said_yes")
         if item["kind"] != "extra" or item["status"] == "draft" or chain(store, item):
             raise Refused("error.no_revise")
+        check_version_limit(item, plan)
+        check_extra_limit(store, plan)
         if item["status"] == "sent":
             _withdraw(store, item_id, now)  # an expired one stays as it is
         project = store.get("projects", item["project_id"])
@@ -269,7 +284,7 @@ def confirmations(store, note_id):
                        {"id": note_id})
 
 
-def confirm(store, note_id):
+def confirm(store, note_id, plan):
     """A draft asking the client to confirm a noted extra."""
     with tx():
         note = store.get("items", note_id)
@@ -277,6 +292,7 @@ def confirm(store, note_id):
             raise Refused("error.not_noted")
         if confirmations(store, note_id):
             raise Refused("error.asked_already")
+        check_extra_limit(store, plan)
         project = store.get("projects", note["project_id"])
         wording = {name: note[name] for name in ("title", "details", "price_paise", "extra_days")}
         wording["valid_until"] = date.fromordinal(clock.today().toordinal() + 7).isoformat()
