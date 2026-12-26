@@ -1,4 +1,4 @@
-# Pakka: go-to-market plan
+# VachanDesk: go-to-market plan
 
 *26 December 2026. Web sources were read as search summaries, not full pages. Confirm prices and law before acting. "Assumed" means my estimate, not data. "Competitor watch" means `competitors.md`.*
 
@@ -8,7 +8,7 @@
 
 - The client approval link is offered free by [SignedScope](https://signedscope.com/), [Wesorder](https://wesorder.com/) and [Taleef](https://taleeftech.com/products/changelink/) (limits in the competitor watch).
 - I found no proof that any Indian freelancer or agency will pay for this.
-- A WhatsApp "yes" [can already form a contract, per legal commentary](https://restthecase.com/knowledge-bank/business-and-compliance/are-whatsapp-agreements-legally-valid-in-india). So do not sell Pakka as legal protection.
+- A WhatsApp "yes" [can already form a contract, per legal commentary](https://restthecase.com/knowledge-bank/business-and-compliance/are-whatsapp-agreements-legally-valid-in-india). So do not sell VachanDesk as legal protection.
 
 **What might be paid for:** a money tally across clients (extras agreed, given away, not yet billed), not the link. A spreadsheet can also do it, so this is a hypothesis.
 
@@ -58,8 +58,8 @@ Pain evidence is thin: [92% of agency leaders had been asked for out-of-scope wo
 |---|---|
 | Rival free tiers cap volume | WhatsApp "ok" feels enough |
 | Hand-onboarding Indian agencies | Zoho, Refrens or Trackdr copy the tally |
-| Client pages show Pakka to other businesses | Owners fear a formal link annoys clients |
-| Hindi later | Name: [Pakka Limited](https://nsearchives.nseindia.com/corporate/PAKKA_07082024204242_EGM_NOTICE_DISCLOSURE_06082024.pdf) is a listed company and [other PAKKA marks exist](https://www.registerkaro.in/trademark-search/pakka-7889955); software class unchecked |
+| Client pages show VachanDesk to other businesses | Owners fear a formal link annoys clients |
+| Hindi later | Name: [VachanDesk Limited](https://nsearchives.nseindia.com/corporate/PAKKA_07082024204242_EGM_NOTICE_DISCLOSURE_06082024.pdf) is a listed company and [other PAKKA marks exist](https://www.registerkaro.in/trademark-search/vachandesk-7889955); software class unchecked |
 
 ## 5. Costs (₹)
 
@@ -150,13 +150,13 @@ Send by hand to known contacts or published business addresses. No bulk WhatsApp
 
 **Cold email**
 > Subject: Extra work you haven't billed
-> Hi, I'm planning Pakka, a tool for small web agencies to get a yes with a price before doing extra work, and see what is still unbilled. It is not ready. Could I ask you five questions for 15 minutes? If it is not a problem for you, that is useful to know too.
+> Hi, I'm planning VachanDesk, a tool for small web agencies to get a yes with a price before doing extra work, and see what is still unbilled. It is not ready. Could I ask you five questions for 15 minutes? If it is not a problem for you, that is useful to know too.
 
 **Community post** (with the admin's permission)
-> I'm building Pakka, so I'm biased. Agencies: how do you track extra work a client asked for: WhatsApp, a sheet, Zoho, Refrens, or nothing? Has any of it gone unbilled recently? Free approval-link tools already exist; I want to know whether anything is still missing.
+> I'm building VachanDesk, so I'm biased. Agencies: how do you track extra work a client asked for: WhatsApp, a sheet, Zoho, Refrens, or nothing? Has any of it gone unbilled recently? Free approval-link tools already exist; I want to know whether anything is still missing.
 
 **Prepayment ask**
-> You counted [number] extras last month, worth about ₹[amount] not billed. Pakka will keep that tally. Founding year: ₹2,999, one payment. It is not built yet; I aim to give you access by [date]. If I miss that date, or fewer than 5 agencies sign up, I refund you in full.
+> You counted [number] extras last month, worth about ₹[amount] not billed. VachanDesk will keep that tally. Founding year: ₹2,999, one payment. It is not built yet; I aim to give you access by [date]. If I miss that date, or fewer than 5 agencies sign up, I refund you in full.
 
 ## 10. This week's test (no app needed)
 

@@ -1,6 +1,9 @@
-# Pakka: product brief
+# VachanDesk: product brief
 
-Get a clear yes before doing extra work. "Pakka" is everyday Hindi for "confirmed".
+Get a clear yes before doing extra work. "Vachan" is Sanskrit for a word given. The stamp a
+client's yes leaves on the page still reads PAKKA, everyday Hindi for "confirmed".
+
+The product name lives in one place in the code, so it can change again cheaply.
 
 ## Problem
 "Just one small change" piles up unpaid because nobody agreed a price before the work

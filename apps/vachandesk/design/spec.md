@@ -1,4 +1,4 @@
-# Pakka design spec
+# VachanDesk design spec
 
 Companion files: `tokens.css`, `client-page-mockup.html`. Scope is `../docs/prd.md`. Routes and data belong to `docs/architecture.md`; screens are named here, not addressed.
 
@@ -8,13 +8,13 @@ A shop counter bill book. Each extra is a **chit** (white, torn foot). Money add
 
 **What we lead with** is the tally, not the approval link: money approved and not yet billed, each project's true total, and goodwill given away. Home, the Project page and the landing page open with it. The client page stays the best-made screen, but is not the sales pitch.
 
-Unlike Parchi: cool grey and violet, not green board and ballpoint blue; torn chits and large totals, not slips of rows; rounded chunky buttons.
+Unlike SmritiCare: cool grey and violet, not green board and ballpoint blue; torn chits and large totals, not slips of rows; rounded chunky buttons.
 
 Voice: a friendly person, not a contract. Say "yes", "extra", "total". Avoid "hereby", "terms", "authorise", "client portal".
 
 ## 1. Navigation
 
-Signed in: top bar with the wordmark "Pakka" and three items: **Home**, **Clients**, **Settings**. A primary button **New extra** sits in the bar on wide screens and fixed at the bottom on phones. No icons without words, no hamburger.
+Signed in: top bar with the wordmark "VachanDesk" and three items: **Home**, **Clients**, **Settings**. A primary button **New extra** sits in the bar on wide screens and fixed at the bottom on phones. No icons without words, no hamburger.
 
 Tree: Home / New extra / Extra page; Clients / Client page (freelancer view, titled with the client's name) / Project page / Statement; Settings.
 
@@ -54,7 +54,7 @@ Content order:
 5. Question thread, if any.
 6. Field **Your name**, hint "So there's no mix-up about who said yes." Primary **Yes, go ahead** (21px, weight 800: the strongest control text on the page). Beneath: "You're saying yes to ₹4,000 (excluding GST)."
 7. Secondary: **Ask a question**, **No, not this** (native `details`, work without JavaScript).
-8. Honest line, then "Pakka keeps a written note of what was agreed. No account needed. No payment here."
+8. Honest line, then "VachanDesk keeps a written note of what was agreed. No account needed. No payment here."
 
 If no date is set, omit the delivery row. If 0 days: "No change to delivery".
 
@@ -82,7 +82,7 @@ The totals on Approved show the figures as they were approved. Never show other 
 Nothing is recorded by opening the page: approve, decline and question are form posts only.
 
 ### 3.2 Landing
-1. Bar: Pakka, **Sign in**.
+1. Bar: VachanDesk, **Sign in**.
 2. h1 "Know what you haven't billed yet." Sub: "Every 'one small change', priced, agreed and added up. See each project's true total, and what you gave away free." Primary **Start free**.
 3. A sample tally, labelled "Example" (HTML, not an image): big marked **₹6,500** "approved, not billed yet"; "Sharma Foods website: agreed ₹50,000, now ₹56,500"; "Goodwill given away: ₹3,000".
 4. "Sound familiar?" three quotes: "Just one small change." "Can you add one more page?" "We never agreed to that."

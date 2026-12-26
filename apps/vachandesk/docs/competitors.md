@@ -1,11 +1,11 @@
-# Pakka: competitor watch
+# VachanDesk: competitor watch
 
 **Last checked: 2026-12-26 (baseline).** Update in place; log changes in section 6.
 
 **Evidence limits.** Page fetches were blocked, so this rests on search summaries. Features are vendors' claims; nobody installed or signed up to anything. "Not found" means not in our searches, not proof of absence. **[J]** = our judgement.
 
 ## 1. Takeaway
-**Yes: "client approves an extra by link without login" already exists, free and in rupees.** SignedScope, Wesorder and Taleef ChangeLink advertise it on free tiers. Trackdr, described as India-made, advertises no-signup approval, WhatsApp intake, a free plan and Razorpay links. Zoho's India help describes Accept/Decline on a public quote link. Do not sell Pakka on the link [J]. What may be left is a very simple Indian phone flow with a running project total, goodwill and statement. Whether agencies will pay for that is unproven.
+**Yes: "client approves an extra by link without login" already exists, free and in rupees.** SignedScope, Wesorder and Taleef ChangeLink advertise it on free tiers. Trackdr, described as India-made, advertises no-signup approval, WhatsApp intake, a free plan and Razorpay links. Zoho's India help describes Accept/Decline on a public quote link. Do not sell VachanDesk on the link [J]. What may be left is a very simple Indian phone flow with a running project total, goodwill and statement. Whether agencies will pay for that is unproven.
 
 ## 2. Comparison
 
@@ -45,11 +45,11 @@ Forms were not searched for no-login settings.
 Release history, funding, user numbers and user complaints were **not found** for Trackdr, SignedScope, Wesorder or Refrens' acceptance feature. Treat that as a gap, not as "no complaints".
 
 **Trackdr: closest rival**
-- *Ships:* WhatsApp-to-scope, change tracking, approval link, payment links. That is more than Pakka's plan.
+- *Ships:* WhatsApp-to-scope, change tracking, approval link, payment links. That is more than VachanDesk's plan.
 - *Go to market:* India, WhatsApp-first pitch. Channels not found. A lovable.app address suggests an early, small product [J].
 
 **SignedScope, Wesorder, ChangeLink: the free baseline**
-- *Ships:* the same client step as Pakka, free at small volume.
+- *Ships:* the same client step as VachanDesk, free at small volume.
 - *Go to market:* search-facing landing pages [J].
 
 **Refrens: biggest Indian distribution risk**
@@ -116,6 +116,6 @@ Queries:
 
 Recheck: every URL in section 2, for price, free limit, INR and login step. Allowing these hosts in the session network settings would permit direct checks: trackdr.lovable.app, signedscope.com, wesorder.com, taleeftech.com, www.zoho.com.
 
-|Date | Competitor | What changed | Source | Effect on Pakka|
+|Date | Competitor | What changed | Source | Effect on VachanDesk|
 |---|---|---|---|---|
 |2026-12-26 | All | Baseline. No-login approval already free; an India rival found | [Trackdr](https://trackdr.lovable.app/), [SignedScope](https://signedscope.com/), [Zoho](https://www.zoho.com/in/books/kb/quotes/allow-your-customers-to-accept-decline-your-quotes.md) | Change pitch; test rivals before GATE 1|
