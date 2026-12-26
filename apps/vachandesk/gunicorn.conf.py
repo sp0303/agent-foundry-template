@@ -11,6 +11,7 @@ worker_class = "gthread"
 umask = 0o077
 accesslog = None  # it would hold client link paths; the app logs route patterns itself
 errorlog = "-"
+control_socket_disable = True  # it needs a home directory, and nothing here uses it
 
 
 def on_starting(server):
