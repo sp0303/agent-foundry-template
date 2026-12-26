@@ -45,7 +45,7 @@ Position: "the one page you carry to the doctor", not "another health-records ap
 | Medisafe became paid-only outside the US in 2026 | Free apps can copy the brief |
 | Agencies could use it with families | One breach ends trust |
 | Hindi and regional-language briefs | DPDP duties begin May 2027 |
-| Printed briefs are seen in clinics | [Parchaa](https://indiaai.gov.in/startup/parchaa) (health-tech) has a similar name |
+| Printed briefs are seen in clinics | Name: a dementia voice companion is called [Smriti](https://www.omnicuris.com/medshots/panorama/dementia-voice-companion-smriti-ai_21-Sep-26_20-09); trademark unchecked |
 
 ## 5. Costs (₹)
 
