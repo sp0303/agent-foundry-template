@@ -26,7 +26,8 @@ def test_marked_everywhere_and_never_stamped(noted):
     for path in everywhere(owner, project, item):
         html = owner.get(path).get_data(as_text=True)
         page = text_of(html)
-        assert WORDS in page or "not confirmed by the client" in page, path
+        assert (WORDS in page or "not confirmed by the client" in page
+                or "Noted by Kite Studio, not confirmed by link" in page), path
         assert "PAKKA" not in html, path
     assert WORDS in owner.text("/") and WORDS in owner.text(f"/items/{item}")
     home = owner.text("/")
@@ -36,7 +37,7 @@ def test_marked_everywhere_and_never_stamped(noted):
     csv = owner.get("/unbilled.csv").get_data(as_text=True)
     assert f'"{WORDS}",""' in csv and '"Approved by client"' not in csv
     statement = owner.text(f"/projects/{project}/statement")
-    assert "Noted by Kite Studio, not confirmed by the client" in statement
+    assert "Noted by Kite Studio, not confirmed by link" in statement
     assert "No approved extras yet." in statement and "Total ₹52,000" in statement
     assert "Said on a call" not in statement
     assert owner.get(f"/items/{item}/share").status_code == 409
@@ -46,7 +47,7 @@ def test_line_on_another_client_page(noted):
     owner, project, _item = noted
     other = owner.extra(project, title="Other", price="100")
     page = visit(owner, other).text()
-    assert "Includes ₹2,000 noted by Kite Studio, not confirmed by you here." in page
+    assert "Includes ₹2,000 noted by Kite Studio, not confirmed by link." in page
     assert "Said on a call" not in page and "Logo tweak" not in page
 
 

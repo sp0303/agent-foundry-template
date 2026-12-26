@@ -12,7 +12,7 @@
 {% if errors and 'name' not in errors %}{{ m.summary(errors) }}{% endif %}
 
 {% if state == 'open' %}
-<p class="status status--open status--line">{{ t('client.needs_by', date=date_text(offer.valid_until, year=false)) }}</p>
+<p class="status status--open status--line">{{ t('client.needs_by', date=date_text(offer.valid_until, year=year_needed(offer.valid_until))) }}</p>
 {% endif %}
 
 <article class="chit chit--{{ state }}">

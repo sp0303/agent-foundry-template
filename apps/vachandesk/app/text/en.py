@@ -52,6 +52,7 @@ TEXT = {
     "stamp.withdrawn": "WITHDRAWN",
 
     "noted.words": "Noted by you, not confirmed by the client",
+    "noted.words_public": "Noted by {business}, not confirmed by link",
 
     "flash.saved": "Saved.",
     "flash.client_saved": "Client saved.",
@@ -145,7 +146,7 @@ TEXT = {
     "client.delivery_same": "No change to delivery ({date}).",
     "client.delivery_is": "Delivery",
     "client.delivery_moves": "Delivery moves from {before} to",
-    "client.noted_inside": "Includes {amount} noted by {business}, not confirmed by you here.",
+    "client.noted_inside": "Includes {amount} noted by {business}, not confirmed by link.",
     "client.as_of": "Totals as they were when you said yes, {when}.",
     "client.sentence.extra": "You're saying yes to {price} ({gst}).",
     "client.sentence.scope": "You're saying yes to starting at {price} ({gst}).",
@@ -366,7 +367,8 @@ TEXT = {
     "statement.status": "Status",
     "statement.agreed_on": "Agreed on",
     "statement.no_charge": "No charge (value {value})",
-    "statement.noted_head": "Noted by {business}, not confirmed by the client",
+    "statement.noted_head": "Noted by {business}, not confirmed by link",
+    "statement.noted_line": "+ Noted by {business}, not confirmed by link ({count})",
     "statement.total": "Total",
     "statement.goodwill": "Goodwill given away",
     "statement.delivery": "Delivery",

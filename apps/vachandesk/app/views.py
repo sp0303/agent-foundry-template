@@ -14,6 +14,11 @@ def date_text(value, year=True):
     return f"{day.day} {month} {day.year}" if year else f"{day.day} {month}"
 
 
+def year_needed(*days):
+    """True when any of these dates is outside the current year, so the year must be shown."""
+    return any(date.fromisoformat(d).year != clock.today().year for d in days if d)
+
+
 def day_of(at):
     """The service-zone date of an instant."""
     return date_text(clock.local(at).date().isoformat())

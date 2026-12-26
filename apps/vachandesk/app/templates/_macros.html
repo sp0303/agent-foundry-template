@@ -58,6 +58,9 @@
 {% elif already and already < price and not billed %}<span class="billing-note">{{ t('billing.already', amount=rupees(already)) }}</span>{% endif %}
 {% endmacro %}
 
+{# A figure in a tally. Long ones get a smaller size, because a figure never wraps. #}
+{% macro figure(paise, prefix='') %}{% set text = prefix ~ rupees(paise) %}<dd{% if text|length > 12 %} class="long"{% endif %}>{{ text }}</dd>{% endmacro %}
+
 {% macro stamp(kind) %}<div class="stamp stamp--{{ kind }}" aria-hidden="true">{{ t('stamp.' ~ kind) }}</div>{% endmacro %}
 
 {# Buttons that post. `confirm` puts a question behind a disclosure, so it works without JavaScript. #}
@@ -111,18 +114,19 @@
 {% endif %}
 {% if o.total_before is defined %}
 <dl class="tally">
-  <div><dt>{{ t('tally.before' if when == 'approved' else 'tally.so_far') }}</dt><dd>{{ rupees(o.total_before) }}</dd></div>
-  <div><dt>{{ t('tally.this') }}</dt><dd>+ {{ rupees(o.price_paise or 0) }}</dd></div>
-  <div class="total"><dt>{{ t('tally.stays' if o.no_charge else ('tally.new_done' if when == 'approved' else 'tally.new')) }}</dt><dd>{{ rupees(o.total_after) }}</dd></div>
+  <div><dt>{{ t('tally.before' if when == 'approved' else 'tally.so_far') }}</dt>{{ figure(o.total_before) }}</div>
+  <div><dt>{{ t('tally.this') }}</dt>{{ figure(o.price_paise or 0, '+ ') }}</div>
+  <div class="total"><dt>{{ t('tally.stays' if o.no_charge else ('tally.new_done' if when == 'approved' else 'tally.new')) }}</dt>{{ figure(o.total_after) }}</div>
 </dl>
 {% if o.noted_in_total %}
 <p class="quiet noted-line">{{ t('client.noted_inside', amount=rupees(o.noted_in_total), business=o.business) }}</p>
 {% endif %}
 {% if o.delivery_before %}
+{% set yr = when == 'approved' or year_needed(o.delivery_before, o.delivery_after) %}
 <p class="date">
-  {% if o.delivery_after == o.delivery_before %}{{ t('client.delivery_same', date=date_text(o.delivery_before, year=false)) }}
-  {% elif when == 'approved' %}{{ t('client.delivery_is') }} <strong>{{ date_text(o.delivery_after, year=false) }}</strong>.
-  {% else %}{{ t('client.delivery_moves', before=date_text(o.delivery_before, year=false)) }} <strong>{{ date_text(o.delivery_after, year=false) }}</strong>.
+  {% if o.delivery_after == o.delivery_before %}{{ t('client.delivery_same', date=date_text(o.delivery_before, year=yr)) }}
+  {% elif when == 'approved' %}{{ t('client.delivery_is') }} <strong>{{ date_text(o.delivery_after, year=yr) }}</strong>.
+  {% else %}{{ t('client.delivery_moves', before=date_text(o.delivery_before, year=yr)) }} <strong>{{ date_text(o.delivery_after, year=yr) }}</strong>.
   {% endif %}
 </p>
 {% endif %}

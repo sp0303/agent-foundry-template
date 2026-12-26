@@ -13,7 +13,8 @@
     </nav>
     {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit', 'clients.new', 'clients.edit',
                                    'clients.project_new', 'projects.edit', 'settings.password', 'settings.delete') %}
-    <a class="btn btn--primary new-extra" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ t('nav.new_extra') }}</a>
+    {# On the send screen and the statement it would sit over the page's own action. #}
+    <a class="btn btn--primary new-extra{% if request.endpoint in ('extras.share', 'projects.statement') %} new-extra--wide{% endif %}" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ t('nav.new_extra') }}</a>
     {% endif %}
   </div>
 </header>
