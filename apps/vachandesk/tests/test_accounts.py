@@ -139,7 +139,7 @@ def test_login_throttle(app, owner, fake_clock):
     codes = [login(app, password="wrong wrong")[1].status_code for _ in range(9)]
     assert codes == [400] * 8 + [429]
     assert login(app)[1].status_code == 429  # even the right one now
-    assert recover(app, "x")[1].status_code == 429  # shared with recovery
+    assert recover(app, "x")[1].status_code == 400  # recovery has its own limit
     fake_clock.forward(seconds=901)
     assert login(app)[1].status_code == 303
 

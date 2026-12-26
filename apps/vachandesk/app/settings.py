@@ -88,13 +88,13 @@ def index():
 
 
 def _confirm_password(field="password"):
-    """Throttled like a login. True when the password is right."""
-    attempt = auth.secret_attempt(g.workspace["login_name"])
+    """The hash the typed password matched, or None. Limited for this session."""
+    attempt = auth.confirm_attempt(g.session)
     given = request.form.get(field, "")
-    if len(given) > 128 or not auth.password_matches(g.store.workspace_id, given):
-        return False
-    auth.forget(attempt)
-    return True
+    matched = auth.password_matches(g.store.workspace_id, given) if len(given) <= 128 else None
+    if matched:
+        auth.forget(attempt)
+    return matched
 
 
 @bp.route("/settings/password", methods=["GET", "POST"])
@@ -104,23 +104,26 @@ def password():
 
     if request.method == "GET":
         return page({})
-    if not _confirm_password("current"):
+    checked = _confirm_password("current")
+    if not checked:
         return page({"current": "error.password.wrong"}, 400)
     fresh = request.form.get("password", "")
     problem = auth.password_problem(fresh, g.workspace["login_name"])
     if problem:
         return page({"password": problem}, 400)
-    auth.change_password(g.session, fresh)
+    if not auth.change_password(g.session, fresh, checked):
+        return page({"current": "error.password.wrong"}, 400)
     auth.flash("flash.password")
     return redirect(url_for("settings.index"), 303)
 
 
 @bp.post("/settings/recovery-code")
 def recovery_code():
-    if not _confirm_password("password"):
+    checked = _confirm_password("password")
+    code = auth.replace_recovery_code(g.session, checked) if checked else None
+    if not code:
         return _settings_page(_business_values(g.workspace),
                               {"code_password": "error.password.wrong"}, 400)
-    code = auth.replace_recovery_code(g.store.workspace_id)
     return render_template("code.html", code=code, then=url_for("settings.index"))
 
 
@@ -162,12 +165,14 @@ def delete():
     if request.method == "GET":
         return page({}, {})
     typed = forms.clean(request.form.get("business_name", ""))
-    right_password = _confirm_password("password")
+    checked = _confirm_password("password")
     if typed != g.workspace["business_name"]:
         return page({"business_name": "error.no_match"}, {"business_name": typed}, 400)
-    if not right_password:
+    if not checked:
         return page({"password": "error.password.wrong"}, {"business_name": typed}, 400)
-    with tx():
+    with tx() as conn:
+        if not auth.still_checked(conn, g.session, checked):
+            return page({"password": "error.password.wrong"}, {"business_name": typed}, 400)
         g.store.delete_workspace()
     g.store.checkpoint()
     logging.getLogger("app.requests").info(

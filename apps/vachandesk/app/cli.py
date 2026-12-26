@@ -31,6 +31,7 @@ def cleanup(data_dir, backup_days):
             conn.execute("DELETE FROM sessions WHERE last_seen_at <= ? OR created_at <= ?",
                          (now - auth.IDLE, now - auth.TOTAL))
             conn.execute("DELETE FROM attempts WHERE at <= ?", (now - 86400,))
+            conn.execute("DELETE FROM devices WHERE created_at <= ?", (now - auth.DEVICE_LIFE,))
     finally:
         conn.close()
     folder = _backup_dir(data_dir)
@@ -115,7 +116,7 @@ def register(app):
     @app.cli.command("reset-owner")
     @click.argument("login_name")
     def reset_command(login_name):
-        """Print a new recovery code. Check who is asking first."""
+        """Disable the password and print a new recovery code. Check who is asking first."""
         conn = db.connect(db.path(current_app.config["DATA_DIR"]))
         try:
             row = conn.execute("SELECT id FROM workspaces WHERE login_name=?",
@@ -125,9 +126,10 @@ def register(app):
                 sys.exit(1)
             code = auth.new_recovery_code()
             with db.tx(conn):
-                conn.execute("UPDATE workspaces SET recovery_hash=? WHERE id=?",
-                             (auth.recovery_digest(code), row["id"]))
-                conn.execute("DELETE FROM sessions WHERE workspace_id=?", (row["id"],))
+                # The old password and code stop working now, not when the new code is used.
+                conn.execute("UPDATE workspaces SET password_hash=?, recovery_hash=? WHERE id=?",
+                             (auth.DISABLED, auth.recovery_digest(code), row["id"]))
+                auth.end_all(conn, row["id"])
         finally:
             conn.close()
         click.echo(f"recovery code: {code}")

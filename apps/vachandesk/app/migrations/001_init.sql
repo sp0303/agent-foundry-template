@@ -24,6 +24,12 @@ CREATE TABLE sessions (
   last_seen_at INTEGER NOT NULL
 );
 CREATE INDEX sessions_workspace ON sessions(workspace_id);
+CREATE TABLE devices (                          -- browsers that have signed in: their own login limit
+  token_hash TEXT PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX devices_workspace ON devices(workspace_id);
 CREATE TABLE attempts (key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX attempts_key ON attempts(key, at);
 
