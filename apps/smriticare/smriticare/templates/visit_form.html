@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('visit.edit') if visit else t('visit.add') }}{% endblock %}
+{% block back %}
+{% if visit %}{{ m.back(url_for('visits.show', visit_id=visit['id']), t('visit.back')) }}
+{% else %}{{ m.back(url_for('visits.index', person_id=person['id']), t('nav.visits')) }}{% endif %}
+{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('visit.edit') if visit else t('visit.add') }}</h1>
+  <p class="sub">{{ person['name'] }}</p>
+  {{ m.errors_summary(errors) }}
+  {{ m.conflict(conflict) }}
+  {% if book_next %}<p><a href="{{ url_for('visits.new', person_id=person['id']) }}">{{ t('visit.add') }}</a></p>{% endif %}
+  <form method="post">
+    {{ m.csrf() }}{% if not visit %}<input type="hidden" name="form_key" value="{{ form_key }}">{% else %}{{ m.version(base) }}{% endif %}
+    {{ m.same_doctor(same, errors) }}
+    {% if doctors %}
+    <div class="field">
+      <label for="f-doctor">{{ t('visit.doctor') }}</label>
+      <select id="f-doctor" name="doctor" data-doctor>
+        <option value="new">{{ t('visit.someone_new') }}</option>
+        {% for d in doctors %}<option value="{{ d['id'] }}" data-specialty="{{ d['specialty'] or '' }}" data-place="{{ d['place'] or '' }}"{% if values.get('doctor') == d['id']|string %} selected{% endif %}>{{ d['label'] }}</option>{% endfor %}
+      </select>
+    </div>
+    <div data-new-doctor>
+    {{ m.field('doctor_name', t('visit.new_doctor'), values, errors, hint=t('visit.doctor_hint'), value=values.get('doctor_name', '')) }}
+    </div>
+    {% else %}
+    {{ m.field('doctor_name', t('visit.doctor'), values, errors, required=true, hint=t('visit.doctor_hint'), value=values.get('doctor_name', '')) }}
+    {% endif %}
+    {{ m.field('visit_date', t('visit.date'), values, errors, type='date', required=true, hint=t('visit.date_moves') if moves else none) }}
+    {{ m.field('visit_time', t('visit.time'), values, errors, type='time', optional=true) }}
+    {{ m.field('specialty', t('visit.specialty'), values, errors, optional=true) }}
+    {{ m.field('place', t('visit.place'), values, errors, optional=true) }}
+    {{ m.textarea('reason', t('visit.reason'), values, errors, optional=true, rows=2) }}
+    {{ m.textarea('tell_doctor', t('visit.tell'), values, errors, optional=true, hint=t('visit.tell_hint'), maxlength=2000, rows=4) }}
+    <button class="btn btn-main" type="submit">{{ t('visit.save') }}</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('doctor.title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index'), t('family.back')) }}{% endblock %}
+{% block content %}
+<h1>{{ t('doctor.title') }}</h1>
+{% if doctors %}
+<div class="list">
+  {% for d in doctors %}{{ m.row(url_for('doctors.edit', doctor_id=d['id']), d['label'], [d['specialty'], d['place'], t('doctor.visits', n=d['visits'])]|select|join(', ')) }}{% endfor %}
+</div>
+{% else %}<div class="slip"><p>{{ t('doctor.empty') }}</p></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('family.invite') }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index'), t('family.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('family.invite') }}</h1>
+  <p>{{ t('family.invite_text') }}</p>
+  <p>{{ t('family.invite_save') }}</p>
+  <p class="link-box" id="link">{{ link }}</p>
+  <button class="btn btn-main js-only" type="button" data-copy="link" data-copied="{{ t('copy.done_short') }}" data-selected="{{ t('copy.selected') }}">{{ t('family.copy_link') }}</button>
+  <p class="status" role="status" id="link-status"></p>
+</div>
+{% endblock %}

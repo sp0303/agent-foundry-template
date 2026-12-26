@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('family.remove_title', name=member['display_name']) }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index'), t('family.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('family.remove_title', name=member['display_name']) }}</h1>
+  <p>{{ t('family.remove_text') }}</p>
+  {{ m.post_button(url_for('family.remove', user_id=member['id']), t('family.remove'), 'btn-danger') }}
+  <p><a href="{{ url_for('family.index') }}">{{ t('common.cancel') }}</a></p>
+</div>
+{% endblock %}

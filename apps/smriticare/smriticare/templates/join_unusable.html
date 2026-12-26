@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% set hide_nav = true %}
+{% block title %}{{ t('join.unusable_title') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('join.unusable_title') }}</h1>
+  <p>{{ t('join.unusable') }}</p>
+</div>
+{% endblock %}

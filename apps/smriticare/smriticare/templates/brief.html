@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% set person = brief['person'] %}
+{% set visit = brief['visit'] %}
+{% set who = who_line(brief) %}
+{% set since = since_line(brief) %}
+{% block title %}{{ t('brief.title', name=person['name'], date=visit['visit_date']|day) }}{% endblock %}
+{% set wrap_class = 'wrap wrap-brief' %}
+{% block back %}
+{% if sample %}{{ m.back(url_for('public.welcome'), t('common.back')) }}
+{% else %}{{ m.back(url_for('visits.show', visit_id=visit['id']), t('visit.back')) }}{% endif %}
+{% endblock %}
+{% block content %}
+{% if first %}<p class="notice notice-ok noprint" role="status">{{ t('brief.first_ready') }}</p>{% endif %}
+<div class="actions noprint">
+  {% if sample %}
+  <a class="btn btn-main" href="{{ url_for('auth.signup', code=code) }}">{{ t('welcome.start') }}</a>
+  <button class="btn btn-second js-only" type="button" data-print>{{ t('brief.print_short') }}</button>
+  {% else %}
+  <button class="btn btn-main js-only" type="button" data-print>{{ t('brief.print') }}</button>
+  <a class="btn btn-second" href="#share">{{ t('copy.heading') }}</a>
+  {% endif %}
+</div>
+{% if not sample %}
+<p class="hint noprint">{{ t('brief.save_hint') }} <a href="{{ url_for('visits.show', visit_id=visit['id']) }}">{{ t('brief.change_contents') }}</a></p>
+{% endif %}
+
+<article class="sheet" aria-labelledby="person">
+  {% if sample %}<p class="example">{{ t('welcome.example') }}</p>{% endif %}
+  <header class="who">
+    <h1 id="person">{{ person['name'] }}</h1>
+    {% if who %}<p class="facts">{{ who }}</p>{% endif %}
+    <p class="visit"><b>{{ t('brief.for_doctor', doctor=visit['doctor']) }}</b>{% if visit['specialty'] %}, {{ visit['specialty'] }}{% endif %}. {{ visit['visit_date']|day(true) }}{% if visit['visit_time'] %}, {{ visit['visit_time']|time_of_day }}{% endif %}{% if visit['place'] %}, {{ visit['place'] }}{% endif %}
+      {% if visit['reason'] %}<br><b>{{ t('visit.reason') }}:</b> {{ visit['reason'] }}{% endif %}</p>
+  </header>
+
+  <p class="allergy"><b>{{ t('brief.allergies') }}</b> <strong>{{ person['allergies'] or t('common.not_recorded') }}</strong></p>
+  {% if person['conditions'] %}<p class="conditions"><b>{{ t('brief.conditions') }}</b> {{ person['conditions'] }}</p>{% endif %}
+
+  <div class="{{ 'pair' if visit['tell_doctor'] else '' }}">
+    <section class="changed" aria-labelledby="h-change">
+      <h2 id="h-change">{{ t('brief.changed') }}</h2>
+      {% if brief['warning'] %}<p class="caution">{{ brief['warning'] }}</p>{% endif %}
+      <p class="sub">{{ since }}</p>
+      {% if brief['changes'] %}
+      <ul class="changes">
+        {% for change in brief['changes'] %}
+        <li><b>{{ change['verb'] }}</b> {{ change['what']|keep_doses }}
+          <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      {% elif brief['basis'] != 'none' %}
+      <p>{{ t('brief.no_changes', date=brief['since']['visit_date']|day) }}</p>
+      {% endif %}
+    </section>
+    {% if visit['tell_doctor'] %}
+    <section aria-labelledby="h-tell">
+      <h2 id="h-tell">{{ t('brief.tell') }}</h2>
+      <p class="pre">{{ visit['tell_doctor'] }}</p>
+    </section>
+    {% endif %}
+  </div>
+
+  <section aria-labelledby="h-med">
+    {% if brief['medicines'] %}
+    <h2 id="h-med">{{ t('brief.taking.one' if brief['medicines']|length == 1 else 'brief.taking.other', n=brief['medicines']|length) }}</h2>
+    <p class="sub" id="dose-key">{{ t('brief.dose_key') }}</p>
+    {% set has_for = brief['medicines']|selectattr('purpose')|list or brief['medicines']|selectattr('prescriber')|list %}
+    <table class="stacks" aria-labelledby="h-med" aria-describedby="dose-key">
+      <thead><tr><th scope="col">{{ t('brief.col.medicine') }}</th><th scope="col">{{ t('brief.col.dose') }}</th>{% if has_for %}<th scope="col">{{ t('brief.col.for') }}</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for med in brief['medicines'] %}
+        <tr>
+          <th scope="row"><span class="name">{{ med['name'] }}</span> {{ med['strength'] or '' }}{% if med['tag'] %} <span class="tag">{{ t('change.' ~ med['tag']) }}</span>{% endif %}</th>
+          <td class="dose">{{ (med|dose or t('dose.not_recorded'))|keep_doses }}</td>
+          {% if has_for %}<td>{{ med['purpose'] or '' }}{% if med['prescriber'] %} <span class="sub by">{{ med['prescriber'] }}</span>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <h2 id="h-med">{{ t('brief.taking_heading') }}</h2>
+    <p>{{ t('brief.no_medicines') }}</p>
+    {% endif %}
+  </section>
+
+  {% if brief['questions'] or brief['reports'] %}
+  <div class="{{ 'pair pair-asks' if brief['questions'] and brief['reports'] else '' }}">
+    {% if brief['questions'] %}
+    <section aria-labelledby="h-ask">
+      <h2 id="h-ask">{{ t('brief.questions') }}</h2>
+      <ol class="asks">{% for q in brief['questions'] %}<li>{{ q['text'] }}</li>{% endfor %}</ol>
+    </section>
+    {% endif %}
+    {% if brief['reports'] %}
+    <section aria-labelledby="h-rep">
+      <h2 id="h-rep">{{ t('brief.reports') }}</h2>
+      <ul class="reports">
+        {% for report in brief['reports'] %}
+        <li>{% if sample %}{{ report['title'] }}{% else %}<a href="{{ url_for('reports.file', report_id=report['id']) }}">{{ report['title'] }}</a>{% endif %}
+          <span class="sub">{{ report['report_date']|day }}, {{ t('report.kind.' ~ report['kind']) }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <p class="foot">{{ t('brief.footer', when=brief['prepared']|moment) }}<br>
+    {{ t('brief.made_with_short') }} <a href="{{ url_for('public.sample') }}">{{ config['PUBLIC_URL'].split('://')[-1] ~ '/sample' }}</a></p>
+</article>
+<div class="tear" aria-hidden="true"></div>
+
+<div class="noprint">{{ m.copy_box('wa', text) }}</div>
+{% endblock %}

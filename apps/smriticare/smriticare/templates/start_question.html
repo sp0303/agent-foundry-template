@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('start.question') }}{% endblock %}
+{% block back %}{{ m.back(url_for('home.home'), t('nav.home')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <p class="sub">{{ t('start.step', n=4) }}</p>
+  <h1>{{ t('start.question') }}</h1>
+  {{ m.errors_summary(errors) }}
+  <form method="post">
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    {{ m.textarea('text', t('question.label'), values, errors, optional=true, hint=t('question.example')) }}
+    <button class="btn btn-main" type="submit">{{ t('start.make') }}</button>
+  </form>
+</div>
+{% endblock %}

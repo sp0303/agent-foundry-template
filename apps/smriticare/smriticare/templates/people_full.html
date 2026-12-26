@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('people.add') }}{% endblock %}
+{% block back %}{{ m.back(url_for('people.index'), t('nav.files')) }}{% endblock %}
+{% block content %}
+<div class="slip"><h1>{{ t('people.add') }}</h1><p class="notice notice-problem" role="alert">{{ t('person.error.plan', n=limit) }}</p></div>
+{% endblock %}

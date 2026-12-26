@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('report.edit') if report else t('report.add') }}{% endblock %}
+{% block back %}{{ m.back(url_for('reports.index', person_id=person['id']), t('report.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('report.edit') if report else t('report.add') }}</h1>
+  <p class="sub">{{ person['name'] }}</p>
+  {{ m.errors_summary(errors) }}
+  {{ m.conflict(conflict) }}
+  <form method="post"{% if not report %} enctype="multipart/form-data" data-sending="{{ t('report.sending') }}"{% endif %}>
+    {{ m.csrf() }}{% if report %}{{ m.version(base) }}{% endif %}
+    {% if not report %}
+    <input type="hidden" name="form_key" value="{{ form_key }}">
+    <div class="field{% if errors.get('file') %} has-error{% endif %}">
+      <label for="f-file">{{ t('report.file') }}</label>
+      {{ m.hints('file', errors, t('report.file_hint')) }}
+      <input id="f-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf" required>
+    </div>
+    {% endif %}
+    {{ m.field('title', t('report.name'), values, errors, required=true) }}
+    {{ m.field('report_date', t('report.date'), values, errors, type='date', required=true) }}
+    <div class="field{% if errors.get('kind') %} has-error{% endif %}">
+      <label for="f-kind">{{ t('report.type') }}</label>
+      {{ m.hints('kind', errors, none) }}
+      <select id="f-kind" name="kind" required>
+        <option value="">{{ t('common.choose') }}</option>
+        {% for kind in kinds %}<option value="{{ kind }}"{% if values.get('kind') == kind %} selected{% endif %}>{{ t('report.kind.' ~ kind) }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-main" type="submit">{{ t('report.save') }}</button>
+    <p class="status" role="status" data-sending-status></p>
+  </form>
+</div>
+{% if report %}
+<details>
+  <summary class="quiet">{{ t('report.delete') }}</summary>
+  <div class="slip">
+    <p>{{ t('report.delete_text') }}</p>
+    {{ m.post_button(url_for('reports.delete', report_id=report['id']), t('report.delete_button'), 'btn-danger') }}
+  </div>
+</details>
+{% endif %}
+{% endblock %}

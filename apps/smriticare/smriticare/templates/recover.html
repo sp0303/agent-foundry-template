@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('auth.forgot') }}{% endblock %}
+{% block back %}{{ m.back(url_for('auth.login'), t('auth.log_in')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('auth.forgot') }}</h1>
+  <p>{{ t('recover.invited') }}</p>
+  <p>{{ t('recover.owner') }}</p>
+  {{ m.errors_summary(errors) }}
+  <form method="post">
+    {{ m.csrf() }}
+    {{ m.field('login_name', t('auth.login_name'), values, {}, required=true, maxlength=30, autocomplete='username') }}
+    {{ m.field('code', t('recover.code'), values, {}, required=true, maxlength=64, autocomplete='off') }}
+    {{ m.field('password', t('auth.new_password'), values, errors, type='password', required=true, maxlength=128, autocomplete='new-password', hint=t('auth.password_hint')) }}
+    <button class="btn btn-main" type="submit">{{ t('auth.set_password') }}</button>
+  </form>
+</div>
+{% endblock %}

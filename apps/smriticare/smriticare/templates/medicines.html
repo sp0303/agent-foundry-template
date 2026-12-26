@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('nav.medicines') }}{% endblock %}
+{% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
+{% macro medicine_row(medicine, soon=false) %}
+<a class="row" href="{{ url_for('medicines.show', medicine_id=medicine['id']) }}">
+  <span class="row-title">{{ medicine['name'] }} {{ medicine['strength'] or '' }}</span>
+  {{ m.strip(medicine) }}
+  {% if medicine['purpose'] %}<span class="row-line">{{ medicine['purpose'] }}</span>{% endif %}
+  {% if medicine['run_out'] %}<span class="row-line">{% if soon %}<span class="tag tag-soon">{{ t('medicine.buy_soon') }}</span> {% endif %}{{ t('medicine.runs_out', date=medicine['run_out']|day) }}</span>{% endif %}
+</a>
+{% endmacro %}
+{% block content %}
+<h1>{{ t('medicine.title', name=person['name']) }}</h1>
+<a class="btn btn-main" href="{{ url_for('medicines.new', person_id=person['id']) }}">{{ t('medicine.add') }}</a>
+{% if not (buy_soon or current or stopped or void) %}
+<div class="slip"><p>{{ t('medicine.empty') }}</p></div>
+{% endif %}
+{% if buy_soon %}
+<h2>{{ t('medicine.buy_soon') }}</h2>
+<div class="list">{% for item in buy_soon %}{{ medicine_row(item, true) }}{% endfor %}</div>
+{% endif %}
+{% if current %}
+<h2>{{ t('medicine.taking') }}</h2>
+<div class="list">{% for item in current %}{{ medicine_row(item) }}{% endfor %}</div>
+{% endif %}
+{% if stopped %}
+<details class="slip">
+  <summary>{{ t('medicine.stopped_group', n=stopped|length) }}</summary>
+  <div class="list">{% for item in stopped %}{{ medicine_row(item) }}{% endfor %}</div>
+</details>
+{% endif %}
+{% if void %}
+<details class="slip">
+  <summary>{{ t('medicine.void_group', n=void|length) }}</summary>
+  <div class="list">{% for item in void %}{{ m.row(url_for('medicines.show', medicine_id=item['id']), item['name'], item['strength']) }}{% endfor %}</div>
+</details>
+{% endif %}
+{% endblock %}

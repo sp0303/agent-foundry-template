@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('person.delete_title', name=person['name']) }}{% endblock %}
+{% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('person.delete_title', name=person['name']) }}</h1>
+  <p>{{ t('person.delete_text', medicines=taking, visits=visits, reports=reports) }}</p>
+  {{ m.errors_summary(errors) }}
+  <form method="post">
+    {{ m.csrf() }}
+    {{ m.field('name', t('person.delete_type'), {}, errors, required=true, autocomplete='off') }}
+    <button class="btn btn-danger" type="submit">{{ t('person.delete_button') }}</button>
+  </form>
+  <p><a href="{{ url_for('people.show', person_id=person['id']) }}">{{ t('common.keep') }}</a></p>
+</div>
+{% endblock %}

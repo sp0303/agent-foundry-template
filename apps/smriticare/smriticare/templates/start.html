@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% set hide_nav = true %}
+{% block title %}{{ t('start.question_title') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('start.question_title') }}</h1>
+  <p>{{ t('start.lead') }}</p>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('start.person') }}">{{ t('start.soon') }}</a>
+    <a class="btn btn-second" href="{{ url_for('home.home') }}">{{ t('start.look') }}</a>
+  </div>
+</div>
+{% endblock %}

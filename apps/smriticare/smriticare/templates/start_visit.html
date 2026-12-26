@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('start.when') }}{% endblock %}
+{% block back %}{{ m.back(url_for('home.home'), t('nav.home')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <p class="sub">{{ t('start.step', n=2) }}</p>
+  <h1>{{ t('start.when') }}</h1>
+  {{ m.errors_summary(errors) }}
+  <form method="post">
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    {{ m.same_doctor(same, errors) }}
+    {{ m.field('doctor_name', t('visit.doctor'), values, errors, required=true, hint=t('visit.doctor_hint')) }}
+    {{ m.field('visit_date', t('visit.date'), values, errors, type='date', required=true) }}
+    {{ m.field('visit_time', t('visit.time'), values, errors, type='time', optional=true) }}
+    <button class="btn btn-main" type="submit">{{ t('start.save') }}</button>
+  </form>
+</div>
+{% endblock %}

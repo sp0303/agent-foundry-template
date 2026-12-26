@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('follow_up.edit') }}{% endblock %}
+{% block back %}{{ m.back(url_for('follow_ups.index'), t('nav.follow_ups')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('follow_up.edit') }}</h1>
+  <p class="sub">{{ person['name'] }}</p>
+  {{ m.errors_summary(errors) }}
+  {{ m.conflict(conflict) }}
+  <form method="post">
+    {{ m.csrf() }}{{ m.version(base) }}
+    {{ m.field('task', t('follow_up.what'), values, errors, required=true, maxlength=500) }}
+    {{ m.field('owner_name', t('follow_up.who'), values, errors, list='members') }}
+    <datalist id="members">{% for name in members %}<option value="{{ name }}">{% endfor %}</datalist>
+    {{ m.field('due_date', t('follow_up.when'), values, errors, type='date', required=true) }}
+    <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+  </form>
+</div>
+<details>
+  <summary class="quiet">{{ t('follow_up.delete') }}</summary>
+  <div class="slip">{{ m.post_button(url_for('follow_ups.delete', follow_up_id=follow_up['id']), t('follow_up.delete'), 'btn-danger') }}</div>
+</details>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('signup.title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('public.welcome'), t('common.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('signup.title') }}</h1>
+  {{ m.errors_summary(errors) }}
+  <form method="post" action="{{ url_for('auth.signup') }}">
+    {{ m.csrf() }}
+    {{ m.field('display_name', t('auth.your_name'), values, errors, required=true, autocomplete='name') }}
+    {{ m.field('family_name', t('signup.family_name'), values, errors, required=true, hint=t('signup.family_hint')) }}
+    {{ m.field('login_name', t('auth.login_name'), values, errors, required=true, maxlength=30, autocomplete='username', hint=t('auth.login_hint')) }}
+    {{ m.field('password', t('auth.password'), values, errors, type='password', required=true, maxlength=128, autocomplete='new-password', hint=t('auth.password_hint')) }}
+    <label class="tick js-only"><input type="checkbox" data-show="f-password"> <span>{{ t('auth.show_password') }}</span></label>
+    {% if need_code %}
+    {{ m.field('code', t('signup.code'), values, errors, required=true, maxlength=40) }}
+    {% else %}
+    <input type="hidden" name="code" value="{{ values.get('code', '') }}">
+    {% endif %}
+    <h2>{{ t('consent.title') }}</h2>
+    {% include "consent_text.html" %}
+    {{ m.tick('consent', t('consent.agree'), values, errors) }}
+    <p><a href="{{ url_for('public.privacy') }}">{{ t('consent.read_full') }}</a></p>
+    <button class="btn btn-main" type="submit">{{ t('signup.create') }}</button>
+  </form>
+</div>
+{% endblock %}

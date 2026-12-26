@@ -1,0 +1,103 @@
+"""Settings from the environment, checked at start-up. An invalid value stops the
+app with one line saying why."""
+import json
+import os
+import re
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+DEFAULTS = {
+    "DATA_DIR": "./data",
+    "PUBLIC_URL": "http://localhost:8000",
+    "PROXY_HOPS": "0",
+    "BIND": "127.0.0.1:8000",
+    "WEB_WORKERS": "2",
+    "WEB_THREADS": "4",
+    "APP_TZ": "Asia/Kolkata",
+    "OPEN_SIGNUP": "1",
+    "SIGNUP_CODES": "",
+    "PLANS_JSON": '{"free":{"people":5,"storage_mb":300}}',
+    "OPERATOR_NAME": "",
+    "OPERATOR_CONTACT": "",
+    "OPERATOR_COUNTRY": "",
+    "MIN_FREE_MB": "500",
+    "BACKUP_DAYS": "7",
+    "MAX_RECORDS": "2000",
+}
+
+
+class ConfigError(SystemExit):
+    def __init__(self, reason: str):
+        super().__init__(f"smriticare: {reason}")
+
+
+def _number(name: str, value: str, low: int, high: int) -> int:
+    if not re.fullmatch(r"[0-9]{1,9}", value) or not low <= int(value) <= high:
+        raise ConfigError(f"{name} must be a whole number from {low} to {high}")
+    return int(value)
+
+
+def _public_url(value: str) -> str:
+    parts = urlsplit(value)
+    if (parts.scheme not in ("http", "https") or not parts.netloc or parts.query
+            or parts.fragment or not re.fullmatch(r"(/[A-Za-z0-9._~-]+)*/?", parts.path)):
+        raise ConfigError("PUBLIC_URL must be a full http(s) address, such as https://example.in/smriticare")
+    return value.rstrip("/")
+
+
+def _signup_codes(value: str) -> dict:
+    codes = {}
+    for item in filter(None, (part.strip() for part in value.split(","))):
+        code, sep, channel = item.partition(":")
+        code = code.strip().upper()
+        channel = channel.strip()
+        if (not sep or not re.fullmatch(r"[A-Z0-9-]{4,40}", code)
+                or not re.fullmatch(r"[a-z0-9-]{1,30}", channel) or channel == "none"):
+            raise ConfigError("SIGNUP_CODES must look like CODE:channel,CODE:channel ('none' is reserved)")
+        codes[code] = channel
+    return codes
+
+
+def _plans(value: str) -> dict:
+    try:
+        plans = json.loads(value)
+        assert isinstance(plans, dict) and "free" in plans
+        for plan in plans.values():
+            for key in ("people", "storage_mb"):
+                assert type(plan[key]) is int and plan[key] >= 0
+    except (ValueError, AssertionError, KeyError, TypeError):
+        raise ConfigError("PLANS_JSON must map plan names to whole numbers 'people' and "
+                          "'storage_mb', and contain 'free'") from None
+    return plans
+
+
+def load(overrides: dict | None = None) -> dict:
+    raw = {name: os.environ.get(name, default) for name, default in DEFAULTS.items()}
+    overrides = dict(overrides or {})
+    for name in DEFAULTS:
+        if name in overrides:
+            raw[name] = str(overrides.pop(name))
+    if raw["OPEN_SIGNUP"] not in ("0", "1"):
+        raise ConfigError("OPEN_SIGNUP must be 0 or 1")
+    try:
+        ZoneInfo(raw["APP_TZ"])
+    except Exception:
+        raise ConfigError("APP_TZ is not a known time zone") from None
+    config = dict(raw)
+    config.update(
+        DATA_DIR=os.path.abspath(raw["DATA_DIR"]),
+        PUBLIC_URL=_public_url(raw["PUBLIC_URL"]),
+        PROXY_HOPS=_number("PROXY_HOPS", raw["PROXY_HOPS"], 0, 10),
+        WEB_WORKERS=_number("WEB_WORKERS", raw["WEB_WORKERS"], 1, 64),
+        WEB_THREADS=_number("WEB_THREADS", raw["WEB_THREADS"], 1, 64),
+        OPEN_SIGNUP=raw["OPEN_SIGNUP"] == "1",
+        SIGNUP_CODES=_signup_codes(raw["SIGNUP_CODES"]),
+        PLANS=_plans(raw["PLANS_JSON"]),
+        MIN_FREE_MB=_number("MIN_FREE_MB", raw["MIN_FREE_MB"], 0, 10**8),
+        BACKUP_DAYS=_number("BACKUP_DAYS", raw["BACKUP_DAYS"], 1, 3650),
+        MAX_RECORDS=_number("MAX_RECORDS", raw["MAX_RECORDS"], 1, 1_000_000),
+        # Not an environment setting: tests pass a cheap method to stay fast.
+        PASSWORD_METHOD="scrypt:32768:8:3",
+    )
+    config.update(overrides)
+    return config

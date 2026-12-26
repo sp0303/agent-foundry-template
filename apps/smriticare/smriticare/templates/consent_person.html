@@ -1,0 +1,9 @@
+{% import "macros.html" as m %}
+{{ m.tick('adult', t('person.adult'), values, errors) }}
+<fieldset class="field{% if errors.get('consent_basis') %} has-error{% endif %}" id="f-consent_basis">
+  <legend>{{ t('person.consent_legend') }}</legend>
+  {{ m.hints('consent_basis', errors, none) }}
+  {% for basis in ('patient_agreed', 'decides_for_patient') %}
+  <label class="tick"><input type="radio" name="consent_basis" value="{{ basis }}" required{% if values.get('consent_basis') == basis %} checked{% endif %}> <span>{{ t('person.consent.' ~ basis) }}</span></label>
+  {% endfor %}
+</fieldset>

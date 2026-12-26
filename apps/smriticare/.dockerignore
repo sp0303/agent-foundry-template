@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!gunicorn.conf.py
+!smriticare
+**/__pycache__
+**/*.pyc
