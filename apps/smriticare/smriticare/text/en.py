@@ -119,6 +119,7 @@ TEXT = {
     "consent.store": f"{APP_NAME} will store the health details your family adds: medicines, allergies, conditions, reports and visit notes. We use them only to run this file for your family.",
     "consent.everyone": "Everyone in your family's file can see and change all of it.",
     "consent.where": "It is stored in {country} by {operator}. The few people who run the service could technically reach it, and do so only to fix a problem or if the law requires it.",
+    "consent.where_unset": "The operator of this service has not yet said who they are or which country it is stored in. The few people who run the service could technically reach it, and do so only to fix a problem or if the law requires it.",
     "consent.counts": "We count how many families use the main steps. The counts never include names or health details.",
     "consent.download": "You can download it at any time. The person who runs the file can delete it all.",
     "consent.no_advice": f"{APP_NAME} does not give medical advice.",

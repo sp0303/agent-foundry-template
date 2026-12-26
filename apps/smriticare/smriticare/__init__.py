@@ -102,7 +102,8 @@ def _register(app: Flask) -> None:
                                  who_line=brief.who_line, since_line=brief.since_line,
                                  dose_cells=medicines.dose_cells)
     app.jinja_env.filters.update(day=fmt.day, time_of_day=fmt.time_of_day, moment=fmt.moment,
-                                 milli=fmt.milli, dose=fmt.dose, file_size=fmt.file_size)
+                                 milli=fmt.milli, dose=fmt.dose, file_size=fmt.file_size,
+                                 keep_doses=fmt.keep_doses)
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
 

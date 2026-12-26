@@ -54,7 +54,7 @@ sudo install -d /opt/smriticare /etc/smriticare
 sudo cp -r smriticare gunicorn.conf.py requirements.txt /opt/smriticare/
 sudo python3.11 -m venv /opt/smriticare/venv
 sudo /opt/smriticare/venv/bin/pip install -r /opt/smriticare/requirements.txt
-sudo cp deploy/env.example /etc/smriticare/env && sudo chmod 600 /etc/smriticare/env   # then edit it
+sudo install -m 640 -g smriticare deploy/env.example /etc/smriticare/env   # then edit it
 sudo cp deploy/smriticare.service /etc/systemd/system/
 sudo systemctl enable --now smriticare
 ```
@@ -98,7 +98,7 @@ Run nightly with cron, as the service user. It is safe while the app runs.
 15 2 * * *  cd /opt/smriticare && set -a && . /etc/smriticare/env && set +a && venv/bin/flask --app smriticare backup
 ```
 
-(The user running it must be able to read `/etc/smriticare/env`.) Docker:
+Put it in the service user's crontab (`sudo crontab -u smriticare -e`). Docker:
 `docker exec smriticare flask --app smriticare backup`.
 
 Each backup is `DATA_DIR/backups/smriticare-<time>/`, with a copy of the database and hard

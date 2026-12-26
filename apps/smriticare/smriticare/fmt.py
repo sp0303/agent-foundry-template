@@ -1,5 +1,8 @@
 """Dates, times and doses as people read them. Month and day names live in text/."""
+import re
 from datetime import date
+
+from markupsafe import Markup, escape
 
 from . import clock
 from .text import DAYS, MONTHS, t
@@ -55,3 +58,11 @@ def file_size(size: int) -> str:
     if size < 1024 * 1024:
         return t("size.kb", n=max(1, round(size / 1024)))
     return t("size.mb", n=f"{size / 1024 / 1024:.1f}")
+
+
+DOSE_PATTERN = re.compile(r"(?<![\w.])[0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?){2,3}(?![\w.]*[0-9])")
+
+
+def keep_doses(text) -> Markup:
+    """Escape `text` and stop '1-0-1' from breaking at its hyphens: a half-read dose misleads."""
+    return Markup(DOSE_PATTERN.sub(lambda m: f'<span class="nowrap">{m[0]}</span>', str(escape(text))))

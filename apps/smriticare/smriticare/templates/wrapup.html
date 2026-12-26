@@ -71,7 +71,7 @@
   <summary><span class="row-title">{{ t('wrap.medicines') }}</span>
     <span class="row-line">{% if summary['changes'] %}{{ t('wrap.changes_count', n=summary['changes']|length) }}{% elif summary['reviewed'] %}{{ t('wrap.no_changes') }}{% else %}{{ t('wrap.not_added') }}{% endif %}</span></summary>
   {% if not summary['reviewed'] %}<p class="notice notice-soon">{{ t('wrap.medicines_until') }}</p>{% endif %}
-  {% if summary['changes'] %}<ul class="changes">{% for c in summary['changes'] %}<li><b>{{ c['verb'] }}</b> {{ c['what'] }}</li>{% endfor %}</ul>{% endif %}
+  {% if summary['changes'] %}<ul class="changes">{% for c in summary['changes'] %}<li><b>{{ c['verb'] }}</b> {{ c['what']|keep_doses }}</li>{% endfor %}</ul>{% endif %}
   <form method="post" action="{{ action }}/medicines" novalidate>
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
     <fieldset class="field{% if errors.get('changed_any') %} has-error{% endif %}" id="f-changed_any">

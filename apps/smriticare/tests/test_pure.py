@@ -203,3 +203,11 @@ def test_calendar_escaping_folding_and_time():
     whole = build_event(uid="followup-1@x", summary="Task", day="2027-12-31", time=None,
                         zone=ZoneInfo("Asia/Kolkata"), stamp=0)
     assert "DTSTART;VALUE=DATE:20271231\r\nDTEND;VALUE=DATE:20280101" in whole
+
+
+def test_keep_doses_wraps_only_doses_and_escapes():
+    from smriticare.fmt import keep_doses
+    out = keep_doses("<b> 0-1-0 to 0-1-1 on 2026-12-26")
+    assert out == ('&lt;b&gt; <span class="nowrap">0-1-0</span> to <span class="nowrap">0-1-1</span> on '
+                   '<span class="nowrap">2026-12-26</span>')
+    assert keep_doses("1½ tablets, 500 mg, 5-10 days") == "1½ tablets, 500 mg, 5-10 days"

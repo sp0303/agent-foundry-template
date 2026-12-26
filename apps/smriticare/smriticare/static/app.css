@@ -119,6 +119,8 @@ dt { color: var(--ink-2); font-size: var(--text-s); }
 .cell-value { font-size: var(--text-l); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .dose { font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .row > .dose { font-size: var(--text-l); }
+.nowrap { white-space: nowrap; }
+ul:not([class]) { padding-left: 1.2rem; }
 .steps { display: flex; flex-direction: column; gap: var(--space-2); }
 .step label { display: block; font-weight: var(--weight-normal); }
 .step-row { display: flex; gap: var(--space-2); }
@@ -207,6 +209,17 @@ table.plain th, table.plain td { text-align: left; vertical-align: top; padding:
   .bar { position: fixed; top: 0; right: auto; width: 9rem; grid-template-columns: 1fr; align-content: start; border-top: 0; border-right: var(--line) solid var(--edge); }
   .bar a { min-height: 5rem; border-top: 0; border-left: 4px solid transparent; }
   .bar a[aria-current="page"] { border-left-color: var(--pen); }
+}
+
+/* very large text: a table that cannot fit becomes one block per row */
+.sheet, .slip:has(.stacks) { container-type: inline-size; }
+@media screen {
+  @container (max-width: 15em) {
+    .stacks, .stacks tbody, .stacks tr, .stacks th, .stacks td { display: block; width: auto; }
+    .stacks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .sheet .stacks th, .sheet .stacks td, table.plain.stacks th, table.plain.stacks td { border-bottom: 0; padding: 0; }
+    .stacks tr { padding: var(--space-2) 0; border-bottom: var(--line) solid var(--rule); }
+  }
 }
 
 @page { size: A4 portrait; margin: 11mm 13mm; }

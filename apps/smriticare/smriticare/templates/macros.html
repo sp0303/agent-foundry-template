@@ -91,7 +91,7 @@
   {% endfor %}
 </span>
 {% else %}
-<span class="dose">{{ medicine|dose or t('dose.not_recorded') }}</span>
+<span class="dose">{{ (medicine|dose or t('dose.not_recorded'))|keep_doses }}</span>
 {% endif %}
 {% endmacro %}
 

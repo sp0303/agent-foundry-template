@@ -20,7 +20,7 @@
     </li>
     {% endfor %}
   </ul>
-  {% if owner %}<p class="hint">{{ t('family.reset_hint') }}</p>{% endif %}
+  {% if owner and members|length > 1 %}<p class="hint">{{ t('family.reset_hint') }}</p>{% endif %}
 </section>
 
 {% if owner %}
