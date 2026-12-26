@@ -1,0 +1,23 @@
+{% set signed_nav = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set here = request.blueprint %}
+{% block bar %}
+<header class="bar">
+  <div class="bar-in">
+    <a class="wordmark" href="{{ url_for('home.index') }}">{{ app_name }}</a>
+    <nav aria-label="{{ t('nav.label') }}">
+      <a href="{{ url_for('home.index') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ t('nav.home') }}</a>
+      <a href="{{ url_for('clients.index') }}"{% if here in ('clients', 'projects') %} aria-current="page"{% endif %}>{{ t('nav.clients') }}</a>
+      <a href="{{ url_for('settings.index') }}"{% if here == 'settings' %} aria-current="page"{% endif %}>{{ t('nav.settings') }}</a>
+    </nav>
+    {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit') %}
+    <a class="btn btn--primary new-extra" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ t('nav.new_extra') }}</a>
+    {% endif %}
+  </div>
+</header>
+{% endblock %}
+{% block content %}
+{{ m.flash() }}
+{% block page %}{% endblock %}
+{% endblock %}

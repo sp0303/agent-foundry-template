@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+<h1>{{ t('setup.title') }}</h1>
+<p class="quiet">{{ t('setup.why') }}</p>
+{{ m.summary(errors) }}
+<form method="post">
+  {{ m.csrf() }}
+  {% include "_business.html" %}
+  <button class="btn btn--primary">{{ t('setup.submit') }}</button>
+</form>
+{{ m.post(url_for('settings.logout'), 'action.sign_out') }}
+{% endblock %}

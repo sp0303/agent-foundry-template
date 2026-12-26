@@ -1,0 +1,19 @@
+{% extends "owner.html" %}
+{% block page %}
+{% if project %}{{ m.back(url_for('projects.view', project_id=project.id), project.title) }}{% else %}{{ m.back(url_for('clients.view', client_id=client.id), client.name) }}{% endif %}
+<h1>{{ t('project.edit' if project else 'project.new') }}</h1>
+{{ m.summary(errors) }}
+<form method="post">
+  {{ m.csrf() }}
+  {{ m.field('title', 'field.project_title', values, errors, attrs={'maxlength': '120', 'required': 'required'}) }}
+  {% if locked %}
+    <p class="banner banner--wait">{{ t('project.locked') }}</p>
+  {% else %}
+    {{ m.field('included', 'field.included', values, errors, rows=4, attrs={'maxlength': '3000'}) }}
+    {{ m.field('not_included', 'field.not_included', values, errors, rows=3, attrs={'maxlength': '3000'}) }}
+    {{ m.field('agreed_price', 'field.agreed_price', values, errors, attrs={'inputmode': 'decimal', 'required': 'required'}) }}
+    {{ m.field('delivery_date', 'field.delivery_date', values, errors, type='date') }}
+  {% endif %}
+  <button class="btn btn--primary">{{ t('project.save') }}</button>
+</form>
+{% endblock %}

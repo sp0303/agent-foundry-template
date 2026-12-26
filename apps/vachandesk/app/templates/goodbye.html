@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="chit">
+  <h1>{{ t('goodbye.title') }}</h1>
+  <p>{{ t('goodbye.detail') }}</p>
+</article>
+<p><a href="{{ url_for('public.welcome') }}">{{ app_name }}</a></p>
+{% endblock %}

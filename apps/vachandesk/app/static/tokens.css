@@ -1,0 +1,122 @@
+/* VachanDesk design tokens. Contrast pairs are listed in spec.md, section 8.
+   Look: a shop counter bill book. Grey-blue counter, white chits with a torn
+   edge, heavy black ink, one violet rubber stamp. Dark values apply to screens
+   only, so print always uses the light set. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --counter: #E7E9F0;        /* page background */
+  --chit: #FFFFFF;           /* content sits on this */
+  --chit-2: #F4F5F9;         /* quiet inset inside a chit */
+
+  /* Ink */
+  --ink: #15161C;            /* text, top bar, tally rule */
+  --ink-2: #4C4F5E;          /* supporting text */
+  --on-ink: #FFFFFF;
+  --edge: #6C7083;           /* borders of inputs and controls */
+  --rule: #C3C6D4;           /* decorative lines only */
+
+  /* Stamp violet: the one brand colour. Actions, links, the approved stamp */
+  --stamp: #5530C4;
+  --on-stamp: #FFFFFF;
+  --stamp-wash: #EEEAFB;
+
+  /* Highlighter: fill behind the figure that matters. Never used as text */
+  --marker: #FFE45C;
+  --on-marker: #15161C;
+
+  /* Meanings: always paired with a word */
+  --no: #A71D31;             /* declined, errors, delete */
+  --on-no: #FFFFFF;
+  --no-wash: #FCE9EC;
+  --wait: #7A4A00;           /* waiting, expiring, question open */
+  --wait-wash: #FFF0CF;
+  --off: #55596A;            /* expired, replaced, withdrawn */
+  --off-wash: #E9EAF0;
+
+  /* Type: device fonts only. Figures are heavy and tabular */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+          "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+  --font-figure: "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow",
+          system-ui, sans-serif;
+  --text-s: 0.9375rem;       /* 15px */
+  --text-m: 1.0625rem;       /* 17px body and inputs */
+  --text-l: 1.3125rem;       /* 21px, also the primary button */
+  --text-xl: 1.75rem;        /* 28px screen titles */
+  --text-figure: 3.5rem;     /* 56px the price and Home headline */
+  --text-hero: 2.5rem;       /* 40px landing headline */
+  --leading: 1.5;
+  --leading-tight: 1.15;
+  --weight-normal: 400;
+  --weight-strong: 700;
+  --weight-heavy: 800;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape: chits are square with a torn foot; buttons are chunky */
+  --radius-chit: 0;
+  --radius-control: 10px;
+  --line: 1px;
+  --line-strong: 2px;
+  --line-total: 4px;         /* double rule above a total */
+  --tear: 0.75rem;           /* width of one tooth */
+
+  /* Size */
+  --target: 3rem;            /* 48px */
+  --target-primary: 3.5rem;  /* 56px */
+  --width-read: 32rem;       /* client page and forms */
+  --width-page: 64rem;
+
+  /* Focus */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --focus: var(--stamp);
+  --focus-on-ink: var(--marker);  /* ring on the top bar */
+
+  --speed: 180ms;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --counter: #0E0F14;
+    --chit: #1A1C25;
+    --chit-2: #222531;
+
+    --ink: #ECEDF4;
+    --ink-2: #ADB0C2;
+    --on-ink: #15161C;
+    --edge: #80849A;
+    --rule: #383B4B;
+
+    --stamp: #B3A0FF;
+    --on-stamp: #1A0F4A;
+    --stamp-wash: #29224A;
+
+    --marker: #FFE45C;
+    --on-marker: #15161C;
+
+    --no: #FF9AA6;
+    --on-no: #35060D;
+    --no-wash: #3D1A20;
+    --wait: #F5C366;
+    --wait-wash: #37290C;
+    --off: #B4B7C8;
+    --off-wash: #282B37;
+
+    /* The bar is pale in dark mode, so its ring must be dark */
+    --focus-on-ink: var(--on-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --speed: 0ms; }
+}

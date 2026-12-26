@@ -1,0 +1,28 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('home.index'), t('nav.home')) }}
+<h1>{{ t('noted.title') }}</h1>
+<p class="lead">{{ t('noted.explain') }}</p>
+{% if groups %}
+{{ m.summary(errors) }}
+<form method="post" novalidate>
+  {{ m.csrf() }}
+  <input type="hidden" name="form_key" value="{{ values.get('form_key') }}">
+  {% set allow_new = false %}
+  {% include "_project_select.html" %}
+  {{ m.field('title', 'field.title', values, errors, attrs={'maxlength': '120', 'placeholder': t('field.title.example'), 'required': 'required'}) }}
+  {{ m.field('price', 'field.price', values, errors, attrs={'inputmode': 'decimal', 'required': 'required'}) }}
+  {{ m.field('agreed_on', 'field.agreed_on', values, errors, type='date', attrs={'max': today, 'required': 'required'}) }}
+  {{ m.field('note', 'field.note', values, errors, hint='field.note.hint', rows=2, attrs={'maxlength': '500'}) }}
+  <details class="more"{% if errors.get('details') or errors.get('extra_days') %} open{% endif %}>
+    <summary>{{ t('extra.more') }}</summary>
+    {{ m.field('details', 'field.details', values, errors, rows=3, attrs={'maxlength': '3000'}) }}
+    {{ m.field('extra_days', 'field.extra_days', values, errors, attrs={'inputmode': 'numeric', 'maxlength': '3'}) }}
+  </details>
+  <button class="btn btn--primary">{{ t('noted.save') }}</button>
+</form>
+{% else %}
+<article class="chit"><p>{{ t('noted.no_project') }}</p></article>
+<a class="btn btn--primary" href="{{ url_for('clients.index') }}">{{ t('nav.clients') }}</a>
+{% endif %}
+{% endblock %}

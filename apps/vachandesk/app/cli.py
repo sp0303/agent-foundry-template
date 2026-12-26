@@ -1,0 +1,142 @@
+"""Operator commands: init, backup, reset-owner, report."""
+import os
+import sqlite3
+import sys
+import time
+
+import click
+from flask import current_app
+
+from . import auth, clock, db, links
+
+
+def _stamp():
+    now = time.time_ns()
+    return clock.local(now // 1_000_000_000).strftime("%Y%m%d-%H%M%S") \
+        + f"-{now % 1_000_000_000 // 1000:06d}"
+
+
+def _backup_dir(data_dir):
+    folder = os.path.join(data_dir, "backups")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    return folder
+
+
+def cleanup(data_dir, backup_days):
+    """Drop dead sessions, old throttle records and expired backups."""
+    now = clock.now()
+    conn = db.connect(db.path(data_dir))
+    try:
+        with db.tx(conn):
+            conn.execute("DELETE FROM sessions WHERE last_seen_at <= ? OR created_at <= ?",
+                         (now - auth.IDLE, now - auth.TOTAL))
+            conn.execute("DELETE FROM attempts WHERE at <= ?", (now - 86400,))
+    finally:
+        conn.close()
+    folder = _backup_dir(data_dir)
+    for name in os.listdir(folder):
+        file = os.path.join(folder, name)
+        if name.endswith(".db") and os.path.getmtime(file) < time.time() - backup_days * 86400:
+            os.remove(file)
+
+
+def initialise(cfg):
+    """Returns warnings. Safe to run at every start."""
+    data_dir = cfg["DATA_DIR"]
+    os.umask(0o077)
+    os.makedirs(data_dir, mode=0o700, exist_ok=True)
+    _backup_dir(data_dir)
+    db.migrate(data_dir, f"before-migration-{_stamp()}.db")
+    warnings = []
+    if not os.path.exists(links.key_path(data_dir)):
+        conn = db.connect(db.path(data_dir))
+        try:
+            sent = conn.execute("SELECT COUNT(*) FROM items WHERE link_hash IS NOT NULL").fetchone()[0]
+        finally:
+            conn.close()
+        if sent:
+            warnings.append("link.key was missing: links already sent still work, "
+                            "but cannot be shown again")
+        links.create_key(data_dir)
+    cleanup(data_dir, cfg["BACKUP_DAYS"])
+    if not cfg["OPERATOR_NAME"] or not cfg["OPERATOR_CONTACT"]:
+        warnings.append("set OPERATOR_NAME and OPERATOR_CONTACT; the privacy page needs them")
+    return warnings
+
+
+def backup_now(cfg):
+    data_dir = cfg["DATA_DIR"]
+    os.umask(0o077)
+    if not os.path.exists(db.path(data_dir)):
+        raise SystemExit("no database to back up")
+    target = os.path.join(_backup_dir(data_dir), f"{_stamp()}.db")
+    cleanup(data_dir, cfg["BACKUP_DAYS"])  # first, so old throttle rows are not copied
+    source = db.connect(db.path(data_dir))
+    copy = sqlite3.connect(target)
+    try:
+        source.backup(copy)
+        copy.execute("PRAGMA journal_mode=DELETE")  # one file to copy away
+    finally:
+        copy.close()
+        source.close()
+    return target
+
+
+REPORT_COLUMNS = ["channel", "workspaces", "first_extra_sent", "first_approval", "first_billed",
+                  "28_days_old", "active_week_4"]
+
+
+def report_rows(data_dir):
+    conn = db.connect(db.path(data_dir))
+    try:
+        return [tuple(row) for row in conn.execute(
+            "SELECT channel, COUNT(*), COUNT(first_sent_at), COUNT(first_approval_at), "
+            "COUNT(first_billed_at), SUM(created_at <= ?), "
+            "SUM(created_at <= ? AND week4_active_at IS NOT NULL) "
+            "FROM workspaces GROUP BY channel ORDER BY channel",
+            (clock.now() - 28 * 86400, clock.now() - 28 * 86400))]
+    finally:
+        conn.close()
+
+
+def register(app):
+    @app.cli.command("init")
+    def init_command():
+        """Create the data folder, key and database."""
+        for warning in initialise(current_app.config):
+            click.echo(f"warning: {warning}", err=True)
+        click.echo("ready")
+
+    @app.cli.command("backup")
+    def backup_command():
+        """Write a copy of the database into DATA_DIR/backups."""
+        click.echo(backup_now(current_app.config))
+
+    @app.cli.command("reset-owner")
+    @click.argument("login_name")
+    def reset_command(login_name):
+        """Print a new recovery code. Check who is asking first."""
+        conn = db.connect(db.path(current_app.config["DATA_DIR"]))
+        try:
+            row = conn.execute("SELECT id FROM workspaces WHERE login_name=?",
+                               (login_name.lower(),)).fetchone()
+            if row is None:
+                click.echo("no such login name", err=True)
+                sys.exit(1)
+            code = auth.new_recovery_code()
+            with db.tx(conn):
+                conn.execute("UPDATE workspaces SET recovery_hash=? WHERE id=?",
+                             (auth.recovery_digest(code), row["id"]))
+                conn.execute("DELETE FROM sessions WHERE workspace_id=?", (row["id"],))
+        finally:
+            conn.close()
+        click.echo(f"recovery code: {code}")
+
+    @app.cli.command("report")
+    def report_command():
+        """Counts by sign-up channel. No names, no amounts."""
+        rows = report_rows(current_app.config["DATA_DIR"])
+        click.echo("\t".join(REPORT_COLUMNS))
+        for row in rows:
+            click.echo("\t".join(str(cell or 0) if i else str(cell) for i, cell in enumerate(row)))
+        click.echo("Deleted workspaces are not counted.")

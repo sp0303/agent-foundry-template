@@ -1,0 +1,14 @@
+<div class="field">
+  <label for="f-project">{{ t('field.project') }}</label>
+  <select id="f-project" name="project"{% if errors.get('project') %} aria-invalid="true"{% endif %}>
+    {% for group in groups %}
+    <optgroup label="{{ group.client }}">
+      {% for p in group.projects %}
+      <option value="{{ p.id }}" data-total="{{ p.total }}"{% if values.get('project')|string == p.id|string %} selected{% endif %}>{{ p.title }}</option>
+      {% endfor %}
+    </optgroup>
+    {% endfor %}
+    {% if allow_new %}<option value="new"{% if values.get('project') == 'new' or not groups %} selected{% endif %}>{{ t('field.new_project') }}</option>{% endif %}
+  </select>
+  {% if errors.get('project') %}<p class="field-error">{{ t(errors.project) }}</p>{% endif %}
+</div>

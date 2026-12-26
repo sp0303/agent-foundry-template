@@ -1,0 +1,6 @@
+<div class="field">
+  <label for="f-price"><span class="for-charge">{{ t('field.price') }}</span> <span class="for-free">{{ t('field.normal_value') }}</span></label>
+  <input id="f-price" name="price" type="text" inputmode="decimal" autocomplete="off" value="{{ values.get('price') or '' }}" data-preview{% if errors.get('price') %} aria-invalid="true" aria-describedby="f-price-error"{% endif %}>
+  {% if errors.get('price') %}<p class="field-error" id="f-price-error">{{ t(errors.price) }}</p>{% endif %}
+</div>
+<p class="preview" aria-live="polite" data-text="{{ t('extra.preview') }}"></p>

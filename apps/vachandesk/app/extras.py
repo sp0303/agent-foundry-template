@@ -1,0 +1,357 @@
+"""Extras: the fast path, noted ones, the extra's own page and the owner's moves."""
+import json
+import secrets
+
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+
+from . import auth, clients, clock, forms, items, links, messages, offer, projects, settings, tally
+from .db import tx
+from .items import Refused
+
+bp = Blueprint("extras", __name__)
+
+
+def _choices(store):
+    """Projects grouped by client, the last used one, and each project's total."""
+    client_rows = store.query("SELECT * FROM clients WHERE workspace_id=:wid ORDER BY lower(name), id")
+    project_rows = store.query("SELECT * FROM projects WHERE workspace_id=:wid ORDER BY id")
+    everything = items.rows(store)
+    for project in project_rows:
+        own = [r for r in everything if r["project_id"] == project["id"]]
+        project["total"] = tally.total(project["agreed_paise"], tally.counted(own))
+    groups = []
+    for client in client_rows:
+        mine = [p for p in project_rows if p["client_id"] == client["id"]]
+        if mine:
+            groups.append({"client": client["name"], "projects": mine})
+    last = everything[-1]["project_id"] if everything else \
+        (project_rows[-1]["id"] if project_rows else None)
+    return groups, last, {p["id"] for p in project_rows}
+
+
+def _project_id(raw, known):
+    """A posted project id must be one of ours; anything else is not found."""
+    if not raw.isascii() or not raw.isdigit() or int(raw) not in known:
+        abort(404)
+    return int(raw)
+
+
+def read_extra(form, send):
+    """Wording and price from the fast path and the draft editor."""
+    title = form.text("title", required="error.extra.title")
+    no_charge = 1 if form.raw("no_charge") else 0
+    if no_charge:
+        value = form.money("price") or 0
+        price = 0
+    else:
+        value = 0
+        price = form.money("price", required="error.price.needed" if send else None,
+                           above_zero=True)
+    return {
+        "title": title, "details": form.long("details"), "price_paise": price,
+        "no_charge": no_charge, "value_paise": value, "extra_days": form.days("extra_days"),
+        "valid_until": form.valid_until(),
+    }
+
+
+def _double_submit(store, form_key):
+    if not form_key:
+        return None
+    return store.one("SELECT id FROM items WHERE workspace_id=:wid AND form_key=:key",
+                     {"key": form_key})
+
+
+def _form_key():
+    return forms.clean(request.form.get("form_key", ""))[:64] or None
+
+
+@bp.route("/extras/new", methods=["GET", "POST"])
+def new():
+    store = g.store
+    groups, last, known = _choices(store)
+
+    def page(values, errors, status=200):
+        return render_template("extra_new.html", groups=groups, values=values,
+                               errors=errors), status
+
+    if request.method == "GET":
+        wanted = request.args.get("project", type=int)
+        if wanted is not None:
+            store.get("projects", wanted)
+        return page({"project": wanted or last or "new", "extra_days": "0",
+                     "form_key": secrets.token_hex(16)}, {})
+
+    form = forms.Form(request.form)
+    send = form.raw("do") != "draft"
+    choice = form.raw("project") or "new"
+    project_id = None if choice == "new" else _project_id(choice, known)
+    client_values = project_values = None
+    if project_id is None:
+        client_values = clients.read_client(form, prefix="new")
+        project_values = clients.read_project(form, "project_title", full=False)
+    fields = read_extra(form, send)
+    form_key = _form_key()
+    duplicate = _double_submit(store, form_key)
+    if duplicate:
+        return redirect(url_for("extras.view", item_id=duplicate["id"]), 303)
+    if form.errors:
+        return page(request.form, form.errors, 400)
+    with tx():
+        duplicate = _double_submit(store, form_key)
+        if duplicate:
+            item_id = duplicate["id"]
+        else:
+            items.check_extra_limit(store, settings.limits(store))
+            if project_id is None:
+                client_id = store.insert("clients", {**client_values, "created_at": clock.now()})
+                project_id = clients.new_project(store, client_id, project_values)
+            project = store.get("projects", project_id)
+            item_id = items.create_draft(store, project, fields, form_key)
+            if send:
+                items.send(store, item_id)
+    if duplicate:
+        return redirect(url_for("extras.view", item_id=item_id), 303)
+    if send:
+        return redirect(url_for("extras.share", item_id=item_id), 303)
+    auth.flash("flash.draft_saved")
+    return redirect(url_for("extras.view", item_id=item_id), 303)
+
+
+@bp.route("/extras/noted/new", methods=["GET", "POST"])
+def noted():
+    store = g.store
+    groups, last, known = _choices(store)
+
+    def page(values, errors, status=200):
+        return render_template("noted_new.html", groups=groups, values=values, errors=errors,
+                               today=clock.today().isoformat()), status
+
+    if request.method == "GET":
+        wanted = request.args.get("project", type=int)
+        if wanted is not None:
+            store.get("projects", wanted)
+        return page({"project": wanted or last, "extra_days": "0",
+                     "agreed_on": clock.today().isoformat(),
+                     "form_key": secrets.token_hex(16)}, {})
+
+    form = forms.Form(request.form)
+    raw_project = form.raw("project")
+    project_id = _project_id(raw_project, known) if raw_project else None
+    if project_id is None:
+        form.error("project", "error.project.pick")
+    fields = {
+        "title": form.text("title", required="error.extra.title"),
+        "price_paise": form.money("price", required="error.price.needed", above_zero=True),
+        "agreed_on": form.date("agreed_on", required="error.date", latest=clock.today(),
+                               out_of_range="error.date.agreed"),
+        "note": form.text("note", limit=forms.REASON_MAX, multiline=True),
+        "details": form.long("details"), "extra_days": form.days("extra_days"),
+    }
+    form_key = _form_key()
+    duplicate = _double_submit(store, form_key)
+    if duplicate:
+        return redirect(url_for("extras.view", item_id=duplicate["id"]), 303)
+    if form.errors:
+        return page(request.form, form.errors, 400)
+    with tx():
+        duplicate = _double_submit(store, form_key)
+        if duplicate:
+            item_id = duplicate["id"]
+        else:
+            items.check_extra_limit(store, settings.limits(store))
+            item_id = items.create_noted(store, store.get("projects", project_id), fields, form_key)
+    auth.flash("flash.noted_saved")
+    return redirect(url_for("extras.view", item_id=item_id), 303)
+
+
+def _item_page(item_id, status=200, errors=None, values=None):
+    store = g.store
+    with tx(write=False):
+        item = store.get("items", item_id)
+        project = store.get("projects", item["project_id"])
+        client = store.get("clients", project["client_id"])
+        rows = items.rows(store, project["id"])
+        billed = items.billed(store)
+        later = items.chain(store, item)
+        record = store.find("approvals", item_id)
+        questions = store.query("SELECT * FROM questions WHERE workspace_id=:wid AND item_id=:item "
+                                "ORDER BY id", {"item": item_id})
+        state = items.view_state(item, later, clock.now())
+        if record:
+            shown = json.loads(record["shown_json"])
+        else:
+            shown = offer.build(store, item, totals=state in ("open", "draft"))
+        asked = items.confirmations(store, item_id) if item["kind"] == "noted" else []
+    answered = next((a for a in reversed(asked) if a["status"] in tally.ANSWERED), None)
+    counted = item_id in {i["id"] for i in tally.counted(rows)}
+    events = [e for e in projects.timeline(rows, billed, questions) if e[3] == item_id]
+    return render_template(
+        "item.html", item=item, project=project, client=client, state=state, offer=shown,
+        record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
+        newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
+        events=events, errors=errors or {}, values=values or {}), status
+
+
+@bp.get("/items/<int:item_id>")
+def view(item_id):
+    return _item_page(item_id)
+
+
+@bp.route("/items/<int:item_id>/edit", methods=["GET", "POST"])
+def edit(item_id):
+    store = g.store
+    item = store.get("items", item_id)
+    if item["status"] != "draft" or item["kind"] != "extra":
+        raise Refused("error.not_draft")
+    project = store.get("projects", item["project_id"])
+
+    def page(values, errors, status=200):
+        return render_template("extra_edit.html", item=item, project=project, values=values,
+                               errors=errors), status
+
+    if request.method == "GET":
+        values = {
+            "title": item["title"], "details": item["details"] or "",
+            "price": forms.money.field(item["value_paise"] if item["no_charge"]
+                                       else item["price_paise"]),
+            "no_charge": item["no_charge"], "extra_days": str(item["extra_days"]),
+            "valid_until": max(item["valid_until"] or "", clock.today().isoformat()),
+        }
+        return page(values, {})
+    form = forms.Form(request.form)
+    send = form.raw("do") == "send"
+    fields = read_extra(form, send)
+    if form.errors:
+        return page(request.form, form.errors, 400)
+    with tx():
+        items.update_draft(store, item_id, fields)
+        if send:
+            items.send(store, item_id)
+    if send:
+        return redirect(url_for("extras.share", item_id=item_id), 303)
+    auth.flash("flash.draft_saved")
+    return redirect(url_for("extras.view", item_id=item_id), 303)
+
+
+@bp.post("/items/<int:item_id>/send")
+def send(item_id):
+    g.store.get("items", item_id)
+    try:
+        with tx():
+            items.send(g.store, item_id)
+    except Refused as error:
+        if error.status != 400:
+            raise
+        return _item_page(item_id, 400, errors={"send": error.key})
+    return redirect(url_for("extras.share", item_id=item_id), 303)
+
+
+@bp.get("/items/<int:item_id>/share")
+def share(item_id):
+    store = g.store
+    item = store.get("items", item_id)
+    if item["sent_at"] is None:
+        raise Refused("error.never_sent")
+    project = store.get("projects", item["project_id"])
+    client = store.get("clients", project["client_id"])
+    link = links.url(item)
+    state = items.state(store, item)
+    which = request.args.get("m")
+    whatsapp = mail = text = None
+    if link:
+        text = messages.body(item, project, client, g.workspace, link,
+                             which if which in ("nudge", "answered") else None)
+        whatsapp = messages.whatsapp(client["phone"], text)
+        if client["email"]:
+            mail = messages.mailto(client["email"], messages.subject(item, project), text)
+    nudge = which == "nudge" and state == "open"
+    return render_template("share.html", item=item, project=project, client=client, state=state,
+                           link=link, whatsapp=whatsapp, mail=mail, message=text, nudge=nudge)
+
+
+def _to_item(item_id, message=None):
+    if message:
+        auth.flash(message)
+    return redirect(url_for("extras.view", item_id=item_id), 303)
+
+
+@bp.post("/items/<int:item_id>/withdraw")
+def withdraw(item_id):
+    items.withdraw(g.store, item_id)
+    return _to_item(item_id, "flash.withdrawn")
+
+
+@bp.post("/items/<int:item_id>/revise")
+def revise(item_id):
+    new_id = items.revise(g.store, item_id)
+    return redirect(url_for("extras.edit", item_id=new_id), 303)
+
+
+@bp.post("/items/<int:item_id>/delete")
+def delete(item_id):
+    item = items.delete_draft(g.store, item_id)
+    auth.flash("flash.draft_deleted")
+    return redirect(url_for("projects.view", project_id=item["project_id"]), 303)
+
+
+@bp.post("/items/<int:item_id>/confirm")
+def confirm(item_id):
+    new_id = items.confirm(g.store, item_id)
+    return redirect(url_for("extras.view", item_id=new_id), 303)
+
+
+@bp.post("/items/<int:item_id>/remove")
+def remove(item_id):
+    items.remove_noted(g.store, item_id)
+    return _to_item(item_id, "flash.removed")
+
+
+def _came_from(item_id):
+    """Where the billing button was pressed. Only our own three places."""
+    where = request.form.get("from")
+    if where == "home":
+        return redirect(url_for("home.index"), 303)
+    if where == "project":
+        item = g.store.get("items", item_id)
+        return redirect(url_for("projects.view", project_id=item["project_id"]), 303)
+    return redirect(url_for("extras.view", item_id=item_id), 303)
+
+
+@bp.post("/items/<int:item_id>/billed")
+def billed(item_id):
+    items.mark_billed(g.store, item_id)
+    auth.flash(f"flash.billed:{item_id}")
+    return _came_from(item_id)
+
+
+@bp.post("/items/<int:item_id>/unbilled")
+def unbilled(item_id):
+    items.unbill(g.store, item_id)
+    auth.flash("flash.unbilled")
+    return _came_from(item_id)
+
+
+@bp.post("/items/<int:item_id>/nudged")
+def nudged(item_id):
+    items.nudged(g.store, item_id)
+    return "", 204
+
+
+@bp.post("/questions/<int:question_id>/reply")
+def reply(question_id):
+    store = g.store
+    question = store.get("questions", question_id)
+    item_id = question["item_id"]
+    form = forms.Form(request.form)
+    text = form.text("reply", required="error.reply.empty", limit=forms.QUESTION_MAX,
+                     multiline=True)
+    if form.errors:
+        return _item_page(item_id, 400, errors={f"reply-{question_id}": form.errors["reply"]},
+                          values={f"reply-{question_id}": form.raw("reply")})
+    with tx():
+        if items.state(store, store.get("items", item_id)) != "open":
+            raise Refused("error.not_open")
+        if not store.update("questions", question_id, {"reply": text, "replied_at": clock.now()},
+                            "AND reply IS NULL"):
+            raise Refused("error.replied")
+    return redirect(url_for("extras.share", item_id=item_id, m="answered"), 303)

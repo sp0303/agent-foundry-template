@@ -1,0 +1,134 @@
+{% extends "owner.html" %}
+{% block width %}page{% endblock %}
+{% block page %}
+<h1>{{ t('home.title') }}</h1>
+
+<section class="chit headline-chit" aria-labelledby="headline-label">
+  {% set amount = rupees(headline) %}
+  <p class="headline"><b{% if amount|length > 9 %} class="long"{% endif %}>{{ amount }}</b>
+  {% if headline %}
+    <span id="headline-label">{{ t('home.agreed_unbilled' if headline_noted else 'home.approved_unbilled') }}</span>
+    <span class="quiet"><a href="#unbilled">{{ tn('home.across', owed|length) }}</a></span>
+  {% elif any_billed %}
+    <span id="headline-label">{{ t('home.all_billed') }}</span>
+  {% else %}
+    <span id="headline-label">{{ t('home.nothing') }}</span>
+  {% endif %}
+  </p>
+  {% if headline_noted %}<p class="noted-mark">{{ t('home.noted_part', amount=rupees(headline_noted)) }}</p>{% endif %}
+  {% if questions or waiting %}
+  <p class="jump">
+    {% if questions %}<a href="#questions">{{ tn('home.jump_questions', questions|length) }}</a>{% endif %}
+    {% if waiting %}<a href="#waiting">{{ tn('home.jump_waiting', waiting|length) }}</a>{% endif %}
+  </p>
+  {% endif %}
+  {% if not headline and not any_billed %}<a class="btn btn--primary" href="{{ url_for('extras.new') }}">{{ t('nav.new_extra') }}</a>{% endif %}
+  {% if headline %}<a class="btn btn--quiet csv" href="{{ url_for('home.unbilled_list') }}">{{ t('home.csv') }}</a>{% endif %}
+</section>
+
+<div class="split">
+<div class="split-tally">
+{% if totals %}
+<section aria-labelledby="totals-head">
+  <h2 id="totals-head">{{ t('home.totals') }}</h2>
+  <ul class="rows">
+  {% for p in totals %}
+    <li class="row">
+      <a class="row-title" href="{{ url_for('projects.view', project_id=p.id) }}">{{ p.title }}</a>
+      <span class="quiet">{{ p.client.name }}</span>
+      <span class="figures"><span>{{ t('home.agreed', amount=rupees(p.agreed_paise)) }}</span>
+      <span>{{ t('home.now') }} <b>{{ rupees(p.figures.total) }}</b></span></span>
+      {% if p.figures.noted %}<span class="noted-mark">{{ t('home.row_noted', amount=rupees(p.figures.noted)) }}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  <p><a href="{{ url_for('clients.index') }}">{{ t('home.all_clients') }}</a></p>
+</section>
+{% endif %}
+{% if goodwill %}
+<section class="goodwill" aria-labelledby="goodwill-head">
+  <h2 id="goodwill-head">{{ t('home.goodwill') }}</h2>
+  <p><b class="figure">{{ rupees(goodwill) }}</b> {{ t('home.goodwill_detail') }}</p>
+</section>
+{% endif %}
+</div>
+
+<div class="split-actions">
+{% if questions %}
+<section id="questions" aria-labelledby="questions-head">
+  <h2 id="questions-head">{{ t('home.questions') }}</h2>
+  <ul class="rows">
+  {% for q in questions %}
+    <li class="row">
+      <span class="row-title">{{ q.client.contact }}, {{ q.item.title }}</span>
+      <span class="pre quote">{{ q.text }}</span>
+      <a class="btn btn--quiet" href="{{ url_for('extras.view', item_id=q.item.id) }}#thread">{{ t('home.reply') }}</a>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if owed %}
+<section id="unbilled" aria-labelledby="unbilled-head">
+  <h2 id="unbilled-head">{{ t('home.said_yes') }}</h2>
+  <ul class="rows">
+  {% for r in owed %}
+    <li class="row">
+      <a class="row-title" href="{{ url_for('extras.view', item_id=r.id) }}">{{ r.title }}</a>
+      <span class="quiet">{{ r.client }}</span>
+      <span class="money">{{ rupees(r.price_paise) }}</span>
+      {% if r.noted %}{{ m.noted_words() }}{% endif %}
+      {{ m.post(url_for('extras.billed', item_id=r.id), 'action.mark_billed', fields={'from': 'home'}) }}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if waiting %}
+<section id="waiting" aria-labelledby="waiting-head">
+  <h2 id="waiting-head">{{ t('home.waiting') }}</h2>
+  <ul class="rows">
+  {% for e in waiting %}
+    {% set left = days_left(e.item.valid_until) %}
+    <li class="row">
+      <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
+      <span class="quiet">{{ e.client.name }}</span>
+      <span class="money">{{ t('client.no_charge') if e.item.no_charge else rupees(e.item.price_paise) }}</span>
+      <span class="quiet">{{ tn('home.sent_ago', days_ago(e.item.sent_at)) if days_ago(e.item.sent_at) else t('home.sent_today') }} ·
+      <span{% if left <= 1 %} class="soon"{% endif %}>{{ tn('home.expires_in', left) if left > 0 else t('home.expires_today') }}</span></span>
+      {% if e.nudged_today %}<span class="status status--noted">{{ t('home.nudged') }}</span>{% endif %}
+      {% if e.nudge_url %}
+      <a class="btn btn--quiet" href="{{ e.nudge_url }}" target="_blank" rel="noopener noreferrer" data-nudge="{{ url_for('extras.nudged', item_id=e.item.id) }}" data-csrf="{{ csrf_token() }}" data-nudged="{{ t('home.nudged') }}">{{ t('action.nudge') }}</a>
+      {% else %}
+      <a class="btn btn--quiet" href="{{ url_for('extras.share', item_id=e.item.id, m='nudge') }}">{{ t('action.nudge') }}</a>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if closed %}
+<section aria-labelledby="closed-head">
+  <h2 id="closed-head">{{ t('home.closed') }}</h2>
+  <ul class="rows">
+  {% for e in closed %}
+    <li class="row">
+      <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
+      <span class="quiet">{{ e.client.name }}</span>
+      {{ m.status(e.state) }}
+      {% if e.item.kind == 'extra' %}
+      {{ m.post(url_for('extras.revise', item_id=e.item.id), 'action.send_again') }}
+      {% else %}
+      <a class="btn btn--quiet" href="{{ url_for('projects.view', project_id=e.project.id) }}">{{ t('action.send_again') }}</a>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

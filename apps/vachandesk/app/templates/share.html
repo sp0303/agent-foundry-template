@@ -1,0 +1,27 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('extras.view', item_id=item.id), item.title) }}
+<h1>{{ t('share.title') }}</h1>
+<article class="chit">
+  <p class="for">{{ client.name }} · {{ project.title }}</p>
+  <p class="chit-title">{{ t('client.scope_title') if item.kind == 'scope' else item.title }}</p>
+  <p class="price"><b>{{ t('client.no_charge') if item.no_charge else rupees(item.price_paise) }}</b></p>
+  <p class="quiet">{{ t('share.locked') }}</p>
+</article>
+{% if state != 'open' %}<p class="banner banner--wait">{{ t('share.not_open') }} {{ m.status(state) }}</p>{% endif %}
+{% if link %}
+  <a class="btn btn--primary btn--yes" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer"{% if nudge %} data-nudge="{{ url_for('extras.nudged', item_id=item.id) }}" data-csrf="{{ csrf_token() }}"{% endif %}>{{ t('share.whatsapp') }}</a>
+  <button type="button" class="btn btn--quiet" data-copy="link" data-copied="{{ t('action.copied') }}" hidden>{{ t('share.copy') }}</button>
+  {% if mail %}<a class="btn btn--quiet" href="{{ mail }}" target="_blank" rel="noopener noreferrer">{{ t('share.email') }}</a>{% endif %}
+  <div class="field">
+    <label for="link">{{ t('share.link') }}</label>
+    <input id="link" type="text" readonly value="{{ link }}" data-select>
+  </div>
+  <h2 class="small-head">{{ t('share.message') }}</h2>
+  <p class="pre message">{{ message }}</p>
+{% else %}
+  <p class="banner banner--error">{{ t('share.lost') }}</p>
+  {% if item.kind == 'extra' and state == 'open' %}{{ m.post(url_for('extras.revise', item_id=item.id), 'item.new_version', style='primary') }}{% endif %}
+{% endif %}
+<p><a class="btn btn--quiet" href="{{ url_for('extras.view', item_id=item.id) }}">{{ t('action.done') }}</a></p>
+{% endblock %}

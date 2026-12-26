@@ -1,0 +1,113 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('projects.view', project_id=project.id), project.title) }}
+<p class="status-line">
+  {% if item.kind == 'noted' %}
+    {% if state == 'removed' %}{{ m.status('removed') }}{% endif %}
+    {{ m.noted_words() }}
+  {% else %}
+    {{ m.status(state, billed=billed_at is not none) }}
+  {% endif %}
+  {% if item.version > 1 %}<span class="quiet">{{ t('item.version', number=item.version) }}</span>{% endif %}
+</p>
+{% if errors.get('send') %}<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(errors.send) }}</p>{% endif %}
+
+<article class="chit chit--{{ state }}">
+  {% if record %}{{ m.stamp('approved') }}{% elif state == 'declined' %}{{ m.stamp('declined') }}{% elif state in ('expired', 'replaced', 'withdrawn') %}{{ m.stamp(state) }}{% endif %}
+  {{ m.offer_body(offer, level=1, when=state) }}
+</article>
+
+{% if record %}
+<section class="record" aria-labelledby="record-head">
+  <h2 id="record-head">{{ t('item.record') }}</h2>
+  <p>{{ t('client.approved_by') }} <strong>{{ record.approver_name }}</strong> {{ t('client.on', when=moment(record.approved_at)) }}</p>
+  <p class="quiet">{{ t('item.record_note') }}</p>
+  <blockquote>{{ offer.sentence }}</blockquote>
+</section>
+{% endif %}
+
+{% if item.kind == 'noted' %}
+<section>
+  <p>{{ t('noted.agreed_on', date=date_text(item.agreed_on)) }}</p>
+  {% if item.note %}<h2 class="small-head">{{ t('noted.private') }}</h2><p class="pre">{{ item.note }}</p>{% endif %}
+  {% if answered %}
+  <p class="banner banner--ok">{{ t('noted.client_said.' ~ answered.status) }} <a href="{{ url_for('extras.view', item_id=answered.id) }}">{{ t('noted.see_answer') }}</a></p>
+  {% elif asked %}
+  <p class="banner banner--wait">{{ t('noted.asked') }} <a href="{{ url_for('extras.view', item_id=asked.id) }}">{{ t('noted.see_ask') }}</a></p>
+  {% endif %}
+</section>
+{% elif state != 'draft' %}
+<p class="quiet">{{ t('item.sent_on', date=day_of(item.sent_at)) }} · {{ t('item.valid_until', date=date_text(item.valid_until)) }}</p>
+{% endif %}
+{% if state == 'declined' and item.decline_reason %}
+<p>{{ t('item.reason') }}</p><blockquote class="pre">{{ item.decline_reason }}</blockquote>
+{% endif %}
+{% if newer %}<p><a href="{{ url_for('extras.view', item_id=newer.id) }}">{{ t('item.newer') }}</a></p>{% endif %}
+
+{% if questions %}
+<section class="thread" id="thread" aria-labelledby="thread-head">
+  <h2 id="thread-head">{{ t('thread.head') }}</h2>
+  <ul>
+  {% for q in questions %}
+    <li class="said">
+      <p class="who">{{ t('thread.they_asked', name=client.contact) }}</p>
+      <p class="pre">{{ q.text }}</p>
+      {% if q.reply %}
+      <div class="reply"><p class="who">{{ t('thread.you_replied') }}</p><p class="pre">{{ q.reply }}</p></div>
+      {% elif state == 'open' %}
+      <form method="post" action="{{ url_for('extras.reply', question_id=q.id) }}">
+        {{ m.csrf() }}
+        {% set name = 'reply-' ~ q.id %}
+        <div class="field">
+          <label for="f-{{ name }}">{{ t('thread.your_reply') }}</label>
+          <textarea id="f-{{ name }}" name="reply" rows="3" maxlength="1000" required>{{ values.get(name, '') }}</textarea>
+          {% if errors.get(name) %}<p class="field-error">{{ t(errors[name]) }}</p>{% endif %}
+        </div>
+        <button class="btn btn--primary">{{ t('thread.send_reply') }}</button>
+      </form>
+      {% else %}
+      <p class="quiet">{{ t('thread.closed') }}</p>
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="actions">
+{% if item.kind == 'noted' %}
+  {% if state == 'noted' %}
+    {% if not asked %}{{ m.post(url_for('extras.confirm', item_id=item.id), 'noted.ask', style='primary') }}{% endif %}
+    {% if counted %}
+      {% if billed_at is none %}{{ m.post(url_for('extras.billed', item_id=item.id), 'action.mark_billed') }}
+      {% else %}<p>{{ m.status('noted', billed=true) }}</p>{{ m.post(url_for('extras.unbilled', item_id=item.id), 'action.undo_billed') }}{% endif %}
+    {% endif %}
+    {% if billed_at is none and not answered %}{{ m.post(url_for('extras.remove', item_id=item.id), 'noted.remove', style='danger', confirm='noted.remove_confirm') }}{% endif %}
+  {% endif %}
+{% elif state == 'draft' %}
+  {{ m.post(url_for('extras.send', item_id=item.id), 'extra.send', style='primary') }}
+  {% if item.kind == 'extra' %}<a class="btn btn--quiet" href="{{ url_for('extras.edit', item_id=item.id) }}">{{ t('action.edit') }}</a>{% endif %}
+  {{ m.post(url_for('extras.delete', item_id=item.id), 'item.delete', style='danger', confirm='item.delete_confirm') }}
+{% elif state == 'open' %}
+  <a class="btn btn--primary" href="{{ url_for('extras.share', item_id=item.id, m='nudge') }}">{{ t('action.nudge') }}</a>
+  <a class="btn btn--quiet" href="{{ url_for('extras.share', item_id=item.id) }}">{{ t('share.copy') }}</a>
+  {% if item.kind == 'extra' %}{{ m.post(url_for('extras.revise', item_id=item.id), 'item.change', confirm='extra.old_link') }}{% endif %}
+  {{ m.post(url_for('extras.withdraw', item_id=item.id), 'item.withdraw', style='danger', confirm='item.withdraw_confirm') }}
+{% elif state == 'approved' %}
+  {% if counted and not item.no_charge %}
+    {% if billed_at is none %}{{ m.post(url_for('extras.billed', item_id=item.id), 'action.mark_billed', style='primary') }}
+    {% else %}<p>{{ t('item.billed_on', date=day_of(billed_at)) }}</p>{{ m.post(url_for('extras.unbilled', item_id=item.id), 'action.undo_billed') }}{% endif %}
+  {% endif %}
+{% elif state in ('declined', 'expired', 'withdrawn') %}
+  {% if item.kind == 'extra' and not newer %}{{ m.post(url_for('extras.revise', item_id=item.id), 'item.new_version', style='primary') }}
+  {% elif item.kind == 'scope' and not newer %}{{ m.post(url_for('projects.scope', project_id=project.id), 'project.scope_send', style='primary') }}{% endif %}
+{% endif %}
+</div>
+
+{% if events %}
+<section aria-labelledby="timeline-head">
+  <h2 id="timeline-head">{{ t('project.timeline') }}</h2>
+  {{ m.timeline(events) }}
+</section>
+{% endif %}
+{% endblock %}
