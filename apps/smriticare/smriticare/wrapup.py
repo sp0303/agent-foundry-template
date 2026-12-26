@@ -1,6 +1,7 @@
 """After the visit. Every part is its own form and transaction, so a lost signal costs
 one part (architecture.md 5.6)."""
 import hashlib
+import json
 
 from flask import Blueprint, abort, g, request
 
@@ -30,6 +31,14 @@ def _complete(store, visit_id: int) -> None:
     store.stamp("first_wrapup_at")
 
 
+def _asked(medicine, values, errors) -> dict:
+    """Whether a row has to ask about a typed dose, or carries the answer to that question."""
+    prefix = f"med-{medicine['id']}-"
+    typed = typed_dose(values, prefix, medicine) if values else None
+    ask = bool(typed) and prefix + "action" in (errors or {})
+    return {"ask": ask, "asked": typed if ask or (typed and values.get(prefix + "asked") == typed) else None}
+
+
 def _show(visit, status: int = 200, errors=None, values=None, open_part=None, said_conflict=None,
           taken=None, same=None):
     visit = g.store.get("visits", visit["id"])
@@ -38,6 +47,7 @@ def _show(visit, status: int = 200, errors=None, values=None, open_part=None, sa
     current = g.store.query("SELECT * FROM medicines WHERE family_id=:fid AND person_id=:p AND status='current' "
                             "ORDER BY name COLLATE NOCASE, id", {"p": person["id"]})
     current = [{**dict(m), "seen": medicines.latest_event_id(g.store, m["id"]),
+                "base": versions.snapshot(medicines.form_values(m)), **_asked(m, values, errors),
                 **{"now_" + k: v for k, v in medicines.form_values(m).items()}} for m in current]
     params = {"p": person["id"]}
     open_questions = g.store.query("SELECT * FROM questions WHERE family_id=:fid AND person_id=:p "
@@ -134,6 +144,25 @@ def said(visit):
     return _done(visit["id"])
 
 
+DOSE_FIELDS = ("strength", *medicines.SLOTS, "other", "units")
+
+
+def typed_dose(data, prefix: str, medicine) -> str | None:
+    """A fingerprint of what was typed into a row's dose boxes, or None when they still say
+    what the medicine says, or what the form showed when it was opened."""
+    current = medicines.form_values(medicine)
+    typed = {n: (clean(data.get(prefix + n)) or "") if prefix + n in data else str(current[n])
+             for n in DOSE_FIELDS}
+    base = versions.read_base({"base": data.get(prefix + "base")})
+    if any(all(typed[n] == str(shown.get(n, "")) for n in DOSE_FIELDS) for shown in (current, base or current)):
+        return None
+    form = Form({prefix + n: value for n, value in typed.items()})
+    dose = medicines.read_dose(form, prefix)
+    if not form.errors and all(dose[key] == medicine[key] for key in dose):
+        return None
+    return said_hash(json.dumps(typed, sort_keys=True))
+
+
 def _read_medicine_rows(visit):
     """Parse the whole medicines part before anything is written."""
     form = Form(request.form)
@@ -145,6 +174,11 @@ def _read_medicine_rows(visit):
             abort(404)
         prefix = f"med-{medicine['id']}-"
         action = form.choice(prefix + "action", ("same", "changed", "stopped"), required=True)
+        typed = typed_dose(request.form, prefix, medicine)
+        if typed and action != "changed" and (action is None or request.form.get(prefix + "asked") != typed):
+            # never drop a typed dose: ask, and accept "Same" or "Stopped" only as the answer
+            form.errors[prefix + "action"] = t("wrap.error.typed_dose", name=medicine["name"])
+            continue
         if action in (None, "same"):
             continue
         seen = request.form.get(prefix + "seen", "")

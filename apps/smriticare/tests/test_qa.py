@@ -462,3 +462,89 @@ def test_the_for_column_is_left_out_when_every_row_is_empty(owner, now):
     assert "For, and who prescribed it" not in owner.page(path)
     owner.add_medicine(person, "Telma", purpose="Pressure")
     assert "For, and who prescribed it" in owner.page(path)
+
+
+# --- a dose typed on a row not marked "Changed" is never dropped -------------------
+
+def wrap_setup(owner, now):
+    person = owner.add_person()
+    medicine = owner.add_medicine(person, "Amlodipine", strength="5 mg", morning="1", start_date="2025-01-01")
+    return medicine, owner.add_visit(person, now.day())
+
+
+def typed(owner, medicine, action, changed_any="yes", **fields):
+    shown = {"strength": "5 mg", "morning": "1", "afternoon": "0", "night": "0", "other": "", "units": ""}
+    return {"changed_any": changed_any, **choose(owner, medicine, action, **{**shown, **fields})}
+
+
+def asks(response):
+    page = " ".join(text(response).split())
+    assert "You typed a new dose for Amlodipine. Did the doctor change it?" in page
+    return page
+
+
+@pytest.mark.parametrize("action, changed_any", [("same", "yes"), ("same", "no"), ("stopped", "yes")])
+@pytest.mark.parametrize("fields", [{"night": "1"}, {"strength": "10 mg"}, {"morning": ""}])
+def test_a_typed_dose_without_changed_is_asked_about(owner, now, action, changed_any, fields):
+    medicine, visit = wrap_setup(owner, now)
+    data = typed(owner, medicine, action, changed_any, **fields)
+    page = asks(owner.wrap(visit, "medicines", data, status=400))
+    assert owner.value("SELECT COUNT(*) FROM medicine_events") == 1
+    assert owner.value("SELECT medicines_reviewed FROM visits") == 0
+    for name, value in fields.items():  # kept as typed
+        assert re.search(rf'name="med-{medicine}-{name}" type="text"[^>]*value="{value}"', page), name
+    # neither choice is made for them, and the rows can be seen without JavaScript
+    assert not re.search(rf'name="med-{medicine}-action" value="\w+" checked', page)
+    assert 'class="repeat med-choice asked"' in page and "asking" in page
+
+
+def answer(page, medicine, data, action, **changes):
+    hidden = {name: re.search(rf'name="med-{medicine}-{name}" value="([^"]*)"', page)[1] for name in ("asked", "base")}
+    return {**data, **{f"med-{medicine}-{k}": html.unescape(v) for k, v in hidden.items()},
+            f"med-{medicine}-action": action, **{f"med-{medicine}-{k}": v for k, v in changes.items()}}
+
+
+def test_answering_changed_saves_the_typed_dose(owner, now):
+    medicine, visit = wrap_setup(owner, now)
+    data = typed(owner, medicine, "same", night="1")
+    page = owner.wrap(visit, "medicines", data, status=400).get_data(as_text=True)
+    owner.wrap(visit, "medicines", answer(page, medicine, data, "changed"))
+    assert owner.value("SELECT pattern FROM medicines") == "1-0-1"
+
+
+def test_answering_same_again_saves_and_keeps_the_dose(owner, now):
+    medicine, visit = wrap_setup(owner, now)
+    data = typed(owner, medicine, "same", "no", night="1")
+    page = owner.wrap(visit, "medicines", data, status=400).get_data(as_text=True)
+    owner.wrap(visit, "medicines", answer(page, medicine, data, "same"))
+    assert owner.value("SELECT pattern FROM medicines") == "1-0-0"
+    assert owner.value("SELECT medicines_reviewed FROM visits") == 1
+
+
+def test_a_value_typed_after_the_question_is_asked_about_again(owner, now):
+    medicine, visit = wrap_setup(owner, now)
+    data = typed(owner, medicine, "same", "no", night="1")
+    page = owner.wrap(visit, "medicines", data, status=400).get_data(as_text=True)
+    asks(owner.wrap(visit, "medicines", answer(page, medicine, data, "same", night="2"), status=400))
+
+
+def test_untouched_rows_are_not_asked_about(owner, now):
+    medicine, visit = wrap_setup(owner, now)
+    data = typed(owner, medicine, "same", "no", units="1")  # JavaScript fills units from the boxes
+    owner.wrap(visit, "medicines", data)
+
+
+def test_a_row_left_alone_while_someone_else_changed_it_is_not_asked_about(owner, now):
+    medicine, visit = wrap_setup(owner, now)
+    base = re.search(rf'name="med-{medicine}-base" value="([^"]*)"', owner.get(f"/visits/{visit}/wrap-up").get_data(as_text=True))[1]
+    data = typed(owner, medicine, "same", "no")
+    owner.change(medicine, now.day(), strength="5 mg", night="1")
+    owner.wrap(visit, "medicines", {**data, f"med-{medicine}-base": html.unescape(base)})
+
+
+def test_no_changes_with_a_new_row_typed_saves_nothing(owner, now):
+    medicine, visit = wrap_setup(owner, now)
+    for row in ({"new-0-name": "Telma"}, {"new-3-night": "1"}):
+        page = text(owner.wrap(visit, "medicines", {"changed_any": "no", **row}, status=400))
+        assert "You chose No changes" in page and "asking" in page
+    assert owner.value("SELECT COUNT(*) FROM medicine_events") == 1

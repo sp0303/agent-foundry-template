@@ -567,6 +567,7 @@ TEXT = {
     "wrap.error.future": "This visit is on {date}. Add what happened from that day.",
     "wrap.error.stale": "Someone else changed a medicine after you opened this page. Nothing from this part was saved. Check the list and try again.",
     "wrap.error.said_changed": "Someone else wrote here after you opened the page. Both texts are shown. Save again to replace theirs.",
+    "wrap.error.typed_dose": "You typed a new dose for {name}. Did the doctor change it?",
     "wrap.error.no_but_changes": "You chose No changes, but marked a change. Choose Yes, or set each medicine back to Same.",
     "wrap.error.yes_but_nothing": "Mark what changed, or add a new medicine, or choose No changes.",
     "wrap.error.time_without_date": "Add the date for this time.",

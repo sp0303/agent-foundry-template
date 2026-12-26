@@ -90,6 +90,16 @@ sees it, drops a body that stops for 15 seconds, allows 20 connections at once f
 address, allows 1 MB on forms and 26 MB on the two upload paths, and logs nothing about
 invite links.
 
+**Caddy versions.** The example works as shipped on current Caddy (checked on 2.11.9). Ubuntu 24.04's package is
+2.6.2, which rejects `request_buffers`. There, make two edits: in the last `handle` block replace
+`request_buffers 256KiB` with this line, and delete the `request_buffers` line in the `handle @upload` block.
+
+```
+            buffer_requests
+```
+
+Run `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` after editing.
+
 `deploy/Caddyfile.example` also buffers bodies and has read timeouts (a whole body in 120 s),
 but stock Caddy **cannot limit connections per address**. With Caddy, add that limit in the
 firewall, for example:

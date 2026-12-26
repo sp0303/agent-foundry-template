@@ -62,6 +62,14 @@
     units.value = total ? round(total) : '';
   });
 
+  /* Typing a dose in a wrap-up row says it changed. The server asks if this did not happen. */
+  document.addEventListener('input', function (event) {
+    var row = event.target.closest('.med-choice');
+    if (!row || !event.target.closest('[data-dose]')) { return; }
+    var picked = row.querySelector('input[type=radio]:checked');
+    if (!picked || picked.value === 'same') { row.querySelector('input[value=changed]').checked = true; }
+  });
+
   /* "Add another" copies the last row under the next number. The server reads up to 20. */
   all('[data-add]').forEach(function (button) {
     button.addEventListener('click', function () {
