@@ -6,7 +6,9 @@ import re
 import zipfile
 from pathlib import Path
 
-from app import db
+import pytest
+
+from app import db, money
 from conftest import Owner, approve_extra, visit
 
 PUBLIC_NOTE = "Noted by Kite Studio, not confirmed by link"
@@ -170,3 +172,20 @@ def test_typed_text_and_project_choice_survive_an_error(owner):
     html = response.get_data(as_text=True)
     assert response.status_code == 400 and "My details" in html and "My title" in html
     assert re.search(rf'<option value="{first}"[^>]* selected>', html)
+
+
+def test_the_statement_lists_approved_extras_in_the_order_of_the_yes(owner, fake_clock):
+    project = owner.project()
+    for title in ("First agreed", "Second agreed", "Third agreed"):
+        approve_extra(owner, project, title=title)
+        fake_clock.forward(seconds=60)
+    page = owner.text(f"/projects/{project}/statement")
+    found = [page.index(title) for title in ("First agreed", "Second agreed", "Third agreed")]
+    assert found == sorted(found)
+
+
+@pytest.mark.parametrize("paise, words", [
+    (100_00_00_000, "₹1,00,00,000"), (9_999_999_999_9, "₹99,99,99,999.99"),
+    (4_00_00_01_499_96, "₹4,00,00,01,499.96")])
+def test_money_is_grouped_the_indian_way_up_to_hundreds_of_crores(paise, words):
+    assert money.fmt(paise) == words
