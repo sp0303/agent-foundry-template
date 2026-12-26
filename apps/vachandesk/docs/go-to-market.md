@@ -59,7 +59,7 @@ Pain evidence is thin: [92% of agency leaders had been asked for out-of-scope wo
 | Rival free tiers cap volume | WhatsApp "ok" feels enough |
 | Hand-onboarding Indian agencies | Zoho, Refrens or Trackdr copy the tally |
 | Client pages show VachanDesk to other businesses | Owners fear a formal link annoys clients |
-| Hindi later | Name: [VachanDesk Limited](https://nsearchives.nseindia.com/corporate/PAKKA_07082024204242_EGM_NOTICE_DISCLOSURE_06082024.pdf) is a listed company and [other PAKKA marks exist](https://www.registerkaro.in/trademark-search/vachandesk-7889955); software class unchecked |
+| Hindi later | The first name, Pakka, was dropped: [Pakka Limited](https://nsearchives.nseindia.com/corporate/PAKKA_07082024204242_EGM_NOTICE_DISCLOSURE_06082024.pdf) is a listed company and [other PAKKA marks exist](https://www.registerkaro.in/trademark-search/pakka-7889955); software class unchecked |
 
 ## 5. Costs (₹)
 
