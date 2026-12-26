@@ -1,0 +1,109 @@
+name: smriticare
+
+on:
+  pull_request:
+    paths:
+      - "apps/smriticare/**"
+      - ".github/workflows/smriticare.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/smriticare/**"
+      - ".github/workflows/smriticare.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: apps/smriticare
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest --cov=smriticare --cov-report=term-missing
+      - name: Audit dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install pip-audit==2.10.1
+          "$RUNNER_TEMP/audit/bin/pip-audit" -r requirements-dev.txt
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t smriticare apps/smriticare
+      - name: Run, check user, replace the container, check data and health
+        run: |
+          start() {
+            docker run -d --name app -p 127.0.0.1:8000:8000 -v appdata:/data --health-interval=5s smriticare
+            curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/healthz
+          }
+          sql() {
+            docker exec app python -c "import sqlite3; c = sqlite3.connect('/data/smriticare.db'); print(c.execute('$1').fetchall()); c.commit()"
+          }
+
+          start
+          uid=$(docker exec app awk '/^Uid:/ {print $2}' /proc/1/status)
+          echo "server uid: $uid"
+          test "$uid" != 0
+          sql "CREATE TABLE ci_marker AS SELECT 42 AS n"
+
+          docker rm -f app
+          start
+          sql "SELECT n FROM ci_marker" | grep -F "[(42,)]"
+
+          for _ in $(seq 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' app)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          echo "health: $status"
+          test "$status" = healthy
+      - name: Logs
+        if: failure()
+        run: |
+          docker logs app || true
+          docker inspect --format '{{json .State.Health}}' app || true
+
+  proxy-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: nginx example parses (with a throwaway certificate)
+        run: |
+          certs="$RUNNER_TEMP/certs"
+          mkdir -p "$certs"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=smriticare.example \
+            -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem"
+          docker run --rm \
+            -v "$PWD/apps/smriticare/deploy/nginx.conf.example:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$certs:/etc/letsencrypt/live/smriticare.example:ro" \
+            nginx:stable-alpine nginx -t
+      - name: Caddy example parses
+        run: |
+          docker run --rm -v "$PWD/apps/smriticare/deploy/Caddyfile.example:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
