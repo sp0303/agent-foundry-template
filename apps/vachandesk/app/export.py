@@ -33,13 +33,14 @@ def to_csv(header, rows):
 
 
 UNBILLED_HEADER = ["Client", "Project", "Extra", "Amount (INR)", "GST", "Days",
-                   "Confirmation", "Approved by", "Date"]
+                   "Confirmation", "Approved by", "Date", "Billing note"]
 
 
 def unbilled_csv(rows):
     return to_csv(UNBILLED_HEADER, [
         [r["client"], r["project"], r["title"], money.plain(r["price_paise"]), r["gst"],
-         r["days"], r["confirmation"], r["approved_by"], r["date"]] for r in rows])
+         r["days"], r["confirmation"], r["approved_by"], r["date"],
+         r["billing_note"]] for r in rows])
 
 
 def _clean(row):

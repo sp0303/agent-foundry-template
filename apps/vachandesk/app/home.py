@@ -2,7 +2,7 @@
 
 from flask import Blueprint, Response, g, render_template
 
-from . import clock, export, items, links, messages, tally, views
+from . import clock, export, items, links, messages, money, tally, views
 from .db import tx
 from .text import t
 
@@ -32,23 +32,35 @@ def approvals(store):
     return {a["item_id"]: a for a in store.query("SELECT * FROM approvals WHERE workspace_id=:wid")}
 
 
-def unbilled_rows(store, data):
-    """The items behind the headline figure, oldest first."""
+def _row(project, item, records, owed, note):
+    record = records.get(item["id"])
+    noted = item["kind"] == "noted"
+    return {
+        "id": item["id"], "client": project["client"]["name"],
+        "project": project["title"], "title": item["title"],
+        "price_paise": owed, "gst": t("gst." + item["gst_mode"]),
+        "days": item["extra_days"], "noted": noted,
+        "confirmation": t("noted.words") if noted else t("csv.approved"),
+        "approved_by": "" if noted else record["approver_name"],
+        "date": item["agreed_on"] if noted
+                else clock.local(record["approved_at"]).date().isoformat(),
+        "billing_note": note}
+
+
+def unbilled_rows(store, data, over=False):
+    """The items behind the headline figure, oldest first. With `over`, the ones billed for more
+    than was agreed: nothing is owed on them."""
     records = approvals(store)
     rows = []
     for project in data["projects"]:
-        for item in project["figures"]["unbilled_items"]:
-            record = records.get(item["id"])
-            noted = item["kind"] == "noted"
-            rows.append({
-                "id": item["id"], "client": project["client"]["name"],
-                "project": project["title"], "title": item["title"],
-                "price_paise": item["price_paise"], "gst": t("gst." + item["gst_mode"]),
-                "days": item["extra_days"], "noted": noted,
-                "confirmation": t("noted.words") if noted else t("csv.approved"),
-                "approved_by": "" if noted else record["approver_name"],
-                "date": item["agreed_on"] if noted
-                        else clock.local(record["approved_at"]).date().isoformat()})
+        for item in project["figures"]["overbilled" if over else "unbilled_items"]:
+            if over:
+                owed, note = 0, t("billing.over", amount=money.fmt(item["over_paise"]))
+            else:
+                owed = item["owed_paise"]
+                note = t("billing.already", amount=money.fmt(item["already_paise"])) \
+                    if item["already_paise"] else ""
+            rows.append(_row(project, item, records, owed, note))
     return sorted(rows, key=lambda r: (r["date"], r["id"]))
 
 
@@ -59,6 +71,7 @@ def index():
     with tx(write=False):
         data = load(store)
         owed = unbilled_rows(store, data)
+        over = unbilled_rows(store, data, over=True)
         questions = store.query(
             "SELECT * FROM questions WHERE workspace_id=:wid AND reply IS NULL ORDER BY asked_at, id")
     by_replaces = items.successors(data["items"])
@@ -95,7 +108,7 @@ def index():
     totals = [p for p in data["projects"] if p["figures"]["counted_ids"]]
     totals.sort(key=lambda p: p["figures"]["total"] - p["agreed_paise"], reverse=True)
     return render_template(
-        "home.html", owed=owed, headline=sum(r["price_paise"] for r in owed),
+        "home.html", owed=owed, over=over, headline=sum(r["price_paise"] for r in owed),
         headline_noted=sum(r["price_paise"] for r in owed if r["noted"]),
         totals=totals[:5], goodwill=sum(p["figures"]["goodwill"] for p in data["projects"]),
         questions=asked, waiting=waiting, closed=closed, any_billed=bool(data["billed"]))
@@ -104,6 +117,8 @@ def index():
 @bp.get("/unbilled.csv")
 def unbilled_list():
     with tx(write=False):
-        body = export.unbilled_csv(unbilled_rows(g.store, load(g.store)))
+        data = load(g.store)
+        body = export.unbilled_csv(unbilled_rows(g.store, data)
+                                   + unbilled_rows(g.store, data, over=True))
     return Response(body, mimetype="text/csv", headers={
         "Content-Disposition": f'attachment; filename="unbilled-{clock.today().isoformat()}.csv"'})

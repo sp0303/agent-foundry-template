@@ -178,6 +178,7 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 .timeline li { padding: 0 0 var(--space-3) var(--space-3); }
 .timeline time { display: block; color: var(--ink-2); font-size: var(--text-s); }
 .actions { margin-top: var(--space-5); }
+.billing-note { display: block; flex: 1 1 100%; font-weight: var(--weight-strong); }
 
 /* Home */
 .headline b { display: table; font-family: var(--font-figure); font-size: var(--text-figure); line-height: 1.1; font-weight: var(--weight-heavy); font-variant-numeric: tabular-nums; background: var(--marker); color: var(--on-marker); padding: 0 var(--space-2); max-width: 100%; }

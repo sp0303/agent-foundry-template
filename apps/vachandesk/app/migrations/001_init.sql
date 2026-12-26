@@ -179,13 +179,51 @@ WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id)
 BEGIN SELECT RAISE(ABORT, 'approval cannot be deleted'); END;
 
 CREATE TRIGGER questions_fixed BEFORE UPDATE ON questions
-WHEN OLD.reply IS NOT NULL OR NEW.text <> OLD.text OR NEW.asked_at <> OLD.asked_at
+WHEN OLD.reply IS NOT NULL OR NEW.id <> OLD.id OR NEW.text <> OLD.text OR NEW.asked_at <> OLD.asked_at
   OR NEW.item_id <> OLD.item_id OR NEW.workspace_id <> OLD.workspace_id
 BEGIN SELECT RAISE(ABORT, 'thread cannot change'); END;
 
 CREATE TRIGGER questions_keep BEFORE DELETE ON questions
 WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id)
 BEGIN SELECT RAISE(ABORT, 'thread cannot be deleted'); END;
+
+-- A replace deletes the old row without asking the delete guards, and "UPDATE OF id" does not see
+-- a write to rowid. So both are refused here, on every insert and update.
+CREATE TRIGGER workspaces_no_replace BEFORE INSERT ON workspaces
+WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = NEW.id)
+  OR EXISTS (SELECT 1 FROM workspaces WHERE login_name = NEW.login_name)
+BEGIN SELECT RAISE(ABORT, 'workspace exists'); END;
+
+CREATE TRIGGER workspaces_keep_id BEFORE UPDATE ON workspaces
+WHEN NEW.id <> OLD.id
+  OR EXISTS (SELECT 1 FROM workspaces WHERE login_name = NEW.login_name AND id <> OLD.id)
+BEGIN SELECT RAISE(ABORT, 'workspace cannot be replaced or renumbered'); END;
+
+CREATE TRIGGER items_no_replace BEFORE INSERT ON items
+WHEN EXISTS (SELECT 1 FROM items WHERE id = NEW.id)
+  OR EXISTS (SELECT 1 FROM items WHERE workspace_id = NEW.workspace_id AND form_key = NEW.form_key)
+  OR EXISTS (SELECT 1 FROM items WHERE link_hash = NEW.link_hash)
+  OR EXISTS (SELECT 1 FROM items WHERE replaces_id = NEW.replaces_id)
+  OR EXISTS (SELECT 1 FROM items WHERE confirms_id = NEW.confirms_id
+             AND replaces_id IS NULL AND NEW.replaces_id IS NULL)
+BEGIN SELECT RAISE(ABORT, 'item exists'); END;
+
+CREATE TRIGGER items_keep_id BEFORE UPDATE ON items
+WHEN NEW.id <> OLD.id
+  OR EXISTS (SELECT 1 FROM items WHERE workspace_id = NEW.workspace_id AND form_key = NEW.form_key
+             AND id <> OLD.id)
+  OR EXISTS (SELECT 1 FROM items WHERE link_hash = NEW.link_hash AND id <> OLD.id)
+  OR EXISTS (SELECT 1 FROM items WHERE replaces_id = NEW.replaces_id AND id <> OLD.id)
+  OR EXISTS (SELECT 1 FROM items WHERE confirms_id = NEW.confirms_id AND id <> OLD.id
+             AND replaces_id IS NULL AND NEW.replaces_id IS NULL)
+  OR (NEW.kind = 'scope' AND NEW.status IN ('sent','approved')
+      AND EXISTS (SELECT 1 FROM items WHERE project_id = NEW.project_id AND id <> OLD.id
+                  AND kind = 'scope' AND status IN ('sent','approved')))
+BEGIN SELECT RAISE(ABORT, 'item cannot be replaced or renumbered'); END;
+
+CREATE TRIGGER questions_no_replace BEFORE INSERT ON questions
+WHEN EXISTS (SELECT 1 FROM questions WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'thread cannot change'); END;
 
 CREATE TRIGGER projects_locked BEFORE UPDATE OF
   agreed_paise, included, not_included, delivery_date, gst_mode ON projects

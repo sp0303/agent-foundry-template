@@ -52,6 +52,12 @@
 
 {% macro noted_words() %}<span class="noted-mark"><span class="status status--noted">{{ t('status.noted') }}</span> <span>{{ t('noted.words') }}</span></span>{% endmacro %}
 
+{# A confirmation of a note that was already billed, when the two prices differ. #}
+{% macro billing_words(already, price, billed) %}
+{% if already and already > price %}<span class="billing-note">{{ t('billing.over', amount=rupees(already - price)) }}</span>
+{% elif already and already < price and not billed %}<span class="billing-note">{{ t('billing.already', amount=rupees(already)) }}</span>{% endif %}
+{% endmacro %}
+
 {% macro stamp(kind) %}<div class="stamp stamp--{{ kind }}" aria-hidden="true">{{ t('stamp.' ~ kind) }}</div>{% endmacro %}
 
 {# Buttons that post. `confirm` puts a question behind a disclosure, so it works without JavaScript. #}

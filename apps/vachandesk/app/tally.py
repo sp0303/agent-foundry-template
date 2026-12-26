@@ -35,13 +35,32 @@ def delivery(delivery_date, counted_items):
         return date.max.isoformat()
 
 
-def unbilled(counted_items, billed_ids):
-    """The counted items that still need billing."""
-    return [i for i in counted_items if i["price_paise"] > 0 and i["id"] not in billed_ids]
+def already_billed(counted_items, items, billed_ids):
+    """{item id: paise} billed on the note that a counted confirmation came from."""
+    prices = {i["id"]: i["price_paise"] for i in items}
+    return {i["id"]: prices[i["confirms_id"]] for i in counted_items
+            if i["kind"] == "extra" and i["confirms_id"] in billed_ids}
 
 
-def amount(items):
-    return sum(i["price_paise"] for i in items)
+def unbilled(counted_items, billed_ids, already=None):
+    """The counted items that still need billing, each with what is still owed on it."""
+    already = already or {}
+    owed = []
+    for item in counted_items:
+        rest = item["price_paise"] - already.get(item["id"], 0)
+        if rest > 0 and item["id"] not in billed_ids:
+            owed.append({**item, "owed_paise": rest, "already_paise": already.get(item["id"], 0)})
+    return owed
+
+
+def overbilled(counted_items, already):
+    """Confirmed for less than was already billed."""
+    return [{**i, "over_paise": already[i["id"]] - i["price_paise"]} for i in counted_items
+            if already.get(i["id"], 0) > i["price_paise"]]
+
+
+def amount(items, key="price_paise"):
+    return sum(i[key] for i in items)
 
 
 def noted_amount(items):
@@ -53,7 +72,8 @@ def project(agreed_paise, delivery_date, items, billed_ids):
     live = counted(items)
     approved = [i for i in live if i["kind"] == "extra"]
     noted = [i for i in live if i["kind"] == "noted"]
-    owed = unbilled(live, billed_ids)
+    already = already_billed(live, items, billed_ids)
+    owed = unbilled(live, billed_ids, already)
     return {
         "agreed": agreed_paise,
         "approved": amount(approved),
@@ -63,8 +83,10 @@ def project(agreed_paise, delivery_date, items, billed_ids):
         "total": total(agreed_paise, live),
         "goodwill": goodwill(live),
         "delivery": delivery(delivery_date, live),
-        "unbilled": amount(owed),
+        "unbilled": amount(owed, "owed_paise"),
         "unbilled_noted": noted_amount(owed),
         "unbilled_items": owed,
+        "already": already,
+        "overbilled": overbilled(live, already),
         "counted_ids": {i["id"] for i in live},
     }

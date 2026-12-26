@@ -100,8 +100,9 @@ def test_billed_carries_over(noted):
     assert owner.post(f"/items/{item}/remove").status_code == 409
     ask = confirm(owner, item)
     visit(owner, ask).approve()
-    assert owner.one("SELECT COUNT(*) FROM billings WHERE item_id=?", ask) == 1
+    assert "Billed on" in owner.text(f"/items/{ask}")  # read from the note's billing, not copied
     assert "Not billed yet: ₹0" in owner.text(f"/projects/{project}")
+    assert "All billed" in owner.text("/")
 
 
 def test_revised_confirmation_keeps_pointing_at_the_note(noted):

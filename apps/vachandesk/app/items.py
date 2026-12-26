@@ -32,8 +32,16 @@ def rows(store, project_id=None):
 
 
 def billed(store):
-    return {r["item_id"]: r["billed_at"]
-            for r in store.query("SELECT item_id, billed_at FROM billings WHERE workspace_id=:wid")}
+    """What counts as billed: {item id: when}. A billed note that the client then confirmed for no
+    more than its price makes the confirmation billed too; no second row is written."""
+    found = {r["item_id"]: r["billed_at"]
+             for r in store.query("SELECT item_id, billed_at FROM billings WHERE workspace_id=:wid")}
+    for row in store.query(
+            "SELECT i.id, b.billed_at FROM items i JOIN items n ON n.id=i.confirms_id "
+            "JOIN billings b ON b.item_id=n.id WHERE i.workspace_id=:wid AND i.status='approved' "
+            "AND i.price_paise <= n.price_paise"):
+        found.setdefault(row["id"], row["billed_at"])
+    return found
 
 
 def successors(all_rows):
@@ -195,18 +203,7 @@ def approve(store, item_id, name, shown):
             raise RuntimeError("approval raced")  # rolls the insert back
         if item["kind"] == "extra":
             store.stamp_workspace("first_approval_at", now)
-        _carry_billing(store, item)
         return "done", current
-
-
-def _carry_billing(store, item):
-    """A billed note that the client now confirms at the same price stays billed."""
-    if not item["confirms_id"]:
-        return
-    note = store.get("items", item["confirms_id"])
-    billing = store.find("billings", note["id"])
-    if billing and note["price_paise"] == item["price_paise"]:
-        store.insert("billings", {"item_id": item["id"], "billed_at": billing["billed_at"]})
 
 
 def decline(store, item_id, reason):
@@ -312,7 +309,7 @@ def mark_billed(store, item_id):
         live = {i["id"] for i in tally.counted(rows(store, item["project_id"]))}
         if item_id not in live or item["no_charge"]:
             raise Refused("error.not_billable")
-        if not store.find("billings", item_id):
+        if item_id not in billed(store):
             now = clock.now()
             store.insert("billings", {"item_id": item_id, "billed_at": now})
             store.stamp_workspace("first_billed_at", now)
@@ -320,9 +317,12 @@ def mark_billed(store, item_id):
 
 def unbill(store, item_id):
     with tx():
-        store.get("items", item_id)
+        item = store.get("items", item_id)
         if store.find("billings", item_id):
             store.delete("billings", item_id)
+        elif (item["status"] == "approved" and item["confirms_id"]
+              and store.find("billings", item["confirms_id"])):
+            store.delete("billings", item["confirms_id"])  # what was billed on the note
 
 
 def nudged(store, item_id):

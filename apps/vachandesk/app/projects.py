@@ -74,6 +74,7 @@ def view(project_id):
         later = items.later_versions(row, by_replaces)
         entry = {"item": row, "state": items.view_state(row, later, now),
                  "billed": row["id"] in billed, "answered": row["id"] in answered,
+                 "already": figures["already"].get(row["id"], 0),
                  "counted": row["id"] in figures["counted_ids"]}
         if row["kind"] == "scope":
             scope = entry

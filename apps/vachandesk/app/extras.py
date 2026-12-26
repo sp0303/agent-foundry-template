@@ -197,12 +197,14 @@ def _item_page(item_id, status=200, errors=None, values=None):
         else:
             shown = offer.build(store, item, totals=state in ("open", "draft"))
         asked = items.confirmations(store, item_id) if item["kind"] == "noted" else []
+    already = tally.already_billed(tally.counted(rows), rows, billed).get(item_id, 0)
     answered = next((a for a in reversed(asked) if a["status"] in tally.ANSWERED), None)
     counted = item_id in {i["id"] for i in tally.counted(rows)}
     events = [e for e in projects.timeline(rows, billed, questions) if e[3] == item_id]
     return render_template(
         "item.html", item=item, project=project, client=client, state=state, offer=shown,
         record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
+        already=already,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
         events=events, errors=errors or {}, values=values or {}), status
 

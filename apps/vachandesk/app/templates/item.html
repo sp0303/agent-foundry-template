@@ -94,8 +94,10 @@
   {% if item.kind == 'extra' %}{{ m.post(url_for('extras.revise', item_id=item.id), 'item.change', confirm='extra.old_link') }}{% endif %}
   {{ m.post(url_for('extras.withdraw', item_id=item.id), 'item.withdraw', style='danger', confirm='item.withdraw_confirm') }}
 {% elif state == 'approved' %}
+  {{ m.billing_words(already, item.price_paise, billed_at is not none) }}
   {% if counted and not item.no_charge %}
     {% if billed_at is none %}{{ m.post(url_for('extras.billed', item_id=item.id), 'action.mark_billed', style='primary') }}
+      {% if already %}{{ m.post(url_for('extras.unbilled', item_id=item.id), 'action.undo_billed') }}{% endif %}
     {% else %}<p>{{ t('item.billed_on', date=day_of(billed_at)) }}</p>{{ m.post(url_for('extras.unbilled', item_id=item.id), 'action.undo_billed') }}{% endif %}
   {% endif %}
 {% elif state in ('declined', 'expired', 'withdrawn') %}

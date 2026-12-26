@@ -49,6 +49,7 @@
       {% else %}
         {{ m.status(e.state, billed=e.billed) }}
       {% endif %}
+      {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}
       {% if e.counted and not e.item.no_charge %}
         {% if e.billed %}
         {{ m.post(url_for('extras.unbilled', item_id=e.item.id), 'action.undo_billed', fields={'from': 'project'}) }}

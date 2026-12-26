@@ -442,6 +442,9 @@ TEXT = {
     "message.newversion": "Hi {contact}, I've updated {title}. Please use this new link: {link}",
     "message.subject": "{title} for {project}: your yes needed",
 
+    "billing.already": "{amount} of this is already billed",
+    "billing.over": "You billed {amount} more than agreed",
+
     "csv.approved": "Approved by client",
 
     "settings.title": "Settings",

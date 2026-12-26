@@ -15,6 +15,9 @@
     <span id="headline-label">{{ t('home.nothing') }}</span>
   {% endif %}
   </p>
+  {% for r in over %}
+  <p class="billing-note"><a href="{{ url_for('extras.view', item_id=r.id) }}">{{ r.title }}</a>: {{ r.billing_note }}</p>
+  {% endfor %}
   {% if headline_noted %}<p class="noted-mark">{{ t('home.noted_part', amount=rupees(headline_noted)) }}</p>{% endif %}
   {% if questions or waiting %}
   <p class="jump">
@@ -23,7 +26,7 @@
   </p>
   {% endif %}
   {% if not headline and not any_billed %}<a class="btn btn--primary only-wide" href="{{ url_for('extras.new') }}">{{ t('nav.new_extra') }}</a>{% endif %}
-  {% if headline %}<a class="btn btn--quiet csv" href="{{ url_for('home.unbilled_list') }}">{{ t('home.csv') }}</a>{% endif %}
+  {% if headline or over %}<a class="btn btn--quiet csv" href="{{ url_for('home.unbilled_list') }}">{{ t('home.csv') }}</a>{% endif %}
 </section>
 
 <div class="split">
@@ -79,6 +82,7 @@
       <span class="quiet">{{ r.client }}</span>
       <span class="money">{{ rupees(r.price_paise) }}</span>
       {% if r.noted %}{{ m.noted_words() }}{% endif %}
+      {% if r.billing_note %}<span class="billing-note">{{ r.billing_note }}</span>{% endif %}
       {{ m.post(url_for('extras.billed', item_id=r.id), 'action.mark_billed', fields={'from': 'home'}) }}
     </li>
   {% endfor %}
