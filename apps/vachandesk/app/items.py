@@ -19,6 +19,7 @@ class Refused(Exception):
         super().__init__(key)
         self.key = key
         self.status = status
+        self.over_limit = key.startswith("error.plan.")
 
 
 # ---- reading ---------------------------------------------------------------

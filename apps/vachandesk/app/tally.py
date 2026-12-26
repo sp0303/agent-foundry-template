@@ -29,7 +29,10 @@ def delivery(delivery_date, counted_items):
     if not delivery_date:
         return None
     days = sum(i["extra_days"] for i in counted_items)
-    return (date.fromisoformat(delivery_date) + timedelta(days=days)).isoformat()
+    try:
+        return (date.fromisoformat(delivery_date) + timedelta(days=days)).isoformat()
+    except (OverflowError, ValueError):  # past the calendar; never take a page down
+        return date.max.isoformat()
 
 
 def unbilled(counted_items, billed_ids):

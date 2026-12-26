@@ -32,7 +32,7 @@ def _choices(store):
 
 def _project_id(raw, known):
     """A posted project id must be one of ours; anything else is not found."""
-    if not raw.isascii() or not raw.isdigit() or int(raw) not in known:
+    if not raw.isascii() or not raw.isdigit() or len(raw) > 18 or int(raw) not in known:
         abort(404)
     return int(raw)
 
@@ -98,19 +98,25 @@ def new():
         return redirect(url_for("extras.view", item_id=duplicate["id"]), 303)
     if form.errors:
         return page(request.form, form.errors, 400)
-    with tx():
-        duplicate = _double_submit(store, form_key)
-        if duplicate:
-            item_id = duplicate["id"]
-        else:
-            items.check_extra_limit(store, settings.limits(store))
-            if project_id is None:
-                client_id = store.insert("clients", {**client_values, "created_at": clock.now()})
-                project_id = clients.new_project(store, client_id, project_values)
-            project = store.get("projects", project_id)
-            item_id = items.create_draft(store, project, fields, form_key)
-            if send:
-                items.send(store, item_id)
+    try:
+        with tx():
+            duplicate = _double_submit(store, form_key)
+            if duplicate:
+                item_id = duplicate["id"]
+            else:
+                items.check_extra_limit(store, settings.limits(store))
+                if project_id is None:
+                    client_id = store.insert("clients",
+                                             {**client_values, "created_at": clock.now()})
+                    project_id = clients.new_project(store, client_id, project_values)
+                project = store.get("projects", project_id)
+                item_id = items.create_draft(store, project, fields, form_key)
+                if send:
+                    items.send(store, item_id)
+    except Refused as refused:
+        if not refused.over_limit:
+            raise
+        return page(request.form, {"plan": refused.key}, refused.status)
     if duplicate:
         return redirect(url_for("extras.view", item_id=item_id), 303)
     if send:
@@ -144,8 +150,9 @@ def noted():
     fields = {
         "title": form.text("title", required="error.extra.title"),
         "price_paise": form.money("price", required="error.price.needed", above_zero=True),
-        "agreed_on": form.date("agreed_on", required="error.date", latest=clock.today(),
-                               out_of_range="error.date.agreed"),
+        "agreed_on": form.date("agreed_on", required="error.date", earliest=forms.EARLIEST,
+                               latest=clock.today(),
+                               out_of_range="error.date.agreed", too_early="error.date.old"),
         "note": form.text("note", limit=forms.REASON_MAX, multiline=True),
         "details": form.long("details"), "extra_days": form.days("extra_days"),
     }
@@ -155,13 +162,19 @@ def noted():
         return redirect(url_for("extras.view", item_id=duplicate["id"]), 303)
     if form.errors:
         return page(request.form, form.errors, 400)
-    with tx():
-        duplicate = _double_submit(store, form_key)
-        if duplicate:
-            item_id = duplicate["id"]
-        else:
-            items.check_extra_limit(store, settings.limits(store))
-            item_id = items.create_noted(store, store.get("projects", project_id), fields, form_key)
+    try:
+        with tx():
+            duplicate = _double_submit(store, form_key)
+            if duplicate:
+                item_id = duplicate["id"]
+            else:
+                items.check_extra_limit(store, settings.limits(store))
+                item_id = items.create_noted(store, store.get("projects", project_id), fields,
+                                             form_key)
+    except Refused as refused:
+        if not refused.over_limit:
+            raise
+        return page(request.form, {"plan": refused.key}, refused.status)
     auth.flash("flash.noted_saved")
     return redirect(url_for("extras.view", item_id=item_id), 303)
 

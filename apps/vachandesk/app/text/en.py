@@ -86,6 +86,8 @@ TEXT = {
     "error.date.future": "! Pick today or a later date, within a year.",
     "error.date.passed": "! The \"valid until\" date has passed. Edit the draft and pick today or a later date.",
     "error.date.agreed": "! Pick today or an earlier date.",
+    "error.date.old": "! Pick a date from 2000 onwards.",
+    "error.date.range": "! Pick a date from 2000 onwards, no more than 10 years ahead.",
     "error.phone": "! Enter a 10-digit mobile number.",
     "error.email": "! Enter an email address like name@example.com.",
     "error.gstin": "! A GSTIN is 15 letters and digits.",

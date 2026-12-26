@@ -27,5 +27,5 @@ def today():
 
 def day_after_start(day):
     """First second of the day after `day` (YYYY-MM-DD), as epoch seconds."""
-    following = date.fromisoformat(day) + timedelta(days=1)
+    following = min(date.fromisoformat(day), date.max - timedelta(days=1)) + timedelta(days=1)
     return int(datetime(following.year, following.month, following.day, tzinfo=_tz).timestamp())

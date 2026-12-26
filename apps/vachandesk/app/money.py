@@ -8,9 +8,9 @@ def parse(text):
     """'₹1,25,000.50' -> 12500050. None when it is not an amount we accept."""
     cleaned = re.sub(r"[ ,₹\u00a0]", "", text or "")
     match = re.fullmatch(r"([0-9]+)(?:\.([0-9]{1,2}))?", cleaned)
-    if not match:
+    if not match or len(match.group(1).lstrip("0")) > 11:  # before int(), which has its own limit
         return None
-    paise = int(match.group(1)) * 100 + int((match.group(2) or "").ljust(2, "0"))
+    paise = int(match.group(1).lstrip("0") or "0") * 100 + int((match.group(2) or "").ljust(2, "0"))
     return paise if paise <= MAX_PAISE else None
 
 

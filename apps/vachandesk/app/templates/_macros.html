@@ -22,7 +22,7 @@
   <p><strong>{{ t('error.summary') }}</strong></p>
   <ul>
     {% for name, key in errors.items() %}
-    <li><a href="#f-{{ name }}">{{ t(key) }}</a></li>
+    <li>{% if name == 'plan' %}{{ t(key) }}{% else %}<a href="#f-{{ name }}">{{ t(key) }}</a>{% endif %}</li>
     {% endfor %}
   </ul>
 </div>

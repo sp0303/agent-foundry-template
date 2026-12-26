@@ -9,6 +9,8 @@ NAME_MAX = 120
 LONG_MAX = 3000
 QUESTION_MAX = 1000
 REASON_MAX = 500
+EARLIEST = date(2000, 1, 1)
+DELIVERY_AHEAD = timedelta(days=3653)  # ten years
 
 
 def clean(text, multiline=False):
@@ -96,7 +98,8 @@ class Form:
             return 0
         return int(value)
 
-    def date(self, name, required=None, earliest=None, latest=None, out_of_range="error.date"):
+    def date(self, name, required=None, earliest=None, latest=None, out_of_range="error.date",
+             too_early=None):
         value = clean(self.raw(name))
         if not value:
             if required:
@@ -109,9 +112,15 @@ class Form:
         except ValueError:
             self.error(name, "error.date")
             return None
-        if (earliest and day < earliest) or (latest and day > latest):
+        if earliest and day < earliest:
+            self.error(name, too_early or out_of_range)
+        elif latest and day > latest:
             self.error(name, out_of_range)
         return value
+
+    def delivery_date(self, name="delivery_date"):
+        return self.date(name, earliest=EARLIEST, latest=clock.today() + DELIVERY_AHEAD,
+                         out_of_range="error.date.range")
 
     def valid_until(self, name="valid_until"):
         today = clock.today()

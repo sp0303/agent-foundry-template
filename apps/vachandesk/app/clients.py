@@ -28,7 +28,7 @@ def read_project(form, title_field="title", price_field="agreed_price", full=Tru
     if full:
         values["included"] = form.long("included")
         values["not_included"] = form.long("not_included")
-        values["delivery_date"] = form.date("delivery_date")
+        values["delivery_date"] = form.delivery_date()
     return values
 
 
@@ -112,7 +112,12 @@ def project_new(client_id):
     values = read_project(form)
     if form.errors:
         return page(request.form, form.errors, 400)
-    with tx():
-        project_id = new_project(g.store, client_id, values)
+    try:
+        with tx():
+            project_id = new_project(g.store, client_id, values)
+    except Refused as refused:
+        if not refused.over_limit:
+            raise
+        return page(request.form, {"plan": refused.key}, refused.status)
     auth.flash("flash.project_saved")
     return redirect(url_for("projects.view", project_id=project_id), 303)

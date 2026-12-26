@@ -17,6 +17,8 @@ class WorkspaceStore:
         return table
 
     def find(self, table, key):
+        if isinstance(key, int) and key.bit_length() > 63:  # no row can have it
+            return None
         column = KEYS.get(table, "id")
         row = self.conn.execute(
             f"SELECT * FROM {self._table(table)} WHERE {column}=? AND workspace_id=?",
