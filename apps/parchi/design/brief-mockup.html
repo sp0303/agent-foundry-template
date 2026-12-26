@@ -1,0 +1,311 @@
+<!doctype html>
+<!--
+  Parchi: mockup of the brief, shown as the public Sample brief. All people and details
+  are made up. A family's own brief is the same without the "Example" band.
+  Standalone, so the CSS and script are inline HERE ONLY. In the app the CSP forbids
+  inline style and script: use tokens.css plus static files. Token values below are
+  copied from tokens.css, which is the source of truth.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example brief: Savitri Kulkarni, 4 Jan 2027 - Parchi</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --board:#DCE4DF; --slip:#FFFFFF; --cover:#1F4A3D; --cover-ink:#FFFFFF;
+  --ink:#17211D; --ink-2:#4A5751; --edge:#6B7A73; --rule:#B9C4BE;
+  --pen:#1F3FA6; --on-pen:#FFFFFF; --pen-wash:#E8EDFB;
+  --alert:#A3181F; --alert-wash:#FBE9E9; --ok:#1E6B3A;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Nirmala UI",sans-serif;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --board:#101714; --slip:#1A2420; --cover:#14332A; --cover-ink:#E8EFEB;
+    --ink:#E8EFEB; --ink-2:#A9B8B0; --edge:#7F9088; --rule:#34433C;
+    --pen:#A0B4FF; --on-pen:#101A3D; --pen-wash:#1F2A4A;
+    --alert:#FF9C98; --alert-wash:#3B1A1C; --ok:#8FD6A4;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin:0; background:var(--board); color:var(--ink); font:400 1.125rem/1.55 var(--font); overflow-wrap:break-word; }
+h1, h2, p, ul, ol { margin:0; padding:0; }
+a { color:var(--pen); text-underline-offset:.2em; }
+:focus-visible { outline:3px solid var(--pen); outline-offset:2px; }
+
+/* App chrome: hidden in print */
+.cover { background:var(--cover); color:var(--cover-ink); }
+.cover-in { max-width:50rem; margin:0 auto; padding:.5rem 1rem; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0 1rem; }
+.cover a { color:var(--cover-ink); display:inline-flex; align-items:center; min-height:3rem; }
+.cover :focus-visible { outline-color:var(--cover-ink); }
+.wordmark { font-weight:700; font-size:1.3125rem; text-decoration:none; }
+.wrap { max-width:50rem; margin:0 auto; padding:1rem .75rem 3rem; }
+.actions { display:flex; flex-wrap:wrap; gap:.75rem; margin-bottom:.75rem; }
+.btn { flex:1 1 12rem; min-height:3.5rem; padding:.5rem 1rem; font:700 1.125rem/1.3 var(--font); border-radius:4px; border:2px solid var(--pen); cursor:pointer; }
+.btn-main { background:var(--pen); color:var(--on-pen); }
+.btn-second { background:var(--slip); color:var(--pen); }
+.hint { color:var(--ink-2); font-size:1rem; margin-bottom:1rem; }
+
+/* The sheet: a white slip, torn along the bottom */
+.sheet { background:var(--slip); padding:1.25rem 1rem 1rem; }
+.tear { height:9px; background:
+  linear-gradient(to bottom right, var(--slip) 49%, transparent 51%) 0 0/14px 9px repeat-x,
+  linear-gradient(to bottom left, var(--slip) 49%, transparent 51%) 0 0/14px 9px repeat-x; }
+
+.example { border:1px dashed var(--edge); padding:.25rem .75rem; margin-bottom:1rem; font-size:1rem; font-weight:700; text-align:center; }
+.who h1 { font-size:1.75rem; line-height:1.2; }
+.visit { margin-top:.75rem; padding-top:.75rem; border-top:2px solid var(--ink); }
+.allergy { margin-top:1rem; padding:.6rem .8rem; border:3px solid var(--alert); background:var(--alert-wash); font-size:1.1875rem; line-height:1.4; }
+.allergy b { color:var(--alert); }
+.conditions { margin-top:.75rem; }
+
+.sheet section { margin-top:1.5rem; }
+.sheet h2 { font-size:1.25rem; line-height:1.3; padding-bottom:.25rem; margin-bottom:.5rem; border-bottom:1px solid var(--edge); }
+.sub { font-size:1rem; color:var(--ink-2); }
+
+/* What changed: the loudest section after allergies */
+.sheet .changed h2 { font-size:1.4375rem; border-bottom:3px solid var(--pen); }
+.changes { list-style:none; }
+.changes li { border-left:5px solid var(--pen); background:var(--pen-wash); padding:.45rem .7rem; margin-top:.5rem; }
+.changes .sub { display:block; }
+
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; vertical-align:top; padding:.55rem .5rem .55rem 0; border-bottom:1px solid var(--rule); }
+thead th { font-size:1rem; color:var(--ink-2); border-bottom-color:var(--edge); padding-top:.25rem; }
+tbody th { font-weight:400; }
+td:last-child, th:last-child { padding-right:0; }
+.name { font-weight:700; }
+.dose { font-weight:700; font-variant-numeric:tabular-nums; }
+.pattern { white-space:nowrap; }
+.tag { display:inline-block; font-size:1rem; font-weight:700; line-height:1.25; color:var(--pen); border:1px solid var(--pen); border-radius:2px; padding:0 .3rem; }
+
+.asks { padding-left:1.6rem; }
+.asks li { padding:.35rem 0; }
+.asks li::marker { font-weight:700; }
+.reports { list-style:none; }
+.reports a { display:inline-block; padding:.6rem 0 .3rem; }
+.reports .sub { display:block; }
+.foot { margin-top:1.5rem; padding-top:.6rem; border-top:1px solid var(--edge); font-size:1rem; color:var(--ink-2); }
+
+.share { margin-top:2rem; background:var(--slip); padding:1rem; }
+.share label { font-weight:700; font-size:1.3125rem; }
+.share textarea { width:100%; min-height:22rem; margin:.5rem 0; padding:.75rem; font:400 1rem/1.5 var(--font); color:var(--ink); background:var(--slip); border:1px solid var(--edge); border-radius:4px; resize:vertical; }
+.status { min-height:1.6em; color:var(--ok); font-weight:700; }
+
+@media screen { .by { display:block; } }
+@media screen and (min-width: 44rem) {
+  .sheet { padding:2rem 2.25rem 1.5rem; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:0 2rem; }
+  .pair-asks { grid-template-columns:3fr 2fr; }
+}
+
+@page { size:A4 portrait; margin:11mm 13mm; }
+@media print {
+  body { background:#fff; color:#000; font-size:10pt; line-height:1.3; }
+  .cover, .actions, .hint, .share, .tear { display:none; }
+  .wrap { max-width:none; margin:0; padding:0; }
+  .sheet { padding:0; }
+  .example { font-size:9pt; padding:.5mm; margin-bottom:2mm; border-color:#000; }
+  .who h1 { font-size:18pt; }
+  .facts { font-size:11pt; }
+  .visit { margin-top:2mm; padding-top:2mm; border-color:#000; }
+  .allergy { margin-top:3mm; padding:1.5mm 3mm; font-size:12pt; border:2pt solid #000; background:none; }
+  .allergy b { color:#000; }
+  .conditions { margin-top:2mm; }
+  .sheet section { margin-top:4mm; }
+  .sheet h2 { font-size:12pt; padding-bottom:.5mm; margin-bottom:1.5mm; border-color:#000; break-after:avoid; }
+  .sheet .changed h2 { font-size:13pt; border-bottom:2pt solid #000; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:0 7mm; }
+  .pair-asks { grid-template-columns:3fr 2fr; }
+  .sub, thead th, .foot { font-size:9pt; color:#000; }
+  .changes li { background:none; border-left:2.5pt solid #000; padding:0 0 0 2.5mm; margin-top:1.8mm; }
+  th, td { padding:1mm 3mm 1mm 0; border-color:#777; }
+  tr, li { break-inside:avoid; }
+  .tag { font-size:9pt; color:#000; border-color:#000; }
+  .asks { padding-left:6mm; }
+  .asks li { padding:0; }
+  .asks li::after { content:""; display:block; height:5.5mm; border-bottom:.5pt dotted #555; margin-bottom:1.2mm; }
+  .reports li { margin-bottom:1mm; }
+  .reports a, .foot a { color:#000; text-decoration:none; padding:0; }
+  .foot { margin-top:4mm; padding-top:1.5mm; border-color:#000; }
+}
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="cover-in">
+    <a class="wordmark" href="#">Parchi</a>
+    <a href="#">Back to visit</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="actions">
+    <button class="btn btn-main" id="print" type="button">Print or save as PDF</button>
+    <button class="btn btn-second" id="go-copy" type="button">Copy for WhatsApp</button>
+  </div>
+  <p class="hint">Hospital signal can be weak. Save a PDF or print this before you leave home. <a href="#">Change what is in it</a></p>
+
+  <article class="sheet" aria-labelledby="person">
+    <!-- Sample brief only -->
+    <p class="example">Example, not a real person</p>
+
+    <header class="who">
+      <h1 id="person">Savitri Kulkarni</h1>
+      <p class="facts">About 68 (born 1959), blood group B+</p>
+      <p class="visit"><b>For Dr Sudha Menon</b>, diabetes. Mon 4 Jan 2027, 11:30 am, Lakeside Clinic<br>
+        <b>Reason:</b> three-month sugar review</p>
+    </header>
+
+    <p class="allergy"><b>Allergies:</b> <strong>sulfa drugs (rash all over, 2014)</strong></p>
+    <p class="conditions"><b>Conditions:</b> type 2 diabetes, high blood pressure, low thyroid, arthritis in both knees</p>
+
+    <div class="pair">
+      <section class="changed" aria-labelledby="h-change">
+        <h2 id="h-change">What changed since the last visit</h2>
+        <p class="sub">Last visit: 12 Oct 2026, Dr Sudha Menon</p>
+        <ul class="changes">
+          <li><b>Stopped</b> Glimepiride 1 mg
+            <span class="sub">21 Nov 2026. Reason: sugar went low twice</span></li>
+          <li><b>Started</b> Vitamin B12 1500 mcg, 0-1-0
+            <span class="sub">21 Nov 2026. For low B12</span></li>
+          <li><b>Changed</b> Amlodipine 2.5 mg to 5 mg
+            <span class="sub">4 Nov 2026. Reason: BP was high at home</span></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="h-tell">
+        <h2 id="h-tell">What we want to tell you</h2>
+        <p>Feet are swollen by evening, for about three weeks. Morning sugar at home was between 130 and 165 in December. She felt shaky twice in November, both times before lunch.</p>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-med">
+      <h2 id="h-med">Taking now: 8 medicines</h2>
+      <p class="sub" id="dose-key">Dose is written morning-afternoon-night.</p>
+      <table aria-labelledby="h-med" aria-describedby="dose-key">
+        <thead><tr><th scope="col">Medicine</th><th scope="col">Dose</th><th scope="col">For, and who prescribed it</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span class="name">Metformin</span> 500 mg</th><td class="dose"><span class="pattern">1-0-1</span></td><td>Sugar <span class="sub by">Dr Sudha Menon</span></td></tr>
+          <tr><th scope="row"><span class="name">Telmisartan</span> 40 mg</th><td class="dose"><span class="pattern">1-0-0</span></td><td>Blood pressure <span class="sub by">Dr Imran Qureshi</span></td></tr>
+          <tr><th scope="row"><span class="name">Amlodipine</span> 5 mg <span class="tag">Changed</span></th><td class="dose"><span class="pattern">0-0-1</span></td><td>Blood pressure <span class="sub by">Dr Imran Qureshi</span></td></tr>
+          <tr><th scope="row"><span class="name">Atorvastatin</span> 10 mg</th><td class="dose"><span class="pattern">0-0-1</span></td><td>Cholesterol <span class="sub by">Dr Imran Qureshi</span></td></tr>
+          <tr><th scope="row"><span class="name">Levothyroxine</span> 50 mcg</th><td class="dose"><span class="pattern">1-0-0</span></td><td>Thyroid <span class="sub by">Dr Sudha Menon</span></td></tr>
+          <tr><th scope="row"><span class="name">Calcium with D3</span> 500 mg</th><td class="dose"><span class="pattern">0-1-0</span></td><td>Bones <span class="sub by">Dr Leena Rao</span></td></tr>
+          <tr><th scope="row"><span class="name">Vitamin B12</span> 1500 mcg <span class="tag">Started</span></th><td class="dose"><span class="pattern">0-1-0</span></td><td>Low B12 <span class="sub by">Dr Sudha Menon</span></td></tr>
+          <tr><th scope="row"><span class="name">Paracetamol</span> 500 mg</th><td class="dose">If needed</td><td>Knee pain <span class="sub by">Dr Leena Rao</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="pair pair-asks">
+      <section aria-labelledby="h-ask">
+        <h2 id="h-ask">Our questions</h2>
+        <ol class="asks">
+          <li>Why are her feet swelling, and does it need a test?</li>
+          <li>What should we do at home if her sugar goes low again?</li>
+          <li>Are her home sugar readings all right for her age?</li>
+          <li>Can she fast on Ekadashi?</li>
+          <li>When is the next eye check due?</li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="h-rep">
+        <h2 id="h-rep">Reports we have with us</h2>
+        <ul class="reports">
+          <li><a href="#">HbA1c and fasting sugar</a> <span class="sub">28 Dec 2026, blood test</span></li>
+          <li><a href="#">Kidney function</a> <span class="sub">28 Dec 2026, blood test</span></li>
+          <li><a href="#">Vitamin B12</a> <span class="sub">18 Nov 2026, blood test</span></li>
+          <li><a href="#">ECG</a> <span class="sub">3 Nov 2026, heart test</span></li>
+          <li><a href="#">Prescription, last visit</a> <span class="sub">12 Oct 2026, prescription</span></li>
+        </ul>
+      </section>
+    </div>
+
+    <p class="foot">Written by the family from their own records, 3 Jan 2027, 8:10 pm. This is not a prescription or medical advice. Please check doses against the original prescriptions.<br>
+      Made with Parchi. See an example: <a href="#">parchi.example/sample</a></p>
+  </article>
+  <div class="tear" aria-hidden="true"></div>
+
+  <section class="share">
+    <label for="wa">Text for WhatsApp</label>
+    <p class="hint">Once you send this, it is outside Parchi. Send it only to people who should see it. Report files are not included.</p>
+    <textarea id="wa" readonly spellcheck="false">*Savitri Kulkarni*
+About 68 (born 1959), blood group B+
+For Dr Sudha Menon, diabetes
+Mon 4 Jan 2027, 11:30 am, Lakeside Clinic
+Reason: three-month sugar review
+
+*Allergies: sulfa drugs (rash all over, 2014)*
+Conditions: type 2 diabetes, high blood pressure, low thyroid, arthritis in both knees
+
+*What changed since the last visit*
+Last visit: 12 Oct 2026, Dr Sudha Menon
+- Stopped Glimepiride 1 mg, 21 Nov 2026. Reason: sugar went low twice
+- Started Vitamin B12 1500 mcg, 0-1-0, 21 Nov 2026. For low B12
+- Changed Amlodipine 2.5 mg to 5 mg, 4 Nov 2026. Reason: BP was high at home
+
+*What we want to tell you*
+Feet are swollen by evening, for about three weeks. Morning sugar at home was between 130 and 165 in December. She felt shaky twice in November, both times before lunch.
+
+*Taking now (morning-afternoon-night)*
+1. Metformin 500 mg: 1-0-1, sugar
+2. Telmisartan 40 mg: 1-0-0, blood pressure
+3. Amlodipine 5 mg: 0-0-1, blood pressure
+4. Atorvastatin 10 mg: 0-0-1, cholesterol
+5. Levothyroxine 50 mcg: 1-0-0, thyroid
+6. Calcium with D3 500 mg: 0-1-0, bones
+7. Vitamin B12 1500 mcg: 0-1-0, low B12
+8. Paracetamol 500 mg: if needed, knee pain
+
+*Our questions*
+1. Why are her feet swelling, and does it need a test?
+2. What should we do at home if her sugar goes low again?
+3. Are her home sugar readings all right for her age?
+4. Can she fast on Ekadashi?
+5. When is the next eye check due?
+
+*Reports we have with us*
+- HbA1c and fasting sugar, 28 Dec 2026
+- Kidney function, 28 Dec 2026
+- Vitamin B12, 18 Nov 2026
+- ECG, 3 Nov 2026
+- Prescription, last visit, 12 Oct 2026
+
+Written by the family, 3 Jan 2027. Not a prescription or medical advice. Please check doses against the original prescriptions.
+Made with Parchi. See an example: parchi.example/sample</textarea>
+    <div class="actions"><button class="btn btn-main" id="copy" type="button">Copy text</button></div>
+    <p class="status" id="status" role="status"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var box = document.getElementById('wa');
+  var status = document.getElementById('status');
+  function pick() {
+    box.focus();
+    box.select();
+    status.textContent = 'The text is selected. Press and hold it, then choose Copy.';
+  }
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+  document.getElementById('go-copy').addEventListener('click', function () {
+    box.scrollIntoView();
+    document.getElementById('copy').focus();
+  });
+  document.getElementById('copy').addEventListener('click', function () {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(box.value).then(function () {
+        status.textContent = 'Copied. Now paste it in WhatsApp.';
+      }, pick);
+    } else {
+      pick();
+    }
+  });
+}());
+</script>
+</body>
+</html>

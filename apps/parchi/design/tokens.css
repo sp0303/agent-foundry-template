@@ -1,0 +1,108 @@
+/* Parchi design tokens. Contrast ratios are listed in spec.md, section 8.
+   Look: white slips lying on a green file board, written on in ballpoint blue.
+   Dark values apply to screens only, so print always uses the light set. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --board: #DCE4DF;          /* page background: file board */
+  --slip: #FFFFFF;           /* paper: content sits on this */
+  --cover: #1F4A3D;          /* top bar and file cover */
+  --cover-ink: #FFFFFF;
+  --cover-ink-2: #C4D6CC;
+
+  /* Ink */
+  --ink: #17211D;            /* main text */
+  --ink-2: #4A5751;          /* supporting text */
+  --edge: #6B7A73;           /* borders of inputs and controls */
+  --rule: #B9C4BE;           /* decorative lines only, never the sole cue */
+
+  /* Pen: links, actions, focus */
+  --pen: #1F3FA6;
+  --on-pen: #FFFFFF;
+  --pen-wash: #E8EDFB;       /* behind changed items */
+
+  /* Meanings: always paired with a word */
+  --alert: #A3181F;          /* allergy, overdue, error, delete */
+  --on-alert: #FFFFFF;
+  --alert-wash: #FBE9E9;
+  --soon: #7A4B00;           /* running out, due today */
+  --soon-wash: #FFF1D2;
+  --ok: #1E6B3A;             /* saved, done */
+  --ok-wash: #E4F3E8;
+
+  /* Type: device fonts, with Devanagari ready for Hindi */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+          "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+  --text-s: 1rem;            /* 16px, the smallest on screen */
+  --text-m: 1.125rem;        /* 18px, body and inputs */
+  --text-l: 1.3125rem;       /* 21px, section headings and dose */
+  --text-xl: 1.625rem;       /* 26px, screen titles */
+  --text-2xl: 2.125rem;      /* 34px, landing headline */
+  --leading: 1.55;
+  --leading-tight: 1.3;
+  --weight-normal: 400;
+  --weight-strong: 700;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape: paper is square, controls are barely eased */
+  --radius-slip: 0;
+  --radius-control: 4px;
+  --line: 1px;
+  --line-strong: 2px;
+  --mark: 5px;               /* pen mark beside changed items */
+
+  /* Size */
+  --target: 3rem;            /* 48px minimum touch target */
+  --target-primary: 3.5rem;  /* 56px primary button */
+  --width-read: 44rem;
+  --width-page: 68rem;
+
+  /* Focus */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --focus: var(--pen);
+  --focus-on-cover: var(--cover-ink);
+
+  --speed: 120ms;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --board: #101714;
+    --slip: #1A2420;
+    --cover: #14332A;
+    --cover-ink: #E8EFEB;
+    --cover-ink-2: #C4D6CC;
+
+    --ink: #E8EFEB;
+    --ink-2: #A9B8B0;
+    --edge: #7F9088;
+    --rule: #34433C;
+
+    --pen: #A0B4FF;
+    --on-pen: #101A3D;
+    --pen-wash: #1F2A4A;
+
+    --alert: #FF9C98;
+    --on-alert: #2A0B0C;
+    --alert-wash: #3B1A1C;
+    --soon: #F3C46B;
+    --soon-wash: #35280D;
+    --ok: #8FD6A4;
+    --ok-wash: #16301F;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --speed: 0ms; }
+}
