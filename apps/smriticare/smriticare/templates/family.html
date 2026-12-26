@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('nav.family') }}{% endblock %}
+{% block content %}
+<h1>{{ t('family.title', name=family['name']) }}</h1>
+{{ m.errors_summary(errors) }}
+<section class="slip" aria-labelledby="members">
+  <h2 id="members">{{ t('family.members') }}</h2>
+  <ul class="items">
+    {% for member in members %}
+    <li>
+      <p><b>{{ member['display_name'] }}</b></p>
+      <p class="sub">{{ t('family.role.' ~ member['role']) }}, {{ member['login_name'] }}</p>
+      {% if owner and member['role'] != 'owner' %}
+      <div class="actions">
+        {{ m.post_button(url_for('family.reset_password', user_id=member['id']), t('family.reset'), 'btn-second small') }}
+        <a class="btn btn-second small" href="{{ url_for('family.remove', user_id=member['id']) }}">{{ t('family.remove') }}</a>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if owner %}<p class="hint">{{ t('family.reset_hint') }}</p>{% endif %}
+</section>
+
+{% if owner %}
+<section class="slip" aria-labelledby="invite">
+  <h2 id="invite">{{ t('family.invite') }}</h2>
+  <p>{{ t('family.invite_text') }}</p>
+  {{ m.post_button(url_for('family.invite'), t('family.invite_button'), 'btn-main') }}
+  {% if invites %}
+  <ul class="items">
+    {% for invite in invites %}
+    <li><p>{{ t('family.invite_open', date=invite['expires_at']|moment) }}</p>
+      {{ m.post_button(url_for('family.withdraw', invite_id=invite['id']), t('family.withdraw'), 'btn-quiet') }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+<nav class="list" aria-label="{{ t('family.more') }}">
+  {{ m.row(url_for('follow_ups.index'), t('nav.follow_ups')) }}
+  {{ m.row(url_for('doctors.index'), t('doctor.title')) }}
+  {{ m.row(url_for('family.export'), t('family.download'), t('family.download_hint')) }}
+  {{ m.row(url_for('auth.account'), t('account.title')) }}
+  {{ m.row(url_for('public.privacy'), t('nav.privacy')) }}
+</nav>
+
+<section class="slip">
+  <h2>{{ t('family.plan') }}</h2>
+  <p>{{ t('family.plan_use', people=people, max_people=limits['people'], used=used|file_size if used else '0', max_mb=limits['storage_mb']) }}</p>
+</section>
+
+{% if owner %}
+<form method="post" action="{{ url_for('family.rename') }}" class="slip">
+  {{ m.csrf() }}
+  {{ m.field('family_name', t('signup.family_name'), values, errors, value=values.get('family_name', family['name']), required=true) }}
+  <button class="btn btn-second" type="submit">{{ t('family.rename') }}</button>
+</form>
+{% endif %}
+{{ m.post_button(url_for('auth.logout'), t('auth.log_out')) }}
+{% if owner %}<p><a class="quiet danger-text" href="{{ url_for('family.delete') }}">{{ t('family.delete_link') }}</a></p>{% endif %}
+{% endblock %}

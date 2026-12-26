@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('medicine.add') }}{% endblock %}
+{% block back %}{{ m.back(url_for('medicines.index', person_id=person['id']), t('medicine.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('medicine.add') }}</h1>
+  <p class="sub">{{ person['name'] }}</p>
+  {{ m.errors_summary(errors) }}
+  <form method="post" action="{{ url_for('medicines.new', person_id=person['id']) }}">
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    {{ m.field('name', t('medicine.name'), values, errors, required=true) }}
+    {{ m.dose_fields('', values, errors) }}
+    {{ m.field('purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
+    {{ m.field('prescriber', t('medicine.prescriber'), values, errors, optional=true, list='doctors') }}
+    <datalist id="doctors">{% for name in prescribers %}<option value="{{ name }}">{% endfor %}</datalist>
+    {{ m.field('start_date', t('medicine.start_date'), values, errors, type='date', optional=true, hint=t('medicine.start_hint')) }}
+    <fieldset>
+      <legend>{{ t('medicine.stock_legend') }} <span class="opt">{{ t('common.optional') }}</span></legend>
+      {{ m.field('stock', t('medicine.stock'), values, errors, mode='decimal', maxlength=9) }}
+      {{ m.field('stock_date', t('medicine.stock_date'), values, errors, type='date', value=values.get('stock_date', today)) }}
+    </fieldset>
+    <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+    <button class="btn btn-second" type="submit" name="again" value="1">{{ t('medicine.save_another') }}</button>
+  </form>
+</div>
+{% endblock %}

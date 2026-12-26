@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('nav.files') }}{% endblock %}
+{% block content %}
+<h1>{{ t('nav.files') }}</h1>
+{% if people %}
+<div class="list">
+  {% for item in people %}
+  {% set line = t('person.line', taking=item['taking'], buy=item['buy']) if item['buy'] else t('person.line_plain', taking=item['taking']) %}
+  {{ m.row(url_for('people.show', person_id=item['person']['id']), item['person']['name'], line) }}
+  {% endfor %}
+</div>
+{% else %}
+<div class="slip"><p>{{ t('people.empty') }}</p></div>
+{% endif %}
+{% if full %}
+<p class="notice">{{ t('person.error.plan', n=limit) }}</p>
+{% else %}
+<a class="btn btn-main" href="{{ url_for('people.new') }}">{{ t('people.add') }}</a>
+{% endif %}
+{% endblock %}

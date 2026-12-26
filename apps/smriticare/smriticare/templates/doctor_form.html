@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ doctor['name'] }}{% endblock %}
+{% block back %}{{ m.back(url_for('doctors.index'), t('doctor.title')) }}{% endblock %}
+{% block content %}
+<h1>{{ doctor['name'] }}</h1>
+{{ m.errors_summary(errors) }}
+{% if offer %}
+<form method="post" class="slip">
+  {{ m.csrf() }}<input type="hidden" name="merge" value="{{ offer['id'] }}">
+  <p>{{ t('doctor.offer', name=offer['name']) }}</p>
+  <button class="btn btn-main" type="submit">{{ t('doctor.merge') }}</button>
+</form>
+{% endif %}
+<form method="post" class="slip">
+  {{ m.csrf() }}
+  <h2>{{ t('doctor.rename') }}</h2>
+  {{ m.field('name', t('doctor.name'), values, errors, required=true) }}
+  <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+</form>
+{% if others %}
+<form method="post" class="slip">
+  {{ m.csrf() }}
+  <h2>{{ t('doctor.same_as') }}</h2>
+  <p>{{ t('doctor.merge_text', name=doctor['name']) }}</p>
+  <div class="field">
+    <label for="f-merge">{{ t('doctor.other') }}</label>
+    <select id="f-merge" name="merge" required>
+      <option value="">{{ t('common.choose') }}</option>
+      {% for d in others %}<option value="{{ d['id'] }}">{{ d['name'] }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-second" type="submit">{{ t('doctor.merge') }}</button>
+</form>
+{% endif %}
+{% endblock %}

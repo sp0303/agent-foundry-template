@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('visit.one') }}{% endblock %}
+{% block back %}{{ m.back(url_for('visits.index', person_id=person['id']), t('nav.visits')) }}{% endblock %}
+{% block content %}
+{{ m.errors_summary(errors) }}
+{% include "visit_head.html" %}
+<section class="slip" aria-labelledby="going">
+  <h2 id="going">{{ t('visit.going') }}</h2>
+  <h3>{{ t('brief.questions') }}</h3>
+  {% if questions %}<ol class="asks">{% for q in questions %}<li>{{ q['text'] }}</li>{% endfor %}</ol>
+  {% else %}<p class="sub">{{ t('visit.no_questions') }}</p>{% endif %}
+  <p><a href="{{ url_for('questions.index', person_id=person['id']) }}">{{ t('question.add') }}</a></p>
+  <h3>{{ t('nav.reports') }}</h3>
+  {% if reports %}
+  <form method="post" action="{{ url_for('visits.choose_reports', visit_id=visit['id']) }}">
+    {{ m.csrf() }}
+    {% for report in reports %}
+    <label class="tick"><input type="checkbox" name="report" value="{{ report['id'] }}"{% if report['id'] in chosen_ids %} checked{% endif %}> <span>{{ report['title'] }} <span class="sub">{{ report['report_date']|day }}</span></span></label>
+    {% endfor %}
+    <button class="btn btn-second small" type="submit">{{ t('visit.save_reports') }}</button>
+  </form>
+  {% else %}<p class="sub">{{ t('report.empty') }}</p>{% endif %}
+  <p><a href="{{ url_for('reports.new', person_id=person['id']) }}">{{ t('report.add') }}</a></p>
+</section>
+<a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=visit['id']) }}">{{ t('brief.open') }}</a>
+{% if visit['visit_date'] <= today %}
+<a class="btn btn-second" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('home.after') }}</a>
+{% endif %}
+<details>
+  <summary class="quiet">{{ t('visit.cancel') }}</summary>
+  <div class="slip">
+    <p>{{ t('visit.cancel_text') }}</p>
+    {{ m.post_button(url_for('visits.delete', visit_id=visit['id']), t('visit.cancel_button'), 'btn-danger') }}
+  </div>
+</details>
+{% endblock %}

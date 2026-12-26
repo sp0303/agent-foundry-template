@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('nav.reports') }}{% endblock %}
+{% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
+{% block content %}
+<h1>{{ t('report.title', name=person['name']) }}</h1>
+<a class="btn btn-main" href="{{ url_for('reports.new', person_id=person['id']) }}">{{ t('report.add') }}</a>
+{% if not reports %}<div class="slip"><p>{{ t('report.empty') }}</p></div>{% endif %}
+{% for report in reports %}
+<article class="slip">
+  <h2>{{ report['title'] }}</h2>
+  <p class="sub">{{ report['report_date']|day }}, {{ t('report.kind.' ~ report['kind']) }}, {{ report['size_bytes']|file_size }}</p>
+  {% if report['visit_date'] %}<p class="sub"><a href="{{ url_for('visits.show', visit_id=report['visit_id']) }}">{{ t('report.from_visit', doctor=report['doctor'], date=report['visit_date']|day) }}</a></p>{% endif %}
+  <div class="actions">
+    <a class="btn btn-second small" href="{{ url_for('reports.file', report_id=report['id']) }}">{{ t('report.open') }}</a>
+    <a class="btn btn-second small" href="{{ url_for('reports.file', report_id=report['id'], download=1) }}">{{ t('report.download') }}</a>
+  </div>
+  <p><a class="quiet" href="{{ url_for('reports.edit', report_id=report['id']) }}">{{ t('report.edit_link') }}</a></p>
+</article>
+{% endfor %}
+{% endblock %}

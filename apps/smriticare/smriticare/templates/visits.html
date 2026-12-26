@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('nav.visits') }}{% endblock %}
+{% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
+{% block content %}
+<h1>{{ t('visit.title', name=person['name']) }}</h1>
+<a class="btn btn-main" href="{{ url_for('visits.new', person_id=person['id']) }}">{{ t('visit.add') }}</a>
+{% if not visits %}<div class="slip"><p>{{ t('visit.empty') }}</p></div>{% else %}
+<div class="list">
+  {% for visit in visits %}
+  {% set state = t('visit.status.completed') if visit['status'] == 'completed' else (t('visit.status.planned') if visit['visit_date'] >= today else t('visit.status.past')) %}
+  {{ m.row(url_for('visits.show', visit_id=visit['id']), visit['visit_date']|day(true), visit['doctor'] ~ ', ' ~ state) }}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

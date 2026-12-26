@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('person.edit') if person else t('people.add') }}{% endblock %}
+{% block back %}
+{% if person %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}
+{% else %}{{ m.back(url_for('people.index'), t('nav.files')) }}{% endif %}
+{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('person.edit') if person else t('people.add') }}</h1>
+  {{ m.errors_summary(errors) }}
+  <form method="post">
+    {{ m.csrf() }}{% if not person %}<input type="hidden" name="form_key" value="{{ form_key }}">{% endif %}
+    {{ m.field('name', t('person.name'), values, errors, required=true) }}
+    {{ m.field('birth_year', t('person.birth_year'), values, errors, optional=true, mode='numeric', maxlength=4) }}
+    <div class="field{% if errors.get('sex') %} has-error{% endif %}">
+      <label for="f-sex">{{ t('person.sex') }} <span class="opt">{{ t('common.optional') }}</span></label>
+      <select id="f-sex" name="sex">
+        <option value="">{{ t('common.not_recorded') }}</option>
+        {% for value in sexes %}<option value="{{ value }}"{% if values.get('sex') == value %} selected{% endif %}>{{ t('sex.' ~ value) }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field{% if errors.get('blood_group') %} has-error{% endif %}">
+      <label for="f-blood_group">{{ t('person.blood_group') }} <span class="opt">{{ t('common.optional') }}</span></label>
+      <select id="f-blood_group" name="blood_group">
+        <option value="">{{ t('common.not_recorded') }}</option>
+        {% for value in blood_groups %}<option value="{{ value }}"{% if values.get('blood_group') == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+    </div>
+    {{ m.textarea('allergies', t('person.allergies'), values, errors, optional=true, hint=t('person.allergies_hint'), maxlength=1000) }}
+    {{ m.textarea('conditions', t('person.conditions'), values, errors, optional=true, maxlength=1000) }}
+    <fieldset>
+      <legend>{{ t('person.emergency') }} <span class="opt">{{ t('common.optional') }}</span></legend>
+      <p class="hint">{{ t('person.emergency_hint') }}</p>
+      {{ m.field('emergency_name', t('person.emergency_name'), values, errors) }}
+      {{ m.field('emergency_phone', t('person.emergency_phone'), values, errors, type='tel') }}
+    </fieldset>
+    {% if not person %}{% include "consent_person.html" %}{% endif %}
+    <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+  </form>
+</div>
+{% endblock %}

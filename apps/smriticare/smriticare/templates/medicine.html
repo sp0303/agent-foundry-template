@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ medicine['name'] }}{% endblock %}
+{% block back %}{{ m.back(url_for('medicines.index', person_id=person['id']), t('medicine.back')) }}{% endblock %}
+{% block content %}
+{{ m.errors_summary(errors) }}
+<div class="slip">
+  <p class="sub">{{ person['name'] }}</p>
+  <h1>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</h1>
+  {% if medicine['status'] == 'stopped' %}<p><span class="tag">{{ t('change.stopped') }}</span></p>{% endif %}
+  {% if medicine['status'] == 'void' %}<p><span class="tag tag-alert">{{ t('medicine.void_tag') }}</span></p>{% endif %}
+  <p>{{ m.strip(medicine) }}</p>
+  <dl>
+    {% if medicine['units_milli'] %}<dt>{{ t('medicine.units') }}</dt><dd>{{ medicine['units_milli']|milli }}</dd>{% endif %}
+    {% if medicine['purpose'] %}<dt>{{ t('medicine.purpose') }}</dt><dd>{{ medicine['purpose'] }}</dd>{% endif %}
+    {% if medicine['prescriber'] %}<dt>{{ t('medicine.prescriber') }}</dt><dd>{{ medicine['prescriber'] }}</dd>{% endif %}
+    <dt>{{ t('medicine.start_date') }}</dt><dd>{{ medicine['start_date']|day or t('common.not_recorded') }}</dd>
+  </dl>
+  {% if medicine['run_out'] %}
+  <p class="{{ 'notice notice-soon' if medicine['buy_soon'] else 'notice' }}">{{ t('medicine.run_out_full', date=medicine['run_out']|day, last=medicine['last_covered']|day(year=false), counted=medicine['stock_date']|day(year=false)) }}</p>
+  {% elif medicine['status'] == 'current' and medicine['stock_milli'] is not none %}
+  <p class="sub">{{ t('medicine.counted', n=medicine['stock_milli']|milli, date=medicine['stock_date']|day) }}</p>
+  {% endif %}
+</div>
+
+{% if medicine['status'] == 'current' %}
+<div class="list">
+  {{ m.row(url_for('medicines.change_page', medicine_id=medicine['id']), t('medicine.action.change')) }}
+  {{ m.row(url_for('medicines.stop_page', medicine_id=medicine['id']), t('medicine.action.stop')) }}
+  {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct')) }}
+</div>
+<form method="post" action="{{ url_for('medicines.stock_post', medicine_id=medicine['id']) }}" class="slip" id="count">
+  {{ m.csrf() }}
+  <h2>{{ t('medicine.count_again') }}</h2>
+  {{ m.field('stock', t('medicine.stock'), values, errors, required=true, mode='decimal', maxlength=9) }}
+  {{ m.field('stock_date', t('medicine.stock_date'), values, errors, type='date', value=values.get('stock_date', today)) }}
+  <button class="btn btn-second" type="submit">{{ t('medicine.save_count') }}</button>
+</form>
+{% elif medicine['status'] == 'stopped' %}
+<div class="list">
+  {{ m.row(url_for('medicines.new', person_id=person['id'], **{'from': medicine['id']}), t('medicine.start_again')) }}
+  {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct')) }}
+</div>
+{{ m.post_button(url_for('medicines.undo_stop_post', medicine_id=medicine['id']), t('medicine.undo_stop'), 'btn-quiet') }}
+{% endif %}
+
+<section class="slip" aria-labelledby="history">
+  <h2 id="history">{{ t('medicine.history') }}</h2>
+  <ul class="items">
+    {% for row in history %}
+    <li><p><b>{{ row['verb'] }}</b> {{ row['what'] }}{% if row['date'] %}, {{ row['date'] }}{% endif %}</p>
+      <p class="sub">{% if row['note'] %}{{ row['note'] }}. {% endif %}{{ t('medicine.recorded_by', name=row['by']) }}</p></li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if medicine['status'] != 'void' %}
+<details>
+  <summary class="quiet">{{ t('medicine.void') }}</summary>
+  <div class="slip">
+    <p>{{ t('medicine.void_text') }}</p>
+    {{ m.post_button(url_for('medicines.void_post', medicine_id=medicine['id']), t('medicine.void_button'), 'btn-danger') }}
+  </div>
+</details>
+{% endif %}
+{% endblock %}

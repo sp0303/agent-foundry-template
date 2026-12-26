@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ person['name'] }}{% endblock %}
+{% block back %}{{ m.back(url_for('people.index'), t('nav.files')) }}{% endblock %}
+{% block content %}
+<h1>{{ person['name'] }}</h1>
+<p class="allergy"><b>{{ t('brief.allergies') }}</b> <strong>{{ person['allergies'] or t('common.not_recorded') }}</strong></p>
+<nav class="list" aria-label="{{ t('person.contents') }}">
+  {{ m.row(url_for('visits.index', person_id=person['id']), t('nav.visits'), t('person.visits_line', n=visits, upcoming=upcoming)) }}
+  {{ m.row(url_for('medicines.index', person_id=person['id']), t('nav.medicines'), t('person.line', taking=taking, buy=buy) if buy else t('person.line_plain', taking=taking)) }}
+  {{ m.row(url_for('questions.index', person_id=person['id']), t('nav.questions'), t('person.questions_line', n=questions)) }}
+  {{ m.row(url_for('reports.index', person_id=person['id']), t('nav.reports'), t('person.reports_line', n=reports)) }}
+  {{ m.row(url_for('people.edit', person_id=person['id']), t('person.details'), t('person.details_line')) }}
+</nav>
+{% if g.user['role'] == 'owner' %}
+<p><a class="quiet danger-text" href="{{ url_for('people.delete', person_id=person['id']) }}">{{ t('person.delete_link', name=person['name']) }}</a></p>
+{% endif %}
+{% endblock %}

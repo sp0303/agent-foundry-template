@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('nav.follow_ups') }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index'), t('family.back')) }}{% endblock %}
+{% macro item(f, state) %}
+<li>
+  <p>{% if state == 'overdue' %}<span class="tag tag-alert">{{ t('follow_up.overdue_since', date=f['due_date']|day(year=false)) }}</span>
+  {% elif state == 'done' %}<span class="tag tag-ok">{{ t('follow_up.done') }}</span>
+  {% elif f['due_date'] == today %}<span class="tag tag-soon">{{ t('follow_up.due_today') }}</span>
+  {% else %}<span class="sub">{{ t('follow_up.due', date=f['due_date']|day) }}</span>{% endif %}</p>
+  <p><b>{{ f['task'] }}</b></p>
+  <p class="sub">{{ f['owner_name'] }}, {{ t('follow_up.for', person=f['person']) }}{% if f['visit_date'] %}. {{ t('follow_up.from_visit', doctor=f['doctor'], date=f['visit_date']|day) }}{% endif %}</p>
+  <div class="actions">
+    {% if state == 'done' %}
+    {{ m.post_button(url_for('follow_ups.undone', follow_up_id=f['id']), t('follow_up.undo'), 'btn-second small') }}
+    {% else %}
+    {{ m.post_button(url_for('follow_ups.done', follow_up_id=f['id']), t('follow_up.done'), 'btn-second small') }}
+    {% endif %}
+  </div>
+  <p><a href="{{ url_for('follow_ups.calendar_file', follow_up_id=f['id']) }}">{{ t('calendar.add') }}</a>
+    <a class="quiet spaced" href="{{ url_for('follow_ups.edit', follow_up_id=f['id']) }}">{{ t('common.edit') }}</a></p>
+</li>
+{% endmacro %}
+{% block content %}
+<h1>{{ t('nav.follow_ups') }}</h1>
+{{ m.errors_summary(errors) }}
+{% if not (overdue or coming or done) %}<div class="slip"><p>{{ t('follow_up.empty') }}</p></div>{% endif %}
+{% if overdue %}<section class="slip"><h2>{{ t('follow_up.overdue') }}</h2><ul class="items">{% for f in overdue %}{{ item(f, 'overdue') }}{% endfor %}</ul></section>{% endif %}
+{% if coming %}<section class="slip"><h2>{{ t('follow_up.coming') }}</h2><ul class="items">{% for f in coming %}{{ item(f, 'coming') }}{% endfor %}</ul></section>{% endif %}
+{% for person in persons %}
+<details class="slip"{% if adding_for == person['id'] %} open{% endif %}>
+  <summary>{{ t('follow_up.add_for', name=person['name']) }}</summary>
+  {% set v = values if adding_for == person['id'] else {} %}
+  {% set e = errors if adding_for == person['id'] else {} %}
+  <form method="post" action="{{ url_for('follow_ups.add', person_id=person['id']) }}">
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    <div class="field"><label for="task-{{ person['id'] }}">{{ t('follow_up.what') }}</label>
+      <input id="task-{{ person['id'] }}" name="task" maxlength="500" required value="{{ v.get('task', '') }}"></div>
+    <div class="field"><label for="who-{{ person['id'] }}">{{ t('follow_up.who') }}</label>
+      <input id="who-{{ person['id'] }}" name="owner_name" maxlength="120" list="members" value="{{ v.get('owner_name', g.user['display_name']) }}"></div>
+    <div class="field"><label for="due-{{ person['id'] }}">{{ t('follow_up.when') }}</label>
+      <input id="due-{{ person['id'] }}" name="due_date" type="date" required value="{{ v.get('due_date', '') }}"></div>
+    <button class="btn btn-second" type="submit">{{ t('follow_up.add') }}</button>
+  </form>
+</details>
+{% endfor %}
+<datalist id="members">{% for name in members %}<option value="{{ name }}">{% endfor %}</datalist>
+{% if done %}<details class="slip"><summary>{{ t('follow_up.done_group', n=done|length) }}</summary><ul class="items">{% for f in done %}{{ item(f, 'done') }}{% endfor %}</ul></details>{% endif %}
+{% endblock %}

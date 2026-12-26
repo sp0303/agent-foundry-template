@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% set hide_nav = true %}
+{% block title %}{{ message }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ message }}</h1>
+  <p><a class="btn btn-main" href="{{ url_for('home.home') }}">{{ t('error.go_home') }}</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+"""Dates, times and doses as people read them. Month and day names live in text/."""
+from datetime import date
+
+from . import clock
+from .text import DAYS, MONTHS, t
+
+
+def day(value: str | None, weekday: bool = False, year: bool = True) -> str:
+    if not value:
+        return ""
+    when = date.fromisoformat(value)
+    out = f"{when.day} {MONTHS[when.month - 1]}"
+    if year:
+        out = f"{out} {when.year}"
+    return f"{DAYS[when.weekday()]} {out}" if weekday else out
+
+
+def time_of_day(value: str | None) -> str:
+    if not value:
+        return ""
+    hour, minute = map(int, value.split(":"))
+    return f"{hour % 12 or 12}:{minute:02d} {t('time.am' if hour < 12 else 'time.pm')}"
+
+
+def moment(at: int) -> str:
+    when = clock.local(at)
+    return f"{day(when.date().isoformat())}, {time_of_day(when.strftime('%H:%M'))}"
+
+
+def milli(value: int | None) -> str:
+    """500 -> '0.5'; 2000 -> '2'."""
+    if value is None:
+        return ""
+    whole, part = divmod(value, 1000)
+    return f"{whole}.{part:03d}".rstrip("0") if part else str(whole)
+
+
+def dose(values) -> str | None:
+    """The pattern as written, else units per day, else nothing."""
+    keys = values.keys()
+    if "pattern" in keys and values["pattern"]:
+        return values["pattern"]
+    if "units_milli" in keys and values["units_milli"]:
+        return t("dose.per_day", units=milli(values["units_milli"]))
+    return None
+
+
+def join_names(items: list) -> str:
+    if len(items) < 2:
+        return "".join(items)
+    return t("list.and", first=", ".join(items[:-1]), last=items[-1])
+
+
+def file_size(size: int) -> str:
+    if size < 1024 * 1024:
+        return t("size.kb", n=max(1, round(size / 1024)))
+    return t("size.mb", n=f"{size / 1024 / 1024:.1f}")

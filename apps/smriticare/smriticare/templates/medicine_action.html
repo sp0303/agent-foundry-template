@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('medicine.action.' ~ action) }}{% endblock %}
+{% block back %}{{ m.back(url_for('medicines.show', medicine_id=medicine['id']), medicine['name']) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <p class="sub">{{ person['name'] }}: {{ medicine['name'] }} {{ medicine['strength'] or '' }}</p>
+  <h1>{{ t('medicine.action.' ~ action) }}</h1>
+  {% if stale %}
+  <p class="notice notice-problem" role="alert">{{ t('medicine.error.stale') }}</p>
+  <p>{{ t('medicine.present') }} <b>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</b>, {{ medicine|dose or t('dose.not_recorded') }}{% if medicine['status'] != 'current' %}, {{ t('medicine.status.' ~ medicine['status']) }}{% endif %}</p>
+  {% endif %}
+  {{ m.errors_summary(errors) }}
+  {% if open_form %}
+  <form method="post">
+    {{ m.csrf() }}<input type="hidden" name="seen" value="{{ seen }}">
+    {% if action == 'change' %}
+      <p>{{ t('medicine.change_note') }}</p>
+      {{ m.dose_fields('', values, errors) }}
+      {{ m.field('date', t('medicine.date'), values, errors, type='date', required=true) }}
+      {{ m.field('reason', t('medicine.reason'), values, errors, optional=true, maxlength=500) }}
+      {{ m.field('changed_by', t('medicine.changed_by'), values, errors, optional=true, list='doctors') }}
+      <datalist id="doctors">{% for name in prescribers %}<option value="{{ name }}">{% endfor %}</datalist>
+      <button class="btn btn-main" type="submit">{{ t('medicine.save_change') }}</button>
+    {% elif action == 'stop' %}
+      {{ m.field('date', t('medicine.date'), values, errors, type='date', required=true) }}
+      {{ m.field('reason', t('medicine.reason'), values, errors, hint=t('medicine.reason_hint'), maxlength=500) }}
+      <button class="btn btn-main" type="submit">{{ t('medicine.mark_stopped') }}</button>
+    {% else %}
+      <p>{{ t('medicine.correct_note') }}</p>
+      {{ m.field('name', t('medicine.name'), values, errors, required=true) }}
+      {{ m.dose_fields('', values, errors) }}
+      {{ m.field('purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
+      {{ m.field('prescriber', t('medicine.prescriber'), values, errors, optional=true) }}
+      {{ m.field('start_date', t('medicine.start_date'), values, errors, type='date', optional=true) }}
+      <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

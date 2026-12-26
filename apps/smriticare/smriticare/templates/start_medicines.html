@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('start.medicines', name=person['name']) }}{% endblock %}
+{% block back %}{{ m.back(url_for('home.home'), t('nav.home')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <p class="sub">{{ t('start.step', n=3) }}</p>
+  <h1>{{ t('start.medicines', name=person['name']) }}</h1>
+  <p>{{ t('start.strips') }}</p>
+  {{ m.errors_summary(errors) }}
+  <form method="post" novalidate>
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    <div data-rows="med">
+      {% for i in range(20) %}
+      {% set p = 'med-' ~ i ~ '-' %}
+      {% if i < 3 or values.get(p ~ 'name') %}
+      <fieldset class="repeat" data-row>
+        <legend>{{ t('medicine.number', n=i + 1) }}</legend>
+        {{ m.field(p ~ 'name', t('medicine.name'), values, errors) }}
+        {{ m.dose_fields(p, values, errors, units=false) }}
+      </fieldset>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <button class="btn btn-second js-only" type="button" data-add="med">{{ t('common.add_another') }}</button>
+    <button class="btn btn-main" type="submit">{{ t('start.save') }}</button>
+    <button class="btn btn-quiet" type="submit" name="skip" value="1">{{ t('start.skip') }}</button>
+  </form>
+</div>
+{% endblock %}

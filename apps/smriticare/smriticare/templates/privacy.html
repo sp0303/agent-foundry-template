@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('privacy.title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index') if g.user else url_for('public.welcome'), t('common.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('privacy.title') }}</h1>
+  <h2>{{ t('consent.title') }}</h2>
+  {% include "consent_text.html" %}
+  <h2>{{ t('privacy.counts_title') }}</h2>
+  <p>{{ t('privacy.counts') }}</p>
+  <h2>{{ t('privacy.after_title') }}</h2>
+  <table class="plain">
+    <thead><tr><th scope="col">{{ t('privacy.what') }}</th><th scope="col">{{ t('privacy.until') }}</th></tr></thead>
+    <tbody>
+      <tr><td>{{ t('privacy.backups') }}</td><td>{{ t('privacy.backups_until', days=backup_days) }}</td></tr>
+      <tr><td>{{ t('privacy.logs') }}</td><td>{{ t('privacy.logs_until') }}</td></tr>
+      <tr><td>{{ t('privacy.throttle') }}</td><td>{{ t('privacy.throttle_until') }}</td></tr>
+      <tr><td>{{ t('privacy.files') }}</td><td>{{ t('privacy.files_until') }}</td></tr>
+    </tbody>
+  </table>
+  <h2>{{ t('privacy.withdraw_title') }}</h2>
+  <p>{{ t('privacy.withdraw') }}</p>
+  <h2>{{ t('privacy.complaints_title') }}</h2>
+  <p>{{ t('privacy.complaints', operator=operator or t('privacy.operator_unknown'), contact=contact or t('privacy.contact_unknown')) }}</p>
+</div>
+{% endblock %}

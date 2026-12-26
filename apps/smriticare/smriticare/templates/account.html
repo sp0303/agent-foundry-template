@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('account.title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index'), t('family.back')) }}{% endblock %}
+{% block content %}
+<h1>{{ t('account.title') }}</h1>
+{{ m.errors_summary(errors) }}
+<form method="post" class="slip">
+  {{ m.csrf() }}
+  <p class="sub">{{ t('account.login_is', name=g.user['login_name']) }}</p>
+  {{ m.field('display_name', t('auth.your_name'), values, errors, required=true) }}
+  <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+</form>
+<div class="list">{{ m.row(url_for('auth.password'), t('account.change_password')) }}</div>
+{% if g.user['role'] == 'owner' %}
+<form method="post" action="{{ url_for('auth.recovery_code') }}" class="slip">
+  {{ m.csrf() }}
+  <h2>{{ t('account.new_code') }}</h2>
+  <p>{{ t('account.new_code_text') }}</p>
+  <div class="field{% if errors.get('code_password') %} has-error{% endif %}">
+    <label for="f-code_password">{{ t('auth.password') }}</label>
+    {{ m.hints('code_password', errors, none) }}
+    <input id="f-code_password" name="password" type="password" required maxlength="128" autocomplete="current-password">
+  </div>
+  <button class="btn btn-second" type="submit">{{ t('account.new_code_button') }}</button>
+</form>
+{% endif %}
+{% endblock %}

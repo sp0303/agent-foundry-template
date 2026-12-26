@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ app_name }}{% endblock %} - {{ app_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+{% set user = g.get('user') %}
+{% set show_nav = user and not hide_nav and not user['must_change_password'] %}
+<body{% if show_nav %} class="has-nav"{% endif %}>
+<a class="skip" href="#main">{{ t('nav.skip') }}</a>
+<header class="cover">
+  <div class="cover-in">
+    <a class="wordmark" href="{{ url_for('home.home') if user else url_for('public.welcome') }}">{{ app_name }}</a>
+    {% block back %}{% endblock %}
+  </div>
+</header>
+<main id="main" class="wrap{% block wide %}{% endblock %}">
+  {% if status is not defined or status < 400 %}
+  {% set message = pop_flash() %}
+  {% if message %}<p class="notice notice-ok" role="status">{{ message }}</p>{% endif %}
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% if show_nav %}
+{% set area = request.blueprint %}
+{% set tab = 'home' if area == 'home' else ('files' if area in ('people', 'medicines', 'reports', 'questions', 'visits', 'wrapup') else 'family') %}
+<nav class="bar" aria-label="{{ t('nav.label') }}">
+  <a href="{{ url_for('home.home') }}"{% if tab == 'home' %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>
+    <span>{{ t('nav.home') }}</span></a>
+  <a href="{{ url_for('people.index') }}"{% if tab == 'files' %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h6l2 3h10v11H3z"/></svg>
+    <span>{{ t('nav.files') }}</span></a>
+  <a href="{{ url_for('family.index') }}"{% if tab == 'family' %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 5a3.5 3.5 0 010 6.5M17.5 14.5a6.5 6.5 0 014 5.500"/></svg>
+    <span>{{ t('nav.family') }}</span></a>
+</nav>
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,267 @@
+"""After the visit. Every part is its own form and transaction, so a lost signal costs
+one part (architecture.md 5.6)."""
+import hashlib
+
+from flask import Blueprint, abort, g, request
+
+from . import clock, files, medicines, questions
+from .brief import build_summary, summary_text
+from .fmt import day
+from .forms import (LONG, SAID, TELL, Form, FormError, Stale, clean, form_key, new_form_key, row_indexes)
+from .reports import store_upload
+from .text import t
+from .visits import add_visit, doctor_of
+from .web import member_names, page, person_of, saved
+
+bp = Blueprint("wrapup", __name__)
+
+PARTS = ("photo", "said", "medicines", "answers", "follow-ups", "next")
+
+
+def said_hash(value: str | None) -> str:
+    return hashlib.sha256((value or "").encode("utf-8")).hexdigest()
+
+
+def _complete(store, visit_id: int) -> None:
+    """Inside a transaction: saving any part completes the visit."""
+    store.execute("UPDATE visits SET status='completed', completed_at=COALESCE(completed_at, :now) "
+                  "WHERE family_id=:fid AND id=:v", {"v": visit_id, "now": clock.now()})
+    store.stamp("first_wrapup_at")
+
+
+def _show(visit, status: int = 200, errors=None, values=None, open_part=None, said_conflict=None):
+    visit = g.store.get("visits", visit["id"])
+    person, doctor = person_of(visit), doctor_of(visit)
+    summary = build_summary(g.store, visit)
+    current = g.store.query("SELECT * FROM medicines WHERE family_id=:fid AND person_id=:p AND status='current' "
+                            "ORDER BY name COLLATE NOCASE, id", {"p": person["id"]})
+    current = [{**dict(m), "seen": medicines.latest_event_id(g.store, m["id"]),
+                **{"now_" + k: v for k, v in medicines.form_values(m).items()}} for m in current]
+    return page(
+        "wrapup.html", status, visit=visit, person=person, doctor=doctor, summary=summary,
+        text=summary_text(summary), errors=errors or {}, values=values or {},
+        open_part=open_part or request.args.get("open"), current=current,
+        questions=g.store.query("SELECT * FROM questions WHERE family_id=:fid AND person_id=:p "
+                                "AND answered_at IS NULL ORDER BY created_at, id", {"p": person["id"]}),
+        said_seen=said_hash(visit["doctor_said"]), said_conflict=said_conflict,
+        future=visit["visit_date"] > clock.today().isoformat(), members=member_names(),
+        form_key=new_form_key(), next_saved=request.args.get("saved") == "next")
+
+
+@bp.get("/visits/<int:visit_id>/wrap-up")
+def index(visit_id):
+    return _show(g.store.get("visits", visit_id))
+
+
+def _done(visit_id: int, message: str = "flash.saved", **values):
+    return saved(message, "wrapup.index", visit_id=visit_id, **values)
+
+
+def _part(part: str):
+    """Shared handling: the visit's date, stale forms and refilling after errors."""
+    def decorate(handler):
+        def view(visit_id):
+            visit = g.store.get("visits", visit_id)
+            if visit["visit_date"] > clock.today().isoformat():
+                return _show(visit, 400, {"form": t("wrap.error.future", date=day(visit["visit_date"]))})
+            try:
+                return handler(visit)
+            except FormError as error:
+                return _show(visit, 400, error.errors, request.form, part)
+            except Stale:
+                return _show(visit, 409, {"form": t("wrap.error.stale")}, request.form, part)
+            except files.UploadError as error:
+                return _show(visit, error.status, {"file": t(error.key)}, request.form, part)
+        view.__name__ = f"part_{part.replace('-', '_')}"
+        bp.add_url_rule(f"/visits/<int:visit_id>/wrap-up/{part}", view.__name__, view, methods=["POST"])
+        return view
+    return decorate
+
+
+def _nothing():
+    raise FormError({"form": t("wrap.error.nothing")})
+
+
+@_part("photo")
+def photo(visit):
+    upload = request.files.get("photo")
+    if upload is None or not upload.filename:
+        upload = request.files.get("file")
+    title = t("wrap.photo_title", doctor=doctor_of(visit)["name"], date=day(visit["visit_date"]))
+    store_upload(g.store, upload, person_id=visit["person_id"], title=title[:120],
+                 report_date=visit["visit_date"], kind="prescription", by=g.user["display_name"],
+                 key=form_key(request.form), visit_id=visit["id"],
+                 after=lambda: _complete(g.store, visit["id"]))
+    return _done(visit["id"], "flash.photo_saved")
+
+
+@_part("said")
+def said(visit):
+    form = Form(request.form)
+    text = form.long("said", SAID)
+    form.check()
+    if text is None:
+        _nothing()
+    conflict = None
+    with g.store.tx():
+        stored = g.store.get("visits", visit["id"])["doctor_said"]
+        if stored != text and said_hash(stored) != request.form.get("seen"):
+            conflict = stored or ""
+        else:
+            g.store.update("visits", visit["id"], doctor_said=text)
+            _complete(g.store, visit["id"])
+    if conflict is not None:
+        return _show(visit, 409, {"said": t("wrap.error.said_changed")}, request.form, "said", conflict)
+    return _done(visit["id"])
+
+
+def _read_medicine_rows(visit):
+    """Parse the whole medicines part before anything is written."""
+    form = Form(request.form)
+    changes, additions = [], []
+    ids = sorted({name[4:-7] for name in request.form if name.startswith("med-") and name.endswith("-action")})
+    for raw in ids:
+        medicine = g.store.get("medicines", raw)
+        if medicine["person_id"] != visit["person_id"]:
+            abort(404)
+        prefix = f"med-{medicine['id']}-"
+        action = form.choice(prefix + "action", ("same", "changed", "stopped"), required=True)
+        if action in (None, "same"):
+            continue
+        seen = request.form.get(prefix + "seen", "")
+        row = {"id": medicine["id"], "action": action, "prefix": prefix,
+               "seen": int(seen) if seen.isdigit() and len(seen) < 19 else 0,
+               "when": form.day(prefix + "date", latest=clock.today()) or visit["visit_date"],
+               "reason": form.text(prefix + "reason", LONG)}
+        if action == "changed":
+            row["values"] = medicines.read_dose(form, prefix)
+        changes.append(row)
+    doctor = doctor_of(visit)["name"]
+    for index in row_indexes(request.form, "new"):
+        prefix = f"new-{index}-"
+        names = ("name", "strength", "morning", "afternoon", "night", "other", "units", "purpose")
+        if not any(clean(request.form.get(prefix + name)) for name in names):
+            continue
+        values = medicines.read_medicine(form, prefix)
+        values["prescriber"] = values["prescriber"] or doctor
+        values["start_date"] = visit["visit_date"]
+        additions.append(values)
+    return form, changes, additions
+
+
+@_part("medicines")
+def medicines_part(visit):
+    form, changes, additions = _read_medicine_rows(visit)
+    answer = form.choice("changed_any", ("yes", "no"), required=True)
+    if answer == "no" and (changes or additions):
+        form.fail("changed_any", "wrap.error.no_but_changes")
+    if answer == "yes" and not changes and not additions:
+        form.fail("changed_any", "wrap.error.yes_but_nothing")
+    form.check()
+    by = g.user["display_name"]
+    with g.store.tx():
+        if g.store.use_form(form_key(request.form)):
+            for row in changes:
+                common = {"seen": row["seen"], "by": by, "reason": row["reason"], "visit_id": visit["id"],
+                          "field": row["prefix"] + "date"}
+                if row["action"] == "changed":
+                    medicines.change(g.store, row["id"], row["values"], row["when"],
+                                     same_field=row["prefix"] + "strength", **common)
+                else:
+                    medicines.stop(g.store, row["id"], row["when"], **common)
+            for values in additions:
+                medicines.add(g.store, visit["person_id"], {**values, "stock_milli": None, "stock_date": None},
+                              by=by, visit_id=visit["id"])
+            g.store.update("visits", visit["id"], medicines_reviewed=1)
+            _complete(g.store, visit["id"])
+    return _done(visit["id"])
+
+
+@_part("answers")
+def answers(visit):
+    form = Form(request.form)
+    filled = []
+    for name in request.form:
+        if not name.startswith("answer-"):
+            continue
+        question = g.store.get("questions", name[7:])
+        if question["person_id"] != visit["person_id"]:
+            abort(404)
+        answer = form.long(name, TELL)
+        if answer:
+            filled.append((question["id"], answer))
+    form.check()
+    if not filled:
+        _nothing()
+    with g.store.tx():
+        for question_id, answer in filled:
+            g.store.execute(
+                "UPDATE questions SET answer=:a, answered_visit_id=:v, answered_at=:now "
+                "WHERE family_id=:fid AND id=:q AND answered_at IS NULL",
+                {"a": answer, "v": visit["id"], "now": clock.now(), "q": question_id})
+        _complete(g.store, visit["id"])
+    return _done(visit["id"])
+
+
+@_part("follow-ups")
+def follow_ups(visit):
+    form = Form(request.form)
+    rows = []
+    for index in row_indexes(request.form, "fu"):
+        prefix = f"fu-{index}-"
+        if not clean(request.form.get(prefix + "task")) and not clean(request.form.get(prefix + "due")):
+            continue
+        rows.append({"task": form.text(prefix + "task", LONG, required=True),
+                     "owner_name": form.text(prefix + "who") or g.user["display_name"],
+                     "due_date": form.day(prefix + "due", required=True)})
+    form.check()
+    if not rows:
+        _nothing()
+    with g.store.tx():
+        if g.store.use_form(form_key(request.form)):
+            for row in rows:
+                g.store.insert("follow_ups", person_id=visit["person_id"], visit_id=visit["id"],
+                               created_at=clock.now(), **row)
+            _complete(g.store, visit["id"])
+    return _done(visit["id"])
+
+
+@_part("next")
+def next_visit(visit):
+    form = Form(request.form)
+    when = form.day("next_date", earliest=clock.parse_day(visit["visit_date"]))
+    at = form.clock_time("next_time")
+    question = form.long("next_question", LONG)
+    name = form.text("next_doctor")
+    if at and not when and "next_date" not in form.errors:
+        form.fail("next_date", "wrap.error.time_without_date")
+    form.check()
+    if not when and not question:
+        _nothing()
+    with g.store.tx():
+        if g.store.use_form(form_key(request.form)):
+            if when:
+                current = doctor_of(visit)
+                same = not name or name == current["name"]
+                add_visit(g.store, visit["person_id"], {
+                    "doctor_id": current["id"] if same else None, "doctor_name": None if same else name,
+                    "specialty": visit["specialty"] if same else None, "place": visit["place"] if same else None,
+                    "visit_date": when, "visit_time": at, "reason": None, "tell_doctor": None})
+            if question:
+                questions.add(g.store, visit["person_id"], question, g.user["display_name"])
+    return _done(visit["id"], "flash.next_saved", saved="next")
+
+
+@bp.post("/visits/<int:visit_id>/wrap-up/finish")
+def finish(visit_id):
+    visit = g.store.get("visits", visit_id)
+    if visit["visit_date"] > clock.today().isoformat():
+        return _show(visit, 400, {"form": t("wrap.error.future", date=day(visit["visit_date"]))})
+    with g.store.tx():
+        changed = g.store.execute("UPDATE visits SET details_done=1 WHERE family_id=:fid AND id=:v "
+                                  "AND status='completed'", {"v": visit_id})
+    if not changed:
+        return _show(visit, 400, {"form": t("wrap.error.nothing")})
+    return saved("flash.wrap_finished", "home.home")
+
+

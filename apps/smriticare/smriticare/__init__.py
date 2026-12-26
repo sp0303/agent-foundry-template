@@ -1,0 +1,212 @@
+"""SmritiCare: a family's doctor-visit file."""
+import json
+import logging
+import os
+import sys
+import time
+import traceback
+from tempfile import SpooledTemporaryFile
+from urllib.parse import urlsplit
+
+import click
+from flask import Flask, Request, current_app, g, redirect, render_template, request, url_for
+from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.routing import RequestRedirect
+from werkzeug.security import generate_password_hash
+
+from . import auth, clock, config as settings, db, fmt
+from .forms import Stale, new_form_key
+from .store import FamilyStore
+from .text import APP_NAME, t
+
+__version__ = "1.0.0"
+PUBLIC = {"static", "healthz", "public.welcome", "public.sample", "public.privacy", "public.goodbye",
+          "auth.signup", "auth.login", "auth.recover", "auth.join"}
+MAX_REQUEST = 25 * 1024 * 1024
+PAGE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+            "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+log = logging.getLogger("smriticare")
+
+
+class Prefix:
+    """Serve under a path such as /smriticare whether or not the proxy strips it."""
+
+    def __init__(self, app, prefix: str):
+        self.app, self.prefix = app, prefix
+
+    def __call__(self, environ, start_response):
+        environ["SCRIPT_NAME"] = self.prefix
+        path = environ.get("PATH_INFO", "")
+        if path == self.prefix or path.startswith(self.prefix + "/"):
+            environ["PATH_INFO"] = path[len(self.prefix):] or "/"
+        return self.app(environ, start_response)
+
+
+class UploadRequest(Request):
+    """Keep large uploads on the data disk while they are being read."""
+
+    def _get_file_stream(self, total_content_length, content_type, filename=None, content_length=None):
+        return SpooledTemporaryFile(max_size=500 * 1024, mode="rb+",
+                                    dir=os.path.join(current_app.config["DATA_DIR"], "tmp"))
+
+
+def create_app(config: dict | None = None) -> Flask:
+    os.umask(0o077)
+    values = settings.load(config)
+    app = Flask(__name__)
+    app.request_class = UploadRequest
+    app.config.update(values)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST
+    app.config["DUMMY_HASH"] = generate_password_hash("no such user", method=values["PASSWORD_METHOD"])
+    clock.configure(values["APP_TZ"])
+    _set_up_logging()
+
+    # The command line (init, backup, ...) must work before the database is up to date.
+    if click.get_current_context(silent=True) is None:
+        if db.schema_version(values["DATA_DIR"]) != db.code_version():
+            raise SystemExit("smriticare: the database is not ready; run: flask --app smriticare init")
+        db.make_dirs(values["DATA_DIR"])
+
+    _register(app)
+
+    prefix = urlsplit(values["PUBLIC_URL"]).path.rstrip("/")
+    if prefix:
+        app.wsgi_app = Prefix(app.wsgi_app, prefix)
+    if values["PROXY_HOPS"]:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=values["PROXY_HOPS"], x_proto=0, x_host=0)
+    return app
+
+
+def _set_up_logging() -> None:
+    if not any(getattr(h, "smriticare", False) for h in log.handlers):
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        handler.smriticare = True
+        log.addHandler(handler)
+    log.setLevel(logging.INFO)
+
+
+def _register(app: Flask) -> None:
+    from . import (brief, cli, doctors, family, follow_ups, home, medicines, people, public, questions,
+                   reports, start, visits, wrapup)
+
+    for module in (public, auth, home, start, people, medicines, reports, questions, doctors, visits,
+                   wrapup, follow_ups, family):
+        app.register_blueprint(module.bp)
+    app.add_url_rule("/healthz", "healthz", public.healthz)
+    cli.register(app)
+
+    app.jinja_env.globals.update(t=t, app_name=APP_NAME, csrf_token=auth.csrf_token,
+                                 form_key=new_form_key, pop_flash=auth.pop_flash,
+                                 who_line=brief.who_line, since_line=brief.since_line,
+                                 dose_cells=medicines.dose_cells)
+    app.jinja_env.filters.update(day=fmt.day, time_of_day=fmt.time_of_day, moment=fmt.moment,
+                                 milli=fmt.milli, dose=fmt.dose, file_size=fmt.file_size)
+    app.jinja_env.trim_blocks = True
+    app.jinja_env.lstrip_blocks = True
+
+    app.before_request(_before_request)
+    app.after_request(_after_request)
+    app.teardown_request(_teardown)
+    app.register_error_handler(HTTPException, _http_error)
+    app.register_error_handler(Stale, lambda error: _error_page(409))
+    app.register_error_handler(Exception, _server_error)
+
+
+# --- every request ----------------------------------------------------------
+
+def _before_request():
+    g.started = time.perf_counter()
+    if request.endpoint in ("static", "healthz"):
+        return None
+    g.db = db.connect(current_app.config["DATA_DIR"])
+    auth.load_session()
+
+    if g.user is None and request.endpoint not in PUBLIC:
+        # Default deny: unknown paths look the same as private ones.
+        if request.path == "/":
+            return redirect(url_for("public.welcome"), 303)
+        wanted = request.full_path.rstrip("?") if _can_get() else None
+        return redirect(url_for("auth.login", next=wanted), 303)
+    if g.user is not None:
+        g.store = FamilyStore(g.db, g.user["family_id"])
+        if g.user["must_change_password"] and request.endpoint not in ("auth.password", "auth.logout"):
+            return redirect(url_for("auth.password"), 303)
+    if request.method == "POST" and request.endpoint is not None and not auth.csrf_ok():
+        return _error_page(400, "error.csrf")
+    return None
+
+
+def _can_get() -> bool:
+    try:
+        current_app.url_map.bind_to_environ(request.environ).match(method="GET")
+    except RequestRedirect:
+        return True
+    except HTTPException as error:
+        return error.code != 405
+    return True
+
+
+def _after_request(response):
+    app_config = current_app.config
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "private, no-store"
+    if response.mimetype == "text/html":
+        response.headers["Content-Security-Policy"] = PAGE_CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if app_config["PUBLIC_URL"].startswith("https:"):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+
+    if request.endpoint not in ("static", "healthz"):
+        cookie = auth.cookie_settings()
+        if g.get("new_session_token"):
+            response.set_cookie(auth.SESSION_COOKIE, g.new_session_token, max_age=auth.LIFETIME, **cookie)
+        elif g.get("clear_session_cookie"):
+            response.delete_cookie(auth.SESSION_COOKIE, **cookie)
+        if g.get("anon_token") and g.anon_token != request.cookies.get(auth.ANON_COOKIE):
+            response.set_cookie(auth.ANON_COOKIE, g.anon_token, **cookie)
+        _log_request(response.status_code)
+    return response
+
+
+def _log_request(status: int) -> None:
+    """One line, with the route pattern and never the real path, query or values."""
+    user = g.get("user")
+    log.info(json.dumps({
+        "at": clock.now(), "ip": request.remote_addr,
+        "user": user["id"] if user else None, "family": user["family_id"] if user else None,
+        "method": request.method, "route": request.url_rule.rule if request.url_rule else None,
+        "status": status, "ms": round((time.perf_counter() - g.get("started", time.perf_counter())) * 1000),
+    }))
+
+
+def _teardown(_error):
+    connection = g.pop("db", None)
+    if connection is not None:
+        connection.close()
+
+
+# --- errors -----------------------------------------------------------------
+
+def _error_page(status: int, message: str | None = None):
+    known = (400, 403, 404, 405, 409, 413, 429, 500, 507)
+    key = message or f"error.{status if status in known else 400}"
+    return render_template("error.html", message=t(key), status=status), status
+
+
+def _http_error(error: HTTPException):
+    if error.code is None or error.code < 400:
+        return error
+    return _error_page(error.code)
+
+
+def _server_error(error: Exception):
+    # Not the message: it can quote what someone typed.
+    stack = [f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
+             for f in traceback.extract_tb(error.__traceback__)]
+    log.error(json.dumps({"error": type(error).__name__, "stack": stack,
+                          "route": request.url_rule.rule if request.url_rule else None}))
+    return _error_page(500)

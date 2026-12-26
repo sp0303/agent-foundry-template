@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('wrap.title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('visits.show', visit_id=visit['id']), t('visit.back')) }}{% endblock %}
+{% set done = visit['status'] == 'completed' %}
+{% block content %}
+{% set action = url_for('wrapup.index', visit_id=visit['id']) %}
+<p class="sub">{{ person['name'] }}, {{ doctor['name'] }}, {{ visit['visit_date']|day }}</p>
+{{ m.errors_summary(errors) }}
+{% if next_saved and summary['next_visit'] %}
+<p class="notice notice-ok" role="status">{{ t('wrap.next_started', date=summary['next_visit']['visit_date']|day(year=false), n=questions|length) }}
+  <a href="{{ url_for('visits.calendar_file', visit_id=summary['next_visit']['id']) }}">{{ t('calendar.add') }}</a></p>
+{% endif %}
+
+{% if future %}
+<div class="slip">
+  <h1>{{ t('wrap.title') }}</h1>
+  <p>{{ t('wrap.error.future', date=visit['visit_date']|day) }}</p>
+</div>
+{% else %}
+
+<section class="slip">
+  {% if done %}
+  <h1>{{ t('wrap.saved_go') if summary['photos'] else t('wrap.saved') }}</h1>
+  {% else %}
+  <h1>{{ t('wrap.title') }}</h1>
+  {% endif %}
+  {% if summary['photos'] %}
+  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a></li>{% endfor %}</ul>
+  {% endif %}
+  <form method="post" action="{{ action }}/photo" enctype="multipart/form-data" data-sending="{{ t('wrap.sending') }}" data-failed="{{ t('wrap.photo_failed') }}">
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    <div class="picker{% if errors.get('file') %} has-error{% endif %}" data-picker>
+      {{ m.hints('file', errors, none) }}
+      <label class="pick pick-camera{% if summary['photos'] %} again{% endif %}">
+        <span>{{ t('wrap.another_photo') if summary['photos'] else t('wrap.take_photo') }}</span>
+        <input id="f-photo" type="file" name="photo" accept="image/jpeg,image/png" capture="environment">
+      </label>
+      <label class="pick pick-file">
+        <span>{{ t('wrap.choose_file') }}</span>
+        <input id="f-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf">
+      </label>
+      <p class="chosen" data-chosen></p>
+      <button class="btn btn-main" type="submit" data-save-photo>{{ t('wrap.save_photo') }}</button>
+      <p class="status" role="status" data-sending-status></p>
+    </div>
+  </form>
+  <p class="hint">{{ t('wrap.weak_signal') }}</p>
+  {% if not done %}<p>{{ t('wrap.no_prescription') }} <a href="{{ action }}?open=said#said">{{ t('wrap.write') }}</a></p>{% endif %}
+</section>
+
+{% if done %}<h2>{{ t('wrap.details_when') }}</h2>{% endif %}
+
+<details class="slip part" id="said"{% if open_part == 'said' %} open{% endif %}>
+  <summary><span class="row-title">{{ t('wrap.said') }}</span>
+    <span class="row-line">{{ summary['said']|truncate(80) if summary['said'] else t('wrap.not_added') }}</span></summary>
+  {% if said_conflict is not none %}
+  <p class="notice notice-problem" role="alert">{{ t('wrap.error.said_changed') }}</p>
+  <h3>{{ t('wrap.saved_text') }}</h3><p class="pre quote">{{ said_conflict }}</p>
+  <h3>{{ t('wrap.your_text') }}</h3><p class="pre quote">{{ values.get('said', '') }}</p>
+  {% endif %}
+  <form method="post" action="{{ action }}/said">
+    {{ m.csrf() }}<input type="hidden" name="seen" value="{{ said_seen }}">
+    {{ m.textarea('said', t('wrap.said'), values, errors, maxlength=5000, rows=6, value=values.get('said', visit['doctor_said'] or '')) }}
+    <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+  </form>
+</details>
+
+<details class="slip part" id="medicines"{% if open_part == 'medicines' %} open{% endif %}>
+  <summary><span class="row-title">{{ t('wrap.medicines') }}</span>
+    <span class="row-line">{% if summary['changes'] %}{{ t('wrap.changes_count', n=summary['changes']|length) }}{% elif summary['reviewed'] %}{{ t('wrap.no_changes') }}{% else %}{{ t('wrap.not_added') }}{% endif %}</span></summary>
+  {% if not summary['reviewed'] %}<p class="notice notice-soon">{{ t('wrap.medicines_until') }}</p>{% endif %}
+  {% if summary['changes'] %}<ul class="changes">{% for c in summary['changes'] %}<li><b>{{ c['verb'] }}</b> {{ c['what'] }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" action="{{ action }}/medicines" novalidate>
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    <fieldset class="field{% if errors.get('changed_any') %} has-error{% endif %}" id="f-changed_any">
+      <legend>{{ t('wrap.did_change') }}</legend>
+      {{ m.hints('changed_any', errors, none) }}
+      <label class="tick"><input type="radio" name="changed_any" value="no"{% if values.get('changed_any') == 'no' %} checked{% endif %} required> <span>{{ t('wrap.no_changes') }}</span></label>
+      <label class="tick"><input type="radio" name="changed_any" value="yes"{% if values.get('changed_any') == 'yes' %} checked{% endif %}> <span>{{ t('common.yes') }}</span></label>
+    </fieldset>
+    <div class="if-yes">
+      {% for med in current %}
+      {% set p = 'med-' ~ med['id'] ~ '-' %}
+      <fieldset class="repeat med-choice">
+        <legend>{{ med['name'] }} {{ med['strength'] or '' }} <span class="sub">{{ med|dose or '' }}</span></legend>
+        <input type="hidden" name="{{ p }}seen" value="{{ values.get(p ~ 'seen', med['seen']) if errors.get('form') is none else med['seen'] }}">
+        <div class="choices">
+          {% for choice in ('same', 'changed', 'stopped') %}
+          <label class="tick"><input type="radio" name="{{ p }}action" value="{{ choice }}"{% if values.get(p ~ 'action', 'same') == choice %} checked{% endif %}> <span>{{ t('wrap.choice.' ~ choice) }}</span></label>
+          {% endfor %}
+        </div>
+        <div class="if-changed">
+          {% set row = {p ~ 'strength': values.get(p ~ 'strength', med['now_strength']), p ~ 'morning': values.get(p ~ 'morning', med['now_morning']), p ~ 'afternoon': values.get(p ~ 'afternoon', med['now_afternoon']), p ~ 'night': values.get(p ~ 'night', med['now_night']), p ~ 'other': values.get(p ~ 'other', med['now_other']), p ~ 'units': values.get(p ~ 'units', med['now_units'])} %}
+          {{ m.dose_fields(p, row, errors) }}
+        </div>
+        <div class="if-not-same">
+          {{ m.field(p ~ 'reason', t('medicine.reason'), values, errors, optional=true, maxlength=500) }}
+          {% if errors.get(p ~ 'date') or values.get(p ~ 'date') %}
+          {{ m.field(p ~ 'date', t('medicine.date'), values, errors, type='date') }}
+          {% endif %}
+        </div>
+      </fieldset>
+      {% endfor %}
+      <h3>{{ t('wrap.new_medicine') }}</h3>
+      <div data-rows="new">
+        {% for i in range(20) %}
+        {% set p = 'new-' ~ i ~ '-' %}
+        {% if i < 3 or values.get(p ~ 'name') %}
+        <details class="repeat" data-row{% if values.get(p ~ 'name') %} open{% endif %}>
+          <summary>{{ t('wrap.new_number', n=i + 1) }}</summary>
+          {{ m.field(p ~ 'name', t('medicine.name'), values, errors) }}
+          {{ m.dose_fields(p, values, errors) }}
+          {{ m.field(p ~ 'purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
+        </details>
+        {% endif %}
+        {% endfor %}
+      </div>
+      <button class="btn btn-second js-only" type="button" data-add="new">{{ t('common.add_another') }}</button>
+    </div>
+    <button class="btn btn-main" type="submit">{{ t('wrap.save_medicines') }}</button>
+  </form>
+</details>
+
+<details class="slip part" id="answers"{% if open_part == 'answers' %} open{% endif %}>
+  <summary><span class="row-title">{{ t('wrap.answers') }}</span>
+    <span class="row-line">{{ t('wrap.answers_count', n=summary['answers']|length) if summary['answers'] else t('wrap.not_added') }}</span></summary>
+  {% for q in summary['answers'] %}<p><b>{{ q['text'] }}</b><br><span class="pre">{{ q['answer'] }}</span></p>{% endfor %}
+  {% if questions %}
+  <form method="post" action="{{ action }}/answers">
+    {{ m.csrf() }}
+    <p class="hint">{{ t('wrap.answer_hint') }}</p>
+    {% for q in questions %}
+    {{ m.textarea('answer-' ~ q['id'], q['text'], values, errors, maxlength=2000, rows=2) }}
+    {% endfor %}
+    <button class="btn btn-main" type="submit">{{ t('wrap.save_answers') }}</button>
+  </form>
+  {% else %}<p class="sub">{{ t('wrap.no_open_questions') }}</p>{% endif %}
+</details>
+
+<details class="slip part" id="follow-ups"{% if open_part == 'follow-ups' %} open{% endif %}>
+  <summary><span class="row-title">{{ t('wrap.next_steps') }}</span>
+    <span class="row-line">{{ t('wrap.follow_count', n=summary['follow_ups']|length) if summary['follow_ups'] else t('wrap.not_added') }}</span></summary>
+  <ul class="items">
+    {% for f in summary['follow_ups'] %}
+    <li><p><b>{{ f['owner_name'] }}</b>: {{ f['task'] }}, {{ t('follow_up.by', date=f['due_date']|day) }}</p>
+      <a href="{{ url_for('follow_ups.calendar_file', follow_up_id=f['id']) }}">{{ t('calendar.add') }}</a></li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ action }}/follow-ups" novalidate>
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    <datalist id="members">{% for name in members %}<option value="{{ name }}">{% endfor %}</datalist>
+    <div data-rows="fu">
+      {% for i in range(20) %}
+      {% set p = 'fu-' ~ i ~ '-' %}
+      {% if i < 3 or values.get(p ~ 'task') %}
+      <fieldset class="repeat" data-row>
+        <legend>{{ t('follow_up.number', n=i + 1) }}</legend>
+        {{ m.field(p ~ 'task', t('follow_up.what'), values, errors, maxlength=500) }}
+        {{ m.field(p ~ 'who', t('follow_up.who'), values, errors, list='members', value=values.get(p ~ 'who', g.user['display_name'])) }}
+        {{ m.field(p ~ 'due', t('follow_up.when'), values, errors, type='date') }}
+      </fieldset>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <button class="btn btn-second js-only" type="button" data-add="fu">{{ t('common.add_another') }}</button>
+    <button class="btn btn-main" type="submit">{{ t('wrap.save_follow_ups') }}</button>
+  </form>
+</details>
+
+<section class="slip" aria-labelledby="for-next" id="next">
+  <h2 id="for-next">{{ t('wrap.for_next') }}</h2>
+  {% if summary['next_visit'] %}<p class="sub">{{ t('wrap.already_planned', date=summary['next_visit']['visit_date']|day, doctor=summary['next_visit']['doctor']) }}</p>{% endif %}
+  <form method="post" action="{{ action }}/next">
+    {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    <fieldset>
+      <legend>{{ t('wrap.when_next') }} <span class="opt">{{ t('common.optional') }}</span></legend>
+      {{ m.field('next_date', t('visit.date'), values, errors, type='date') }}
+      {{ m.field('next_time', t('visit.time'), values, errors, type='time') }}
+      {{ m.field('next_doctor', t('visit.doctor'), values, errors, value=values.get('next_doctor', doctor['name'])) }}
+    </fieldset>
+    {{ m.textarea('next_question', t('wrap.ask_then'), values, errors, optional=true, rows=2) }}
+    <button class="btn btn-second" type="submit">{{ t('wrap.save_next') }}</button>
+  </form>
+</section>
+
+{% if done %}
+<p class="notice notice-ok">{{ t('wrap.everyone') }}</p>
+{{ m.copy_box('summary-text', text) }}
+{% if not visit['details_done'] %}
+<form method="post" action="{{ action }}/finish">{{ m.csrf() }}<button class="btn btn-quiet" type="submit">{{ t('wrap.nothing_more') }}</button></form>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('join.logged_in_title') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('join.logged_in_title') }}</h1>
+  <p>{{ t('join.logged_in') }}</p>
+  {{ m.post_button(url_for('auth.logout'), t('auth.log_out'), 'btn-main') }}
+</div>
+{% endblock %}
