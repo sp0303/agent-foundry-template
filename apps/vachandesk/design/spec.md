@@ -14,7 +14,7 @@ Voice: a friendly person, not a contract. Say "yes", "extra", "total". Avoid "he
 
 ## 1. Navigation
 
-Signed in: top bar with the wordmark "VachanDesk" and three items: **Home**, **Clients**, **Settings**. A primary button **New extra** sits in the bar on wide screens and fixed at the bottom on phones. No icons without words, no hamburger.
+Signed in: top bar with the wordmark "VachanDesk" and three items: **Home**, **Clients**, **Settings**. A primary button **New extra** sits in the bar on wide screens and fixed at the bottom on phones (not on the send sheet or the statement, where it would cover content and compete with the real action). No icons without words, no hamburger.
 
 Tree: Home / New extra / Extra page; Clients / Client page (freelancer view, titled with the client's name) / Project page / Statement; Settings.
 
@@ -127,7 +127,8 @@ Live preview line (JS, `aria-live="polite"` on blur): "New total: ₹58,000".
 Chit as the client sees it, status word, sent/valid dates, thread with field **Your reply** and **Send reply**; timeline. Actions by state:
 - Draft: **Send**, **Edit**, **Delete draft** (confirm "Delete this draft?").
 - Sent: **Nudge**, **Copy link**, **Change and resend**, **Withdraw** (confirm "Your client's link will say you took it back.").
-- Approved: stamp, record block (name, time, exact wording), **Mark billed**; once billed, "Billed" with **Undo billed**. The approval record is never editable; billing is tracked separately.
+- Approved: stamp, record block (name, time, exact wording), **Mark billed**; once billed, "Billed" with **Undo billed**. The approval record is never editable; billing is tracked separately. A billed note confirmed at a higher price shows "₹2,000 of this is already billed" and only the difference is unbilled; at a lower price "You billed ₹X more than agreed" and nothing is owed (same on Home, project, CSV).
+- Sent, any state: **This link reached the wrong person** (confirm "Every link sent for this stops working for good. You then send a fresh one.", **Yes, cut off the links**). Then a banner "You cut off this link. It no longer opens." The client sees only "This link no longer works. Ask the business for a new one". After a restore, Home lists **Send these links again**.
 - Declined, expired, withdrawn: **Make a new version**.
 
 ### 3.8 Clients
@@ -141,14 +142,16 @@ Title, client; big tally: "Agreed price", "+ Approved extras (2)", "True total";
 Agreed price and scope are editable (**Edit project**) until the client confirms the scope or any extra is approved. After that those fields are read-only, with "Locked now that your client has said yes. Add an extra instead."
 
 ### 3.10 Settings
-Business details form (3.3) with **Save**; "Plan: Free" with limits; **Download all my data**; **Sign out**; **Delete workspace**: explains "All data goes and client links stop working.", field **Type your business name to confirm**, red **Delete everything**. Error "! That doesn't match."
+Business details form (3.3) with **Save**; "Plan: Free" with limits; **Download all my data** (one at a time); **Sign out**; **Delete workspace**: explains "All data goes and client links stop working.", field **Type your business name to confirm**, red **Delete everything**. Error "! That doesn't match."
 
 ### 3.11 Not found and error
 "Nothing here." with **Go home** (signed in only). Server error: "Something broke on our side. Try again in a minute."
 
 ## 4. Statement (print)
 
-A4 portrait, black on white, one page for typical projects; more extras flow onto page 2 with the table head repeated. Order: business name, phone, GSTIN; "Statement of agreed work", date; client, project; included / not included; table **Extra | Approved by | When (IST) | Days | Amount** (no-charge rows read "No charge (value ₹3,000)"); tally (agreed, extras, **total**, goodwill, delivery); "Prices excluding GST."; honest line. Only approved extras appear; a confirmed scope shows who and when, else "Starting scope not confirmed by link". Screen has **Print**; `@media print` hides bar and buttons, keeps rows unbroken. Empty: "No approved extras yet."
+Figures never wrap, on screen or paper; long titles wrap instead. A year is shown when it is not the current one or the two dates differ in year, and always on approved pages and statements. A plan limit reached on any form keeps what was typed and says which limit.
+
+A4 portrait, black on white, one page for typical projects; more extras flow onto page 2 with the table head repeated. Order: business name, phone, GSTIN; "Statement of agreed work", date; client, project; included / not included; table **Extra | Approved by | When (IST) | Days | Amount** (no-charge rows read "No charge (value ₹3,000)"); tally (agreed, extras, **total**, goodwill, delivery); "Prices excluding GST."; honest line. Approved extras; then noted ones in their own table headed "Noted by {business}, not confirmed by link" (never "you": the client reads this). A confirmed scope shows who and when, else "Starting scope not confirmed by link". Screen has **Print**; `@media print` hides bar and buttons, keeps rows unbroken. Empty: "No approved extras yet."
 
 ## 5. Components and states
 

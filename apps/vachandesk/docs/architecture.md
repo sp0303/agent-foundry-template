@@ -61,6 +61,12 @@ CREATE TABLE sessions (
   last_seen_at INTEGER NOT NULL
 );
 CREATE INDEX sessions_workspace ON sessions(workspace_id);
+CREATE TABLE devices (                          -- browsers that have signed in: their own login limit
+  token_hash TEXT PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX devices_workspace ON devices(workspace_id);
 CREATE TABLE attempts (key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX attempts_key ON attempts(key, at);
 
@@ -173,6 +179,15 @@ CREATE TABLE billings (                         -- separate, so undoing it never
 );
 CREATE INDEX billings_workspace ON billings(workspace_id);
 
+CREATE TABLE dead_links (                       -- cut off for good; the item itself stays frozen
+  item_id INTEGER PRIMARY KEY,
+  workspace_id INTEGER NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('wrong_person','restore')),
+  cut_at INTEGER NOT NULL,
+  FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX dead_links_workspace ON dead_links(workspace_id);
+
 -- Guards. App code checks first and answers politely; these stop bugs.
 CREATE TRIGGER items_start BEFORE INSERT ON items
 WHEN NEW.status NOT IN ('draft','noted')
@@ -208,6 +223,21 @@ WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND workspace_id = N
                  AND status = 'sent' AND NEW.approved_at < expires_at)
 BEGIN SELECT RAISE(ABORT, 'item is not open'); END;
 
+CREATE TRIGGER approvals_dead BEFORE INSERT ON approvals
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+BEGIN SELECT RAISE(ABORT, 'link was cut off'); END;
+
+CREATE TRIGGER dead_links_no_replace BEFORE INSERT ON dead_links
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
+
+CREATE TRIGGER dead_links_fixed BEFORE UPDATE ON dead_links
+BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
+
+CREATE TRIGGER dead_links_keep BEFORE DELETE ON dead_links
+WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id)
+BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
+
 CREATE TRIGGER approvals_fixed BEFORE UPDATE ON approvals
 BEGIN SELECT RAISE(ABORT, 'approval cannot change'); END;
 
@@ -216,13 +246,51 @@ WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id)
 BEGIN SELECT RAISE(ABORT, 'approval cannot be deleted'); END;
 
 CREATE TRIGGER questions_fixed BEFORE UPDATE ON questions
-WHEN OLD.reply IS NOT NULL OR NEW.text <> OLD.text OR NEW.asked_at <> OLD.asked_at
+WHEN OLD.reply IS NOT NULL OR NEW.id <> OLD.id OR NEW.text <> OLD.text OR NEW.asked_at <> OLD.asked_at
   OR NEW.item_id <> OLD.item_id OR NEW.workspace_id <> OLD.workspace_id
 BEGIN SELECT RAISE(ABORT, 'thread cannot change'); END;
 
 CREATE TRIGGER questions_keep BEFORE DELETE ON questions
 WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id)
 BEGIN SELECT RAISE(ABORT, 'thread cannot be deleted'); END;
+
+-- A replace deletes the old row without asking the delete guards, and "UPDATE OF id" does not see
+-- a write to rowid. So both are refused here, on every insert and update.
+CREATE TRIGGER workspaces_no_replace BEFORE INSERT ON workspaces
+WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = NEW.id)
+  OR EXISTS (SELECT 1 FROM workspaces WHERE login_name = NEW.login_name)
+BEGIN SELECT RAISE(ABORT, 'workspace exists'); END;
+
+CREATE TRIGGER workspaces_keep_id BEFORE UPDATE ON workspaces
+WHEN NEW.id <> OLD.id
+  OR EXISTS (SELECT 1 FROM workspaces WHERE login_name = NEW.login_name AND id <> OLD.id)
+BEGIN SELECT RAISE(ABORT, 'workspace cannot be replaced or renumbered'); END;
+
+CREATE TRIGGER items_no_replace BEFORE INSERT ON items
+WHEN EXISTS (SELECT 1 FROM items WHERE id = NEW.id)
+  OR EXISTS (SELECT 1 FROM items WHERE workspace_id = NEW.workspace_id AND form_key = NEW.form_key)
+  OR EXISTS (SELECT 1 FROM items WHERE link_hash = NEW.link_hash)
+  OR EXISTS (SELECT 1 FROM items WHERE replaces_id = NEW.replaces_id)
+  OR EXISTS (SELECT 1 FROM items WHERE confirms_id = NEW.confirms_id
+             AND replaces_id IS NULL AND NEW.replaces_id IS NULL)
+BEGIN SELECT RAISE(ABORT, 'item exists'); END;
+
+CREATE TRIGGER items_keep_id BEFORE UPDATE ON items
+WHEN NEW.id <> OLD.id
+  OR EXISTS (SELECT 1 FROM items WHERE workspace_id = NEW.workspace_id AND form_key = NEW.form_key
+             AND id <> OLD.id)
+  OR EXISTS (SELECT 1 FROM items WHERE link_hash = NEW.link_hash AND id <> OLD.id)
+  OR EXISTS (SELECT 1 FROM items WHERE replaces_id = NEW.replaces_id AND id <> OLD.id)
+  OR EXISTS (SELECT 1 FROM items WHERE confirms_id = NEW.confirms_id AND id <> OLD.id
+             AND replaces_id IS NULL AND NEW.replaces_id IS NULL)
+  OR (NEW.kind = 'scope' AND NEW.status IN ('sent','approved')
+      AND EXISTS (SELECT 1 FROM items WHERE project_id = NEW.project_id AND id <> OLD.id
+                  AND kind = 'scope' AND status IN ('sent','approved')))
+BEGIN SELECT RAISE(ABORT, 'item cannot be replaced or renumbered'); END;
+
+CREATE TRIGGER questions_no_replace BEFORE INSERT ON questions
+WHEN EXISTS (SELECT 1 FROM questions WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'thread cannot change'); END;
 
 CREATE TRIGGER projects_locked BEFORE UPDATE OF
   agreed_paise, included, not_included, delivery_date, gst_mode ON projects
@@ -274,7 +342,7 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 | GET, POST | `/login` | public | Sign in | 400, same message for unknown name and wrong password; 429 |
 | GET, POST | `/recover` | public | Login name, recovery code, new password; shows a new code once (200) | 400 generic; 429 |
 | GET | `/goodbye` | public | After workspace deletion | |
-| GET | `/c/<token>` | link holder | Client page in any state (5.2). Writes nothing | 404 |
+| GET | `/c/<token>` | link holder | Client page in any state (5.2). Writes nothing | 404; 410 cut off (POSTs too) |
 | POST | `/c/<token>/approve` | link holder | `name`, `shown` (5.4) | 400 name; 403 sender; 409 not open, or figures changed |
 | POST | `/c/<token>/decline` | link holder | `reason` optional | 403; 409 not open |
 | POST | `/c/<token>/question` | link holder | `text` | 400; 403; 409 not open; 429 |
@@ -297,7 +365,8 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 | POST | `/items/<id>/send` | owner | Draft → sent | 400 price missing or date passed; 409 not a draft |
 | GET | `/items/<id>/share` | owner | Send sheet; `?m=nudge` or `?m=answered` picks the message | 409 never sent |
 | POST | `/items/<id>/withdraw` | owner | Open → withdrawn | 409 not open |
-| POST | `/items/<id>/revise` | owner | New draft version; withdraws an open one in the same step | 409 approved, noted, scope, or already replaced |
+| POST | `/items/<id>/wrong-person` | owner | Cut off every link sent so far; new draft when possible | 409 never sent |
+| POST | `/items/<id>/revise` | owner | New draft version; withdraws an open one in the same step | 409 approved, noted, scope, already replaced, or a limit |
 | POST | `/items/<id>/delete` | owner | Delete a draft | 409 not a draft |
 | POST | `/items/<id>/confirm` | owner | Draft asking the client to confirm a noted extra | 409 not noted, or asked already |
 | POST | `/items/<id>/remove` | owner | Take back a noted extra | 409 billed, or answered by the client |
@@ -307,7 +376,7 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 | GET, POST | `/settings` | owner | Business details, plan use | |
 | GET, POST | `/settings/password` | owner | Current and new password; ends other sessions | 400; 429 |
 | POST | `/settings/recovery-code` | owner | Password; shows a new code once (200) | 400; 429 |
-| GET | `/settings/export` | owner | ZIP | |
+| GET | `/settings/export` | owner | ZIP, streamed | 429 one already running |
 | GET, POST | `/settings/delete` | owner | Business name and password to confirm | 400; 429 |
 
 ## 5. Algorithms
@@ -322,8 +391,16 @@ question is open, expired or withdrawn, the note still counts.
 total      = agreed_paise + sum(price_paise of counted)
 goodwill   = sum(value_paise of counted with no_charge)
 delivery   = delivery_date + sum(extra_days of counted) calendar days     (None if no delivery_date)
-unbilled   = sum(price_paise of counted without a billings row)
+unbilled   = sum(price_paise of counted that is not billed, less what was already billed on its note)
 ```
+
+**Billing a note that is later confirmed.** A note marked billed keeps its `billings` row. If the client's answer is for no more than the
+note's price, the confirmation counts as billed (`items.billed`; no second row). For a higher price only the difference is unbilled, with
+"₹2,000 of this is already billed"; for a lower one nothing is owed and it says "You billed ₹X more than agreed". Home, the project, the item
+page and the CSV (column "Billing note"; over-billed rows carry amount 0.00) show the same.
+
+**Dates.** A year is printed when it is not the current one or the two dates shown differ in year; approved pages and statements always
+print it. Project dates are from 2000-01-01 to about ten years ahead; arithmetic on stored dates clamps and never raises.
 
 Weekends are not skipped. Money shows as `₹` plus Indian grouping (last three digits, then pairs); paise only when non-zero, then two digits.
 
@@ -354,7 +431,7 @@ sent                                   -> expired
 `expires_at` is 00:00 Indian time on the day after `valid_until`, so 23:59:59 is still a yes (K4). "Replaced" links to the newest version
 that has been sent, whatever its state.
 
-- **Revise** copies the wording into a draft with `version + 1`, `replaces_id` and the same `confirms_id`. It ignores the plan limit.
+- **Revise** copies the wording into a draft with `version + 1`, `replaces_id` and the same `confirms_id`. It counts towards the extras limit, and one extra or scope has at most `versions` versions (5.10).
 - **Scope** has no draft step: sending copies the project's fields into a new item and sends it. An open one is reused; an expired one is
   withdrawn first; `replaces_id` is the project's previous scope item. To change it: withdraw, edit the project, send again.
 - **Project lock:** price, scope text, delivery date and GST label are read-only once any item is approved, or while a scope link is open.
@@ -377,7 +454,7 @@ that has been sent, whatever its state.
 | Declined, expired, withdrawn, replaced | Frozen | Names live; **no totals**, so old links do not follow the project |
 
 "Total so far" leaves out the noted extra this item asks about, or it would count twice. If other noted extras are inside it, the page says
-"Includes ₹2,000 noted by {business}, not confirmed by you here." Otherwise a yes to one extra would look like a yes to the others.
+"Includes ₹2,000 noted by {business}, not confirmed by link." Otherwise a yes to one extra would look like a yes to the others.
 
 ### 5.4 Approve
 
@@ -394,7 +471,6 @@ tx():
   INSERT approvals(item, name, now, canonical(offer))
   UPDATE items SET status='approved', closed_at=now  (5.2; must change one row)
   set workspaces.first_approval_at if this is an extra and it is empty
-  if it confirms a noted extra that is billed, at the same price: insert a billings row with the same time
 -> 303 /c/<token>?done=1
 ```
 
@@ -415,6 +491,11 @@ nonce and `SHA-256(token)`. Requests are found by the hash. To show the link aga
 Why: a plain hash cannot be copied again, a new token on each copy would kill the link the client has, and a plain token would let anyone with
 a stolen backup say yes as the client. The cost is one key file, kept out of backups. If it is lost, links already sent keep working,
 but cannot be shown again; the page then offers a new version. Always compare the derived hash with `link_hash` before showing a link.
+
+**An old link follows on to the newest version** by design. When it reached the wrong person, **This link reached the wrong person** records
+every sent version up to now in `dead_links` (insert-only), withdraws the open one and readies a new draft. A dead link answers 410 with only
+"This link no longer works. Ask the business for a new one": no title, price or name, for GET and every POST. It works for a scope too. On an
+approved extra the record stays and only its link dies.
 
 Lower-case letters and digits only: WhatsApp would mangle `_`, `*` or a trailing `-`. Links use `PUBLIC_URL`, never the request's host.
 
@@ -440,8 +521,8 @@ with the words "Noted by you, not confirmed by the client". It has a price above
 - **Home** follows the spec. When the headline includes noted money, its label becomes "agreed, not billed yet", with a second line
   "₹2,000 of this is noted by you, not confirmed by the client". "Recently closed" means 30 days and no later version.
 - **Project page:** approved and noted extras are separate tally lines. The timeline is worked out from stored times, not an event table.
-- **Statement:** approved rows come from `shown_json`. Noted rows follow in their own table, "Noted by {business}, not confirmed by the client",
-  without an "Approved by" column. This replaces the spec's "Only approved extras appear" (K14).
+- **Statement:** approved rows come from `shown_json`. Noted rows follow in their own table, "Noted by {business}, not confirmed by link",
+  without an "Approved by" column. Pages the client can see name the business; "you" is only used on the owner's screens. This replaces the spec's "Only approved extras appear" (K14).
 - **CSV:** the items behind the headline figure: client, project, extra, amount (`4000.00`), GST label, days, confirmation (`Approved by client` or
   `Noted by you, not confirmed by the client`), approved by, date. UTF-8 with BOM, all cells quoted. If a text cell's first non-space
   character is `= + - @`, or it starts with tab or CR, prefix `'`. The export uses the same writer.
@@ -468,8 +549,9 @@ exceptions. `/c/` templates get only the offer dict and the state, never a row.
 
 ### 5.10 Limits and counts
 
-- **Plans:** `PLANS_JSON` maps a plan to `projects` and `extras` (extras and noted, all states) and must contain `free`; an unknown plan falls back to it with a
-  logged warning. Checked inside the inserting transaction.
+- **Plans:** `PLANS_JSON` maps a plan to `projects`, `extras`, `clients` (default 200) and `versions` (default 50), and must contain `free`; an unknown
+  plan falls back to it with a logged warning. `extras` counts every version and noted item, all states. Checked inside the inserting transaction;
+  a refused form keeps what was typed. Version states are worked out in one pass over the rows (`items.later_by_id`).
 - **Counts:** `first_sent_at` and `first_approval_at` (extras, not scopes), `first_billed_at`, and `week4_active_at`: a signed-in request from day 21 up to day 28
   after sign-up. All set once. Session upkeep and this last stamp are the only things any GET writes.
 - **`report`** prints per channel: workspaces, first extra sent, first approval, first billed, workspaces at least 28 days old, active in week 4. Deleted
@@ -477,7 +559,7 @@ exceptions. `/c/` templates get only the offer dict and the state, never a row.
 
 ### 5.11 Export and deletion
 
-- **Export:** in one read transaction, a ZIP with `data.json` and `csv/<table>.csv` for `workspaces` and every table with a `workspace_id`. Left out: hashes, nonces, sessions, form keys.
+- **Export:** one at a time per workspace (a file lock; 429 for a second), written row by row in one read transaction to an unlinked file in `DATA_DIR` and streamed from it: a ZIP with `data.json` and `csv/<table>.csv` for `workspaces` and every table with a `workspace_id`. Left out: hashes, nonces, sessions, form keys.
 - **Deletion:** the page offers the export and says client links and records go too. After business name and password, `DELETE FROM workspaces` cascades; then
   `wal_checkpoint(TRUNCATE)`, clear the cookie, `/goodbye`. All or nothing: an owner cannot drop one awkward record.
 - The client's confirmed page therefore says "This link works as long as {business} keeps its account here. Print or save your own copy." instead of
@@ -489,6 +571,7 @@ exceptions. `/c/` templates get only the offer dict and the state, never a row.
 |---|---|---|
 | Backups, here and copied elsewhere | Everything, as of the backup | `BACKUP_DAYS` plus one day, if the job and the same limit on copies are kept |
 | Request logs | Time, IP address, workspace number, route pattern, status | 180 days (operator's log setting) |
+| Signed-in browsers | A hashed random value | A year, or recovery, reset or restore |
 | Throttle records | Hashed keys | One day after the last attempt, at the next backup or `init` |
 | Files and messages people kept | Whatever they took | Outside our control |
 
@@ -508,7 +591,7 @@ and export column names stay in English.
 | Tampering | Section 3 triggers; `shown` check; CSRF; Jinja autoescape, no `\|safe`; bound SQL parameters |
 | Repudiation | Approval with name, time and what was shown; its limit is stated in 5.5 |
 | Information disclosure | Default-deny login check; 5.8; `Cache-Control: private, no-store` on all non-static responses; tokens never logged |
-| Denial of service | Throttling, body cap, plan limits, question caps |
+| Denial of service | Proxy body buffering and timeouts (9), throttling, body cap, limits on everything that grows, one export at a time, question caps |
 | Elevation | A link gives one item and three POSTs; it never creates a session |
 
 - **Access:** one `before_request` hook; only endpoints in a `PUBLIC` set skip login. `next` must start with a single `/` and hold no backslash or control character.
@@ -517,12 +600,17 @@ and export column names stay in English.
 - **CSRF on `/c/`:** no cookie, because an in-app browser that drops cookies would lose a real yes. The secret path is the token: another site cannot post
   without knowing it, and `shown` can only come from reading the page. As a second layer, answer 403 when `Sec-Fetch-Site` is present and is neither `same-origin` nor `none`.
 - **Preview robots:** GET and HEAD on `/c/` write nothing: no session upkeep, throttle row or "seen" mark. Pages send `X-Robots-Tag: noindex, nofollow`.
-- **Throttle:** failures in `attempts` under hashed keys, inserted before checking and deleted on success. Name + IP 8 per 15 min, IP 60 per 15 min, name 50 per
-  hour, shared by login, recovery and password confirmations. Sign-up 10 posts per IP per hour. Client questions 10 per item and 60 per IP per hour. Then 429.
+- **Throttle:** failures in `attempts` under hashed keys, inserted before checking and deleted on success; a refused try records nothing. IPv6 is
+  counted by its /64. Sign-in: name + IP 8 per 15 min, IP 60 per 15 min, name 50 per hour; a browser that has signed in to that business before
+  (`ws_device` cookie, `devices` table) is counted on its own instead, 8 per 15 min. Recovery: name + IP 8 and IP 60 per 15 min, none by name alone.
+  Passwords typed by someone signed in: 8 per 15 min for that session. Sign-up 10 posts per IP per hour. Client questions 10 per item and 60 per
+  IP per hour. Then 429.
+- **Password races:** sign-in, password change, new recovery code, recovery and deletion check again, inside the write transaction, that the
+  stored hash is still the one that was verified (and the session still exists).
 - **CSP:** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`. No inline script, `style=` or `on…=`.
 - **Other headers:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and HSTS for one year when https.
 - **Logs:** one JSON line per request to stderr: the fields in 5.11 plus duration. Never the real path, query, form values or names. For an unhandled error log
-  the type and stack locations, **not its message**. gunicorn's and the proxy examples' access logs are off.
+  the type and stack locations, **not its message**. gunicorn's and the proxy examples' access logs are off; the Caddyfile drops the address and headers from error logs, and nginx logs nothing for `/c/`.
 - **At rest:** umask 077, non-root user. SQLite is not encrypted: the README covers disk encryption and encrypting backups before copying them.
 
 ## 8. Configuration
@@ -537,7 +625,7 @@ and export column names stay in English.
 | `APP_TZ` | `Asia/Kolkata` | Service time zone |
 | `OPEN_SIGNUP` | `1` | `0` = a code is needed |
 | `SIGNUP_CODES` | empty | `CODE:channel,CODE:channel`; codes `[A-Z0-9-]{4,40}`, labels `[a-z0-9-]{1,30}`, `none` reserved |
-| `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits |
+| `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits; optional `clients` (200), `versions` (50) |
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | empty | On `/privacy`; `init` warns when empty |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
 
@@ -551,10 +639,16 @@ it works whether or not the proxy strips it. All links use `url_for`.
   expired sessions, attempts over a day old and expired backups.
 - **Migrations:** `migrations/NNN_name.sql`, applied in order above `PRAGMA user_version`, each in one transaction that also sets the version. An existing database is
   first copied with `VACUUM INTO`. Forward only. The app will not start if the versions differ.
+- **`reset-owner`:** disables the old password and recovery code, ends all sessions and devices, prints a new code.
+- **`after-restore`:** a backup has forgotten later changes, so this ends all sessions and devices, disables every password and recovery code
+  until `reset-owner`, cuts every sent link not yet approved and withdraws the open ones. Home then lists "Send these links again".
 - **`backup`:** writes `backups/<stamp>.db` through SQLite's backup API, then cleans up like `init`. Safe while running. Run it every 6 hours: the interval is how many
   hours of approvals a dead disk can lose. Copy the files, encrypted, to another machine in India. **Keep a copy of `link.key` elsewhere**, not beside the backups.
-- **Restore:** stop the app, set the old `DATA_DIR` aside, put the backup in a new one as `data.db` with `link.key`, run `init`, delete again any workspace deleted since
-  (the logs show its number), start. Links sent after the backup answer not found and must be sent again.
+- **Restore:** stop the app, set the old `DATA_DIR` aside, put the backup in a new one as `data.db` with `link.key`, run `init` then
+  `after-restore`, delete again any workspace deleted since (the logs show its number), start, then `reset-owner` for each owner. README has
+  the full steps, including links withdrawn or cut off since the backup.
+- **Proxy:** gunicorn has no timeout for a slow body and is never exposed directly. Both example configs buffer the whole body before the app is
+  called and time out slow senders; nginx also limits connections per address, which stock Caddy cannot.
 
 ## 10. Decisions
 
