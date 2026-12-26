@@ -50,6 +50,16 @@ def tx(conn=None, write=True):
         conn.execute("COMMIT")
 
 
+def healthy():
+    """The database answers and matches this code."""
+    try:
+        conn = get()
+        conn.execute("SELECT 1")
+        return version(conn) == latest_version()
+    except Exception:
+        return False
+
+
 def migrations():
     found = {}
     for file in MIGRATIONS.glob("*.sql"):

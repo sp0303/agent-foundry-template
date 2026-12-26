@@ -1,4 +1,4 @@
-"""VachanDesk: get a clear yes before doing extra work."""
+"""Get a clear yes before doing extra work."""
 import json
 import logging
 import sys

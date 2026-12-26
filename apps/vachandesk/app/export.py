@@ -18,8 +18,7 @@ def safe_cell(value):
     """A spreadsheet must never run a text cell as a formula."""
     if not isinstance(value, str):
         return value
-    if value.lstrip(" ")[:1] in ("=", "+", "-", "@") or value[:1] in ("\t", "\r") \
-            or value.lstrip()[:1] in ("=", "+", "-", "@"):
+    if value[:1] in ("\t", "\r") or value.lstrip()[:1] in ("=", "+", "-", "@"):
         return "'" + value
     return value
 

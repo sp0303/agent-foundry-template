@@ -17,13 +17,7 @@ def safe_next(value):
 
 @bp.get("/healthz")
 def healthz():
-    try:
-        conn = db.get()
-        conn.execute("SELECT 1")
-        ok = db.version(conn) == db.latest_version() \
-            and os.access(current_app.config["DATA_DIR"], os.W_OK)
-    except Exception:
-        ok = False
+    ok = db.healthy() and os.access(current_app.config["DATA_DIR"], os.W_OK)
     return ({"status": "ok"}, 200) if ok else ({"status": "unavailable"}, 503)
 
 
