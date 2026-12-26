@@ -8,7 +8,7 @@ Researched 2026-12-26 to pick one product to build beside Parchi.
 
 | Rank | Idea | Score /25 | Assumed price | Break-even | Verdict |
 |---|---|---|---|---|---|
-| 1 | W5 Freelancer extra-work approvals | **17** | ₹299/month | 20 customers | Maybe: pre-sell first |
+| 1 | W5 Freelancer extra-work approvals | **17** (now 16, see correction) | ₹299/month | 20 customers | Maybe: pre-sell first |
 | 2 | C2 Live queue for clinics and shops | **15** | ₹299/month | 20 | Maybe: only as a channel for Parchi |
 | 3 | W4 Is my repair ready? | **15** | ₹199/month | 30 | No |
 | 4 | W2 Home-tutor class and fee ledger | **14** | ₹99/month | 59 | No |
@@ -53,6 +53,11 @@ At 1,000 customers, C2, C3 and W1 would need about 167 support hours a month, W4
 ---
 
 ## 1. W5: Freelancer extra-work approvals (17/25)
+
+> **Correction, 2026-12-26:** a later competitor check found free no-login approval tools
+> (SignedScope, Wesorder, Taleef ChangeLink) and Trackdr, described as India-made. The "no dedicated
+> tool priced in rupees" point below no longer holds. Differentiation drops from 3 to 2, so the
+> score is **16/25**, level with M5. See `apps/pakka/docs/competitors.md`.
 
 **What it is:** a link saying "this extra costs ₹X" that the client approves or declines.
 
