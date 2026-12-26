@@ -4,13 +4,13 @@ Researched 2026-12-26. **How far to trust this:** 22 web searches, read as searc
 
 ## Result
 
-**None of the 11 earns a "build" yet.** M5 ranks first and is the best non-health candidate, but only if sold to small landlords rather than tenants, and only after a sales test. H5 and H2 score next and fit better as Parchi features than as separate products.
+**None of the 11 earns a "build" yet.** M5 ranks first and is the best non-health candidate, but only if sold to small landlords rather than tenants, and only after a sales test. H5 and H2 score next and fit better as SmritiCare features than as separate products.
 
 | Rank | Idea | Who pays, assumed price | Pay | Reach | Retain | Differ | Cost/risk | Total /25 | Break-even | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | M5 Sub-meter bill splitter | Small landlords, ₹199/month | 3 | 3 | 5 | 1 | 4 | **16** | 30 customers | Maybe |
-| 2= | H5 Sibling care ledger | Earning or overseas sibling, ₹999/year | 3 | 3 | 3 | 3 | 3 | **15** | 70 customers | Maybe, inside Parchi |
-| 2= | H2 Medicine refill run | Adult child, ₹499/year | 2 | 3 | 5 | 2 | 3 | **15** | 140 customers | Maybe, inside Parchi |
+| 2= | H5 Sibling care ledger | Earning or overseas sibling, ₹999/year | 3 | 3 | 3 | 3 | 3 | **15** | 70 customers | Maybe, inside SmritiCare |
+| 2= | H2 Medicine refill run | Adult child, ₹499/year | 2 | 3 | 5 | 2 | 3 | **15** | 140 customers | Maybe, inside SmritiCare |
 | 4= | M1 Deposit settlement | Tenant or landlord, ₹299 once | 3 | 3 | 1 | 3 | 3 | **13** | 20 sales every month | Maybe |
 | 4= | H3 What to cook | Household with a cook, ₹99/month | 2 | 3 | 3 | 2 | 3 | **13** | 59 customers | No |
 | 6 | M6 Domestic-help ledger | Nobody | 1 | 2 | 4 | 1 | 4 | **12** | 233 at a test price | No |
@@ -77,7 +77,7 @@ Legal burden is assumed, not researched: any idea holding personal data needs co
 - **Break-even:** 199 × 0.98 = 195.02; 5,683 ÷ 195.02 = 29.1, so **30**.
 - **Scores:** Pay 3, rivals publish prices but a free option exists. Reach 3, clustered but needs visits. Retain 5, monthly bill. Differ 1, already copied. Cost/risk 4, little sensitive data.
 
-## H5. Sibling care ledger: 15, maybe (inside Parchi)
+## H5. Sibling care ledger: 15, maybe (inside SmritiCare)
 
 - **Who pays:** The earning or overseas sibling, ₹999/year for the family (assumed).
 - **Competitors:**
@@ -93,15 +93,15 @@ Legal burden is assumed, not researched: any idea holding personal data needs co
 | Cost splitting did not appear in rivals' summaries | The overloaded sibling wants help, not data entry |
 | One payer brings in the whole family | Needs several siblings to join |
 | **Opportunities** | **Threats** |
-| Upsell to Parchi families who already share records | A general expense splitter plus a WhatsApp group is free |
+| Upsell to SmritiCare families who already share records | A general expense splitter plus a WhatsApp group is free |
 | Families abroad already buy elder care | Scorekeeping may worsen family conflict |
 
 - **Cost:** Build M. Support moderate, including family disputes. Legal medium: health and money data about a parent who may not be the user.
-- **Route:** First 10: Parchi's own users with a sibling in another city. Scale: Parchi's family-invite link, then overseas Indian community groups. Acquisition ₹500; payback 6.1 months (500 ÷ 81.59).
+- **Route:** First 10: SmritiCare's own users with a sibling in another city. Scale: SmritiCare's family-invite link, then overseas Indian community groups. Acquisition ₹500; payback 6.1 months (500 ÷ 81.59).
 - **Break-even:** 999 × 0.98 ÷ 12 = 81.59; 5,683 ÷ 81.59 = 69.7, so **70**.
-- **Scores:** Pay 3, paid abroad but unproven here. Reach 3, good only through Parchi. Retain 3, ends or lapses with the care need. Differ 3, cost split looks unusual. Cost/risk 3, sensitive data.
+- **Scores:** Pay 3, paid abroad but unproven here. Reach 3, good only through SmritiCare. Retain 3, ends or lapses with the care need. Differ 3, cost split looks unusual. Cost/risk 3, sensitive data.
 
-## H2. Parents' medicine refill run: 15, maybe (inside Parchi)
+## H2. Parents' medicine refill run: 15, maybe (inside SmritiCare)
 
 - **Who pays:** An adult child, ₹499/year (assumed).
 - **Competitors:**
@@ -115,11 +115,11 @@ Legal burden is assumed, not researched: any idea holding personal data needs co
 | Predictable monthly need for long-term medicines | Estimate goes wrong when doses change |
 | Works with the family's local chemist | Without paid messaging, reminders rely on email or browser alerts |
 | **Opportunities** | **Threats** |
-| Parchi's medicine list can feed it, with no re-entry | Pharmacies bundle it free with discounts |
+| SmritiCare's medicine list can feed it, with no re-entry | Pharmacies bundle it free with discounts |
 | Chemists might pay for repeat orders (untested) | A wrong "enough left" message could cause a missed dose |
 
-- **Cost:** Build M alone, S as a Parchi feature. Support moderate. Legal medium: health data and harm from errors; never give dose advice.
-- **Route:** First 10: Parchi families with a parent on daily medicines. Scale: neighbourhood chemists handing out a QR code. Acquisition ₹300; payback 7.4 months (300 ÷ 40.75).
+- **Cost:** Build M alone, S as a SmritiCare feature. Support moderate. Legal medium: health data and harm from errors; never give dose advice.
+- **Route:** First 10: SmritiCare families with a parent on daily medicines. Scale: neighbourhood chemists handing out a QR code. Acquisition ₹300; payback 7.4 months (300 ÷ 40.75).
 - **Break-even:** 499 × 0.98 ÷ 12 = 40.75; 5,683 ÷ 40.75 = 139.5, so **140**.
 - **Scores:** Pay 2, free from pharmacies. Reach 3, through chemists. Retain 5, monthly need. Differ 2, only pharmacy neutrality. Cost/risk 3, missed-dose risk.
 
@@ -248,7 +248,7 @@ Legal burden is assumed, not researched: any idea holding personal data needs co
 | Can store locations, not passwords | A new one-person brand must earn deep trust |
 | **Opportunities** | **Threats** |
 | Printed kit sold through insurance agents | One breach ends the product |
-| Emergency sheet inside Parchi | Several existing vaults; paper is free |
+| Emergency sheet inside SmritiCare | Several existing vaults; paper is free |
 
 - **Cost:** Build L, because of encryption and release-on-death rules. Support low in volume, distressing in content. Legal high: financial data, inheritance, and a promise to outlive the user.
 - **Route:** First 10: clients of one insurance agent the sponsor knows. Scale: agents and mutual fund distributors. Acquisition ₹300; payback 7.4 months (300 ÷ 40.75).
@@ -285,13 +285,13 @@ Legal burden is assumed, not researched: any idea holding personal data needs co
 | Quick to build | Opened a few times a year |
 | Expiry dates are objective | Typing every strip is tedious |
 | **Opportunities** | **Threats** |
-| Small Parchi add-on | Many existing apps |
+| Small SmritiCare add-on | Many existing apps |
 | Yearly clear-out reminder | Users may self-medicate from the list |
 
 - **Cost:** Build S. Support low. Legal medium: health data; give no advice on use.
-- **Route:** First 10: Parchi users. Scale: chemists' QR code. Acquisition ₹150; payback 9.2 months (150 ÷ 16.25).
+- **Route:** First 10: SmritiCare users. Scale: chemists' QR code. Acquisition ₹150; payback 9.2 months (150 ÷ 16.25).
 - **Break-even:** 199 × 0.98 ÷ 12 = 16.25; 5,683 ÷ 16.25 = 349.7, so **350**.
-- **Scores:** Pay 1, no Indian evidence. Reach 2, only through Parchi. Retain 2, rare use. Differ 1, crowded. Cost/risk 4, small.
+- **Scores:** Pay 1, no Indian evidence. Reach 2, only through SmritiCare. Retain 2, rare use. Differ 1, crowded. Cost/risk 4, small.
 
 ---
 

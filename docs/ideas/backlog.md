@@ -19,7 +19,7 @@ Status: **P** in build · **D** dropped by the sponsor · blank = open.
 ## Health and family
 | ID | Idea | Problem | Scores | Status |
 |---|---|---|---|---|
-| H1 | Parchi, the doctor-visit file | Families arrive without reports or a medicine list, then forget what the doctor said | 5/3/4/4 | P |
+| H1 | SmritiCare (first called Parchi), the doctor-visit file | Families arrive without reports or a medicine list, then forget what the doctor said | 5/3/4/4 | P |
 | H2 | Parents' medicine refill run | Nobody notices strips running low until a dose is missed | 4/4/5/2 | |
 | H3 | What to cook, and telling the cook | Someone must decide every meal and explain it | 3/5/4/2 | |
 | H4 | Home medicine box | Leftover medicines pile up, expire and get bought again | 3/2/5/3 | |
@@ -43,5 +43,5 @@ Status: **P** in build · **D** dropped by the sponsor · blank = open.
 | W2 | Home-tutor class and fee ledger | Tutors and parents disagree on classes held and fees owed | 4/4/5/3 | |
 | W3 | Attendance-shortage planner | Students learn too late that they can't reach 75% | 4/5/5/2 | |
 | W4 | Is my repair ready? | Small repair shops lose time to status calls | 3/5/4/2 | |
-| W5 | Freelancer extra-work approvals | "Small changes" pile up unpaid because nobody agreed a price | 4/3/4/3 | P |
+| W5 | VachanDesk (first called Pakka), freelancer extra-work approvals | "Small changes" pile up unpaid because nobody agreed a price | 4/3/4/3 | P |
 | W6 | Job-application memory | A recruiter calls and the applicant can't recall the role or salary quoted | 3/4/4/2 | |

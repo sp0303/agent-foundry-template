@@ -1,6 +1,6 @@
 # Viability: community (C1-C6) and work (W1-W6) ideas
 
-Researched 2026-12-26 to pick one product to build beside Parchi.
+Researched 2026-12-26 to pick one product to build beside SmritiCare.
 
 **Evidence limits.** 18 web searches, read as search summaries. Direct page opening was tried on seven pages and six were blocked. The one that opened (SourceForge, for TOKENN) did not show the price quoted for TOKENN below. Prices are what sellers ask, not proof that buyers pay. No customer was interviewed.
 
@@ -9,7 +9,7 @@ Researched 2026-12-26 to pick one product to build beside Parchi.
 | Rank | Idea | Score /25 | Assumed price | Break-even | Verdict |
 |---|---|---|---|---|---|
 | 1 | W5 Freelancer extra-work approvals | **17** (now 16, see correction) | ₹299/month | 20 customers | Maybe: pre-sell first |
-| 2 | C2 Live queue for clinics and shops | **15** | ₹299/month | 20 | Maybe: only as a channel for Parchi |
+| 2 | C2 Live queue for clinics and shops | **15** | ₹299/month | 20 | Maybe: only as a channel for SmritiCare |
 | 3 | W4 Is my repair ready? | **15** | ₹199/month | 30 | No |
 | 4 | W2 Home-tutor class and fee ledger | **14** | ₹99/month | 59 | No |
 | 5 | C3 Water-tanker log | **14** | ₹499/month per society | 12 | No |
@@ -57,7 +57,7 @@ At 1,000 customers, C2, C3 and W1 would need about 167 support hours a month, W4
 > **Correction, 2026-12-26:** a later competitor check found free no-login approval tools
 > (SignedScope, Wesorder, Taleef ChangeLink) and Trackdr, described as India-made. The "no dedicated
 > tool priced in rupees" point below no longer holds. Differentiation drops from 3 to 2, so the
-> score is **16/25**, level with M5. See `apps/pakka/docs/competitors.md`.
+> score is **16/25**, level with M5. See `apps/vachandesk/docs/competitors.md`.
 
 **What it is:** a link saying "this extra costs ₹X" that the client approves or declines.
 
@@ -95,13 +95,13 @@ At 1,000 customers, C2, C3 and W1 would need about 167 support hours a month, W4
 - **SWOT**
   - *Strengths:* used every working day; the benefit is visible in the waiting room.
   - *Weaknesses:* no automatic WhatsApp; relies on the receptionist tapping "next".
-  - *Opportunities:* a clinic could hand Parchi to every waiting patient.
+  - *Opportunities:* a clinic could hand SmritiCare to every waiting patient.
   - *Threats:* a free rival already includes the queue; TOKENN costs little for low-volume clinics.
 - **Cost:** build M. Support high: setup visits and clinic-hours uptime. Legal medium: patient names and phone numbers.
 - **Go to market:** *first 10* by visiting single-doctor clinics in one neighbourhood. *Scale* through medical representatives and local clinic software resellers. *Acquisition* ₹2,000 (4 hours, assumed), repaid in 6.8 months.
 - **Break-even:** ₹5,683 / ₹293.02 = 19.4, so **20**.
 - **Score:** willingness 4 (published rupee prices); reach 3 (visits needed); retention 5 (daily use); differentiation 1 (weaker than rivals without messaging); cost and risk 2 (support-heavy, patient data).
-- **Verdict: maybe,** but only as a free feature that brings patients to Parchi.
+- **Verdict: maybe,** but only as a free feature that brings patients to SmritiCare.
 
 ## 3. W4: Is my repair ready? (15/25)
 
