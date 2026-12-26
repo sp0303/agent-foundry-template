@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
 <article class="chit">
+  {% if cut %}
+  <h1>{{ t('client.cut') }}</h1>
+  {% else %}
   <h1>{{ t('client.missing') }}</h1>
   <p>{{ t('client.missing_detail') }}</p>
+  {% endif %}
 </article>
 {% endblock %}

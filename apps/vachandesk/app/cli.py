@@ -1,4 +1,4 @@
-"""Operator commands: init, backup, reset-owner, report."""
+"""Operator commands: init, backup, after-restore, reset-owner, report."""
 import os
 import sqlite3
 import sys
@@ -65,6 +65,31 @@ def initialise(cfg):
     return warnings
 
 
+def after_restore(data_dir):
+    """A restored database has forgotten every change since the backup, so trust none of the old
+    ways in. Returns the login names, each of which now needs `reset-owner`."""
+    now = clock.now()
+    conn = db.connect(db.path(data_dir))
+    try:
+        with db.tx(conn):
+            names = [r[0] for r in conn.execute("SELECT login_name FROM workspaces ORDER BY id")]
+            conn.execute("UPDATE workspaces SET password_hash=?, recovery_hash=?",
+                         (auth.DISABLED, auth.DISABLED))
+            for table in ("sessions", "devices", "attempts"):
+                conn.execute(f"DELETE FROM {table}")
+            # Any link not yet answered with a yes may have been withdrawn or cut off since.
+            conn.execute(
+                "INSERT INTO dead_links(item_id, workspace_id, reason, cut_at) "
+                "SELECT id, workspace_id, 'restore', ? FROM items i WHERE sent_at IS NOT NULL "
+                "AND status<>'approved' AND NOT EXISTS "
+                "(SELECT 1 FROM dead_links d WHERE d.item_id=i.id)", (now,))
+            conn.execute("UPDATE items SET status='withdrawn', closed_at=? "
+                         "WHERE status='sent' AND expires_at > ?", (now, now))
+    finally:
+        conn.close()
+    return names
+
+
 def backup_now(cfg):
     data_dir = cfg["DATA_DIR"]
     os.umask(0o077)
@@ -112,6 +137,15 @@ def register(app):
     def backup_command():
         """Write a copy of the database into DATA_DIR/backups."""
         click.echo(backup_now(current_app.config))
+
+    @app.cli.command("after-restore")
+    def after_restore_command():
+        """Run once on a restored database, before starting the app."""
+        names = after_restore(current_app.config["DATA_DIR"])
+        click.echo("Everyone is signed out. Passwords, recovery codes and open links no longer work.")
+        click.echo("After checking who is asking, run reset-owner for each:")
+        for name in names:
+            click.echo(f"  {name}")
 
     @app.cli.command("reset-owner")
     @click.argument("login_name")

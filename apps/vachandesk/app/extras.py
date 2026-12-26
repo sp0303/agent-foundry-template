@@ -188,6 +188,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
         billed = items.billed(store)
         later = items.chain(store, item)
         record = store.find("approvals", item_id)
+        cut = store.find("dead_links", item_id)
         questions = store.query("SELECT * FROM questions WHERE workspace_id=:wid AND item_id=:item "
                                 "ORDER BY id", {"item": item_id})
         state = items.view_state(item, later, clock.now())
@@ -203,7 +204,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
     return render_template(
         "item.html", item=item, project=project, client=client, state=state, offer=shown,
         record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
-        already=already,
+        already=already, cut=cut["reason"] if cut else None,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
         events=events, errors=errors or {}, values=values or {}), status
 
@@ -262,12 +263,29 @@ def send(item_id):
     return redirect(url_for("extras.share", item_id=item_id), 303)
 
 
+@bp.post("/items/<int:item_id>/wrong-person")
+def wrong_person(item_id):
+    latest = items.cut_links(g.store, item_id)
+    if latest["kind"] == "extra" and latest["status"] != "approved":
+        if latest["status"] == "draft":
+            return _to_item(latest["id"], "flash.link_cut.send")
+        try:  # the cut is already saved; a full plan only means there is no new draft
+            fresh = items.revise(g.store, latest["id"], settings.limits(g.store))
+            return _to_item(fresh, "flash.link_cut.send")
+        except Refused as refused:
+            if not refused.over_limit:
+                raise
+    return _to_item(item_id, "flash.link_cut")
+
+
 @bp.get("/items/<int:item_id>/share")
 def share(item_id):
     store = g.store
     item = store.get("items", item_id)
     if item["sent_at"] is None:
         raise Refused("error.never_sent")
+    if store.find("dead_links", item_id):
+        raise Refused("error.link.cut")
     project = store.get("projects", item["project_id"])
     client = store.get("clients", project["client_id"])
     link = links.url(item)

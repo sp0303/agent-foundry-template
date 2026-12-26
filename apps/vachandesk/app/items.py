@@ -341,6 +341,34 @@ def unbill(store, item_id):
             store.delete("billings", item["confirms_id"])  # what was billed on the note
 
 
+def dead(store):
+    """{item id: when} for the links that were cut off."""
+    return {r["item_id"]: r["cut_at"] for r in
+            store.query("SELECT item_id, cut_at FROM dead_links WHERE workspace_id=:wid")}
+
+
+def cut_links(store, item_id):
+    """The link reached the wrong person: every link of this item, older ones included, stops for
+    good, and an open one is withdrawn. Returns the newest version."""
+    with tx():
+        item = store.get("items", item_id)
+        if item["sent_at"] is None:
+            raise Refused("error.never_sent")
+        first = item
+        while first["replaces_id"]:
+            first = store.get("items", first["replaces_id"])
+        versions = [first, *chain(store, first)]
+        now = clock.now()
+        for version in versions:
+            if version["sent_at"] is None or store.find("dead_links", version["id"]):
+                continue
+            store.insert("dead_links", {"item_id": version["id"], "reason": "wrong_person",
+                                        "cut_at": now})
+            if version["status"] == "sent":
+                _withdraw(store, version["id"], now)  # an expired one is closed already
+        return store.get("items", versions[-1]["id"])
+
+
 def nudged(store, item_id):
     with tx():
         item = store.get("items", item_id)

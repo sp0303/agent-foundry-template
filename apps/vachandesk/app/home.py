@@ -72,17 +72,21 @@ def index():
         data = load(store)
         owed = unbilled_rows(store, data)
         over = unbilled_rows(store, data, over=True)
+        cut = items.dead(store)
         questions = store.query(
             "SELECT * FROM questions WHERE workspace_id=:wid AND reply IS NULL ORDER BY asked_at, id")
     later_of = items.later_by_id(data["items"])
     project_of = {p["id"]: p for p in data["projects"]}
 
-    waiting, closed, open_ids = [], [], {}
+    waiting, closed, open_ids, resend = [], [], {}, []
     for item in data["items"]:
         later = later_of[item["id"]]
         state = items.view_state(item, later, now)
         project = project_of[item["project_id"]]
         entry = {"item": item, "project": project, "client": project["client"], "state": state}
+        # Closed by the cut itself: the link was live then, and the client is waiting on a new one.
+        if state in ("withdrawn", "updating") and cut.get(item["id"]) == item["closed_at"]:
+            resend.append(entry)
         if state == "open":
             open_ids[item["id"]] = entry
             waiting.append(entry)
@@ -111,7 +115,7 @@ def index():
         "home.html", owed=owed, over=over, headline=sum(r["price_paise"] for r in owed),
         headline_noted=sum(r["price_paise"] for r in owed if r["noted"]),
         totals=totals[:5], goodwill=sum(p["figures"]["goodwill"] for p in data["projects"]),
-        questions=asked, waiting=waiting, closed=closed, any_billed=bool(data["billed"]))
+        questions=asked, resend=resend, waiting=waiting, closed=closed, any_billed=bool(data["billed"]))
 
 
 @bp.get("/unbilled.csv")

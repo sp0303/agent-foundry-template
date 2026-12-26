@@ -10,6 +10,7 @@
   {% endif %}
   {% if item.version > 1 %}<span class="quiet">{{ t('item.version', number=item.version) }}</span>{% endif %}
 </p>
+{% if cut %}<p class="banner banner--wait">{{ t('item.link_cut.' ~ cut) }}</p>{% endif %}
 {% if errors.get('send') %}<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(errors.send) }}</p>{% endif %}
 
 <article class="chit chit--{{ state }}">
@@ -103,6 +104,9 @@
 {% elif state in ('declined', 'expired', 'withdrawn') %}
   {% if item.kind == 'extra' and not newer %}{{ m.post(url_for('extras.revise', item_id=item.id), 'item.new_version', style='primary') }}
   {% elif item.kind == 'scope' and not newer %}{{ m.post(url_for('projects.scope', project_id=project.id), 'project.scope_send', style='primary') }}{% endif %}
+{% endif %}
+{% if item.sent_at is not none and not cut %}
+  {{ m.post(url_for('extras.wrong_person', item_id=item.id), 'item.wrong_person', style='danger', confirm='item.wrong_person_confirm') }}
 {% endif %}
 </div>
 

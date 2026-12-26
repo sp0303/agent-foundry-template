@@ -8,7 +8,7 @@ from . import money
 
 EXPORTED = {
     "clients": "id", "projects": "id", "items": "id", "approvals": "item_id",
-    "questions": "id", "billings": "item_id",
+    "questions": "id", "billings": "item_id", "dead_links": "item_id",
 }
 # Hashes, nonces and form keys stay out; sessions are not exported at all.
 LEFT_OUT = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}

@@ -15,7 +15,14 @@ def _open_link(token):
         abort(404)
     item_id, workspace_id = found
     g.store = WorkspaceStore(db.get(), workspace_id)
+    _refuse_cut(item_id)
     return g.store.get("items", item_id)
+
+
+def _refuse_cut(item_id):
+    """A link that was cut off shows nothing at all about what it was for."""
+    if g.store.find("dead_links", item_id):
+        abort(410)
 
 
 def _own_link():
@@ -33,6 +40,7 @@ def _check_sender():
 def _render(token, item, status=200, **extra):
     """Templates get the offer and the state, never a row."""
     store = g.store
+    _refuse_cut(item["id"])  # again: it may have been cut while this request waited
     current = extra.pop("current", None)
     later = items.chain(store, item)
     state = items.view_state(item, later, clock.now())

@@ -142,6 +142,15 @@ CREATE TABLE billings (                         -- separate, so undoing it never
 );
 CREATE INDEX billings_workspace ON billings(workspace_id);
 
+CREATE TABLE dead_links (                       -- cut off for good; the item itself stays frozen
+  item_id INTEGER PRIMARY KEY,
+  workspace_id INTEGER NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('wrong_person','restore')),
+  cut_at INTEGER NOT NULL,
+  FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX dead_links_workspace ON dead_links(workspace_id);
+
 -- Guards. App code checks first and answers politely; these stop bugs.
 CREATE TRIGGER items_start BEFORE INSERT ON items
 WHEN NEW.status NOT IN ('draft','noted')
@@ -176,6 +185,21 @@ CREATE TRIGGER approvals_open BEFORE INSERT ON approvals
 WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND workspace_id = NEW.workspace_id
                  AND status = 'sent' AND NEW.approved_at < expires_at)
 BEGIN SELECT RAISE(ABORT, 'item is not open'); END;
+
+CREATE TRIGGER approvals_dead BEFORE INSERT ON approvals
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+BEGIN SELECT RAISE(ABORT, 'link was cut off'); END;
+
+CREATE TRIGGER dead_links_no_replace BEFORE INSERT ON dead_links
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
+
+CREATE TRIGGER dead_links_fixed BEFORE UPDATE ON dead_links
+BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
+
+CREATE TRIGGER dead_links_keep BEFORE DELETE ON dead_links
+WHEN EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id)
+BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
 
 CREATE TRIGGER approvals_fixed BEFORE UPDATE ON approvals
 BEGIN SELECT RAISE(ABORT, 'approval cannot change'); END;

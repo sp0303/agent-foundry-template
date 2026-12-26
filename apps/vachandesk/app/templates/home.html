@@ -90,6 +90,20 @@
 </section>
 {% endif %}
 
+{% if resend %}
+<section aria-labelledby="resend-head">
+  <h2 id="resend-head">{{ t('home.resend') }}</h2>
+  <ul class="rows">
+  {% for e in resend %}
+    <li class="row">
+      <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
+      <span class="quiet">{{ e.client.name }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 {% if waiting %}
 <section id="waiting" aria-labelledby="waiting-head">
   <h2 id="waiting-head">{{ t('home.waiting') }}</h2>

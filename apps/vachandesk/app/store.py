@@ -1,8 +1,10 @@
 """Every read and write of workspace data goes through here, scoped to one workspace."""
 from flask import abort
 
-TABLES = {"clients", "projects", "items", "approvals", "questions", "billings", "sessions"}
-KEYS = {"approvals": "item_id", "billings": "item_id", "sessions": "token_hash"}
+TABLES = {"clients", "projects", "items", "approvals", "questions", "billings", "dead_links",
+          "sessions"}
+KEYS = {"approvals": "item_id", "billings": "item_id", "dead_links": "item_id",
+        "sessions": "token_hash"}
 
 
 class WorkspaceStore:
