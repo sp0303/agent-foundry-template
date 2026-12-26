@@ -429,6 +429,7 @@ TEXT = {
     "gone.typed": "You typed:",
     "flash.answer_kept": "The saved answer is unchanged.",
     "error.name_letters": "Use at least one letter or number.",
+    "wrap.error.unanswered": "Choose Same, Changed or Stopped for {medicine}.",
     "visit.date_moves": "Medicine changes recorded with this visit move with it.",
     "doctor.same_title": "Same doctor?",
     "doctor.same_text": "A doctor called {name} is already in your file. Choose one, then save again.",

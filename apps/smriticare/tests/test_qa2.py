@@ -3,6 +3,7 @@ import html
 import random
 import re
 from datetime import date
+from html.parser import HTMLParser
 
 import pytest
 
@@ -354,3 +355,125 @@ def test_a_name_with_no_letters_or_numbers_is_a_field_error(owner, now, name):
     page = text(owner.ok(f"/people/{person}/medicines/new", {"name": name, "form_key": "f" * 32}, status=400))
     assert "Use at least one letter or number" in page
     assert owner.value("SELECT COUNT(*) FROM medicines") == 0
+
+
+# --- an unselected radio sends nothing ---------------------------------------------------
+
+class Sent(HTMLParser):
+    """What a browser would post for the form with this action: no field at all for a radio or
+    checkbox nobody ticked."""
+
+    def __init__(self, action):
+        super().__init__()
+        self.action, self.inside, self.data, self.area, self.select = action, False, {}, None, None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form":
+            self.inside = "action" not in a or a["action"].endswith(self.action)
+        if not self.inside or not a.get("name") and tag != "option":
+            return
+        if tag == "input":
+            if a.get("type") in ("radio", "checkbox"):
+                if "checked" in a:
+                    self.data[a["name"]] = a.get("value", "on")
+            elif a.get("type") != "file":
+                self.data[a["name"]] = a.get("value") or ""
+        elif tag == "textarea":
+            self.area, self.data[a["name"]] = a["name"], ""
+        elif tag == "select":
+            self.select = a["name"]
+        elif tag == "option" and self.select and ("selected" in a or self.select not in self.data):
+            self.data[self.select] = a.get("value", "")
+
+    def handle_data(self, data):
+        if self.area:
+            self.data[self.area] += data
+
+    def handle_endtag(self, tag):
+        if tag == "textarea":
+            self.area = None
+        elif tag == "form":
+            self.inside = False
+
+
+def sent(response, action, **typed):
+    parser = Sent(action)
+    parser.feed(response.get_data(as_text=True))
+    assert parser.data, f"no form for {action}"
+    return {**parser.data, **{key.replace("__", "-"): value for key, value in typed.items()}}
+
+
+@pytest.mark.parametrize("answer, then", [("yes", None), ("yes", "stopped"), ("no", None)])
+def test_saving_again_without_choosing_saves_nothing(owner, now, answer, then):
+    person = owner.add_person()
+    medicine = owner.add_medicine(person, "Amlo", strength="5 mg", morning="1")
+    owner.add_medicine(person, "Telma", morning="1")
+    visit = owner.add_visit(person, now.day())
+    path, prefix = f"/visits/{visit}/wrap-up/medicines", f"med-{medicine}-"
+    first = sent(owner.get(f"/visits/{visit}/wrap-up"), "/medicines", changed_any=answer)
+    first[prefix + "strength"] = "10 mg"
+    if then:
+        first[prefix + "action"] = then
+    before = events(owner)
+    page = owner.post(path, first)
+    for _ in range(3):  # pressing Save again, untouched
+        assert page.status_code == 400 and "Did the doctor change it?" in text(page)
+        again = sent(page, "/medicines")
+        assert prefix + "action" not in again and again[prefix + "strength"] == "10 mg"
+        page = owner.post(path, again)
+    assert events(owner) == before
+    assert owner.value("SELECT medicines_reviewed FROM visits") == 0
+
+
+def test_a_row_without_an_answer_is_never_skipped(owner, now):
+    person = owner.add_person()
+    medicine = owner.add_medicine(person, "Amlo", morning="1")
+    visit = owner.add_visit(person, now.day())
+    data = sent(owner.get(f"/visits/{visit}/wrap-up"), "/medicines", changed_any="no")
+    del data[f"med-{medicine}-action"]
+    page = owner.ok(f"/visits/{visit}/wrap-up/medicines", data, status=400)
+    assert "Choose Same, Changed or Stopped for Amlo." in text(page)
+    assert f"med-{medicine}-action" not in sent(page, "/medicines")
+    assert owner.value("SELECT medicines_reviewed FROM visits") == 0
+
+
+def test_the_other_questions_ask_again_when_left_unanswered(owner, app, now):
+    person = owner.add_person()
+    owner.add_medicine(person, "Amlo", morning="1")
+    owner.add_visit(person, now.day(-3), doctor="Dr Sharma")
+    visit = owner.add_visit(person, now.day())
+
+    def twice(page_path, action, status, words, **typed):
+        page = owner.post(action, sent(owner.get(page_path), action, **typed))
+        for _ in range(2):
+            assert page.status_code == status and words in text(page), (action, page.status_code)
+            page = owner.post(action, sent(page, action))
+
+    twice(f"/visits/{visit}/wrap-up", f"/visits/{visit}/wrap-up/medicines", 400, "Please choose one.")
+    twice(f"/people/{person}/medicines/new", f"/people/{person}/medicines/new", 409, "Same medicine?", name="Amlo")
+    twice(f"/people/{person}/visits/new", f"/people/{person}/visits/new", 409, "Same doctor?",
+          doctor="new", doctor_name="Dr Sharma", specialty="dentist", visit_date=now.day(2))
+    twice("/people/new", "/people/new", 400, "Choose", name="Ravi", birth_year="1950")
+    assert owner.value("SELECT COUNT(*) FROM persons") == 1
+    assert owner.value("SELECT COUNT(*) FROM visits") == 2
+    assert owner.value("SELECT medicines_reviewed FROM visits WHERE id=?", visit) == 0
+
+
+@pytest.mark.parametrize("base", ['{"reports": 5}', '{"reports": null}', '{"reports": "\u00b2,x,' + "9" * 40 + '"}',
+                                  "[1]", "nonsense", '{"reports": ["1"]}'])
+def test_a_hand_edited_version_is_never_a_500(owner, now, base):
+    person = owner.add_person()
+    owner.upload(person)
+    medicine = owner.add_medicine(person, "Amlo", morning="1")
+    visit = owner.add_visit(person, now.day())
+    report = str(owner.value("SELECT id FROM reports"))
+    owner.edit(f"/visits/{visit}/reports", {"report": report}, f"/visits/{visit}")
+    assert owner.post(f"/visits/{visit}/reports", {"base": base}).status_code in (303, 400, 409)
+    for path, data in ((f"/visits/{visit}/edit", {"base": base, "visit_date": now.day()}),
+                       (f"/people/{person}/edit", {"base": base, "name": "X", "birth_year": "1950"}),
+                       (f"/medicines/{medicine}/change", {"base": base, "seen": base, "date": now.day()}),
+                       (f"/visits/{visit}/wrap-up/medicines",
+                        {"changed_any": "yes", "form_key": "a" * 32, f"med-{medicine}-base": base,
+                         f"med-{medicine}-seen": base, f"med-{medicine}-action": "stopped"})):
+        assert owner.post(path, data).status_code < 500, path

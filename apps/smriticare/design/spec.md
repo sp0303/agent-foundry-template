@@ -144,7 +144,7 @@ Last, always open: **For next time**. "When is the next visit?" (Date, Time; sam
 **State 3:** "Saved. Everyone in the family can see this." **Copy for WhatsApp**, *Edit*.
 
 A camera photo and a chosen file are both kept. An answer someone else already saved is shown with their name; yours stays in the box; save again to replace theirs, or empty the box to keep it.
-A dose typed on a row left *Same* or *Stopped* is asked about before anything is saved.
+A dose typed on a row left *Same* or *Stopped* is asked about before anything is saved. Saving again without choosing asks again.
 After a conflict, only what you changed is kept in the boxes; the rest shows the saved values.
 
 Saving a photo or any row completes the visit; *For next time* alone does not. Empty: "Add a photo or write something first."

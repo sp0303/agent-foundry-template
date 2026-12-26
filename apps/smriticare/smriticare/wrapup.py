@@ -2,6 +2,7 @@
 one part (architecture.md 5.6)."""
 import hashlib
 import json
+import re
 
 from flask import Blueprint, abort, g, request
 
@@ -35,7 +36,7 @@ def _asked(medicine, values, errors) -> dict:
     """Whether a row has to ask about a typed dose, or carries the answer to that question."""
     prefix = f"med-{medicine['id']}-"
     typed = typed_dose(values, prefix, medicine) if values else None
-    ask = bool(typed) and prefix + "action" in (errors or {})
+    ask = prefix + "action" in (errors or {})
     return {"ask": ask, "asked": typed if ask or (typed and values.get(prefix + "asked") == typed) else None}
 
 
@@ -53,8 +54,8 @@ def _show(visit, status: int = 200, errors=None, values=None, open_part=None, sa
     open_questions = g.store.query("SELECT * FROM questions WHERE family_id=:fid AND person_id=:p "
                                    "AND answered_at IS NULL ORDER BY created_at, id", params)
     listed = {m["id"] for m in current}
-    lost = [g.store.find("medicines", name[4:-7]) for name, value in (values or {}).items()
-            if status == 409 and name.startswith("med-") and name.endswith("-action") and value != "same"]
+    lost = [g.store.find("medicines", raw) for raw in shown_rows(values or {})
+            if status == 409 and values.get(f"med-{raw}-action") != "same"]
     lost = [m for m in lost if m and m["id"] not in listed]
     return page(
         "wrapup.html", status, lost=lost, visit=visit, person=person, doctor=doctor, summary=summary,
@@ -187,22 +188,31 @@ def typed_dose(data, prefix: str, medicine) -> str | None:
     return said_hash(json.dumps(typed, sort_keys=True))
 
 
+def shown_rows(form) -> list:
+    """The medicines the page showed. Found by the hidden `seen` field, because a browser sends
+    nothing at all for radios nobody selected."""
+    return sorted({found[1] for name in form if (found := re.fullmatch(r"med-(.*)-(seen|action)", name))})
+
+
 def _read_medicine_rows(visit):
     """Parse the whole medicines part before anything is written."""
     form = Form(request.form)
     changes, additions = [], []
-    ids = sorted({name[4:-7] for name in request.form if name.startswith("med-") and name.endswith("-action")})
-    for raw in ids:
+    for raw in shown_rows(request.form):
         medicine = g.store.get("medicines", raw)
         if medicine["person_id"] != visit["person_id"]:
             abort(404)
         prefix = f"med-{medicine['id']}-"
-        action = form.choice(prefix + "action", ("same", "changed", "stopped"), required=True)
+        action = request.form.get(prefix + "action")
+        if action not in ("same", "changed", "stopped"):
+            action = None
         typed = typed_dose(request.form, prefix, medicine)
         if typed and action != "changed" and (action is None or request.form.get(prefix + "asked") != typed):
             # never drop a typed dose: ask, and accept "Same" or "Stopped" only as the answer
             form.errors[prefix + "action"] = t("wrap.error.typed_dose", name=medicine["name"])
             continue
+        if action is None:  # every row shown needs an answer, or nothing is saved
+            form.fail(prefix + "action", "wrap.error.unanswered", medicine=medicine["name"])
         if action in (None, "same"):
             continue
         seen = request.form.get(prefix + "seen", "")
@@ -232,7 +242,7 @@ def medicines_part(visit):
     answer = form.choice("changed_any", ("yes", "no"), required=True)
     if answer == "no" and (changes or additions):
         form.fail("changed_any", "wrap.error.no_but_changes")
-    if answer == "yes" and not changes and not additions:
+    if answer == "yes" and not changes and not additions and not form.errors:
         form.fail("changed_any", "wrap.error.yes_but_nothing")
     form.check()
     by = g.user["display_name"]

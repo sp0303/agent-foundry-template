@@ -8,7 +8,7 @@ from . import clock, medicines, versions
 from .brief import (brief_text, build_brief, build_summary, chosen_reports, open_questions, summary_text)
 from .doctors import SameName, base_key, find_or_create, known, name_key, prune
 from .fmt import day
-from .forms import LONG, TELL, Form, clean, form_key, new_form_key
+from .forms import LONG, TELL, Form, clean, form_key, new_form_key, row_id
 from .text import t
 from .web import go, page, person_of, saved
 
@@ -111,8 +111,8 @@ def visit_shape(visit) -> dict:
 
 
 def _shown(key: str, value: str) -> str:
-    if key == "doctor" and value.isdigit():
-        return g.store.get("doctors", value)["name"]
+    if key == "doctor" and (doctor := g.store.find("doctors", value)):
+        return doctor["name"]
     return day(value) if key == "visit_date" and value else value
 
 
@@ -191,7 +191,7 @@ def show(visit_id):
 
 
 def _ids(value: str) -> set:
-    return {int(part) for part in value.split(",") if part.isdigit()}
+    return {row_id(part) for part in value.split(",")} - {0}
 
 
 @bp.post("/visits/<int:visit_id>/reports")

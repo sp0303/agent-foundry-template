@@ -474,7 +474,7 @@ Each part except `next` and `finish` also completes the visit in the same transa
 |---|---|
 | `photo` | Section 7 upload; report of type `prescription`, titled from doctor and date, visit's date, `visit_id` set. A camera photo and a chosen file are both kept; if either is refused, neither is. Repeat for more photos |
 | `said` | Sets `doctor_said`. The form carries a hash of the text it showed; if that changed, 409 showing both texts |
-| `medicines` | "No changes", or changes, stops and additions through `medicines.py` with this `visit_id`, dated to the visit; all or nothing. Sets `medicines_reviewed=1`. If 5.1 refuses the date, the row comes back with a date field. New medicines default to this doctor. A dose typed on a row left "Same" or "Stopped" is asked about, never dropped |
+| `medicines` | "No changes", or changes, stops and additions through `medicines.py` with this `visit_id`, dated to the visit; all or nothing. Sets `medicines_reviewed=1`. If 5.1 refuses the date, the row comes back with a date field. New medicines default to this doctor. A dose typed on a row left "Same" or "Stopped" is asked about, never dropped. Every medicine the page showed (its hidden `seen` field) must come back with an answer, or nothing is saved and the visit is not marked reviewed |
 | `answers` | Sets answer, `answered_visit_id`, `answered_at` for non-blank boxes. If someone already saved a different answer, 409 naming them, nothing saved; the box keeps yours, and saving again replaces theirs (or empty it to keep it, even if it is the only box). The same words are ignored |
 | `follow-ups` | Adds rows; who defaults to me |
 | `next` | Optional next visit (same doctor by default; specialty and place carried over) and optional open question |

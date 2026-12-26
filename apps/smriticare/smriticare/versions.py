@@ -23,7 +23,9 @@ def read_base(data) -> dict | None:
         base = json.loads(data.get("base") or "")
     except (ValueError, RecursionError):
         return None
-    return base if isinstance(base, dict) else None
+    if not isinstance(base, dict) or not all(isinstance(value, str) for value in base.values()):
+        return None  # hand-edited: the save becomes a conflict
+    return base
 
 
 def merge(base: dict, current: dict, submitted, together=()) -> dict:
