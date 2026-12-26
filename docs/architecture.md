@@ -29,6 +29,7 @@ approve the plan, verify the result.
 | 8 | **Vihaan** — DevOps | Claude subagent | yes |
 | 9 | **Meera** — Marketing strategist | Claude subagent | yes |
 | 10 | **Kabir** — Competitor analyst | Claude subagent | yes |
+| 11 | **Lekha** — Scribe | Claude subagent | yes |
 
 Plus two non-agent players: the **human sponsor** (two approval gates) and the
 **orchestrator** (currently the live Claude session; the `bridge/` server is the

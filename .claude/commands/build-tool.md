@@ -22,6 +22,9 @@ and wait for the human. Keep every build slice tiny so review is easy.
   copy structure, states), the `ux-ui-designer` updates `design/` in the same
   slice. Stale specs are a review failure.
 
+- **Keep the log.** After every stage, gate decision and failure, give **Lekha**
+  (`scribe`) the facts so `docs/project-log.md` stays current.
+
 ## Environment constraints (plan around them)
 - **You cannot launch `agy` yourself** (the harness blocks autonomous agents). At
   each build slice, give the human the exact `agy` command to paste, then wait for

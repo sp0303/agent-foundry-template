@@ -24,6 +24,7 @@ on **Antigravity (agy / Gemini)**. Git is the shared workspace. See
 | **Kara** — Security engineer | Claude subagent | "use the security-engineer subagent…" | built |
 | **Ira** — Skill curator | Claude subagent | "use the skill-curator subagent…" | built |
 | **Vihaan** — DevOps | Claude subagent | "use the devops subagent…" | built |
+| **Lekha** — Scribe | Claude subagent | "use the scribe subagent…" | built |
 
 **Call them by name or role** — "Arjun, plan this", "have Tara and Kara review
 it". The names are the team's identity; the role ids (`architect`,

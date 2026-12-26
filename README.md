@@ -1,6 +1,6 @@
 # Agent Foundry — project template
 
-Start a new tool or app with a ready-made **team of ten AI agents** across two
+Start a new tool or app with a ready-made **team of eleven AI agents** across two
 vendors. The thinking and reviewing run on **Claude**; the code is written by
 **Gemini via the Antigravity CLI**. Git is the shared workspace, and you hold the
 two approval gates.
@@ -22,6 +22,7 @@ pipeline command, and docs. No product code; your project adds that.
 | **Kara** | Security engineer | Claude | Threat model, OWASP, secrets, dependencies |
 | **Ira** | Skill curator | Claude | Keeps the agents, skills and this template sharp |
 | **Vihaan** | DevOps | Claude | CI, release checklist, deploys, rollback |
+| **Lekha** | Scribe | Claude | The project log: status, decisions and why, open items |
 
 Call them by name or role: "Arjun, plan this", "have Tara and Kara review it".
 
@@ -93,7 +94,7 @@ GitHub templates are a one-time copy; the sync script is how projects keep up.
 | `AGENTS.md` | Vendor-neutral rules every agent obeys |
 | `CLAUDE.md` | Session context: this project's notes + an import of the shared rules |
 | `.claude/foundry.md` | The shared foundry rules (team, how to run a task, gotchas) |
-| `.claude/agents/` | Claude subagents: Kabir, Meera, Arjun, Sparsha, Tara, Kara, Ira, Vihaan |
+| `.claude/agents/` | Claude subagents: Kabir, Meera, Arjun, Sparsha, Tara, Kara, Ira, Vihaan, Lekha |
 | `.claude/commands/build-tool.md` | The `/build-tool` end-to-end pipeline |
 | `.agents/` | Antigravity skills and agent files for Vaka |
 | `agents/` | Role charters (the source of truth for each role's authority) |
