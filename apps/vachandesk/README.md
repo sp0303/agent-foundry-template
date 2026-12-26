@@ -34,7 +34,7 @@ All are environment variables. A bad value stops start-up with a one-line reason
 | `APP_TZ` | `Asia/Kolkata` | Service time zone: dates and expiry |
 | `OPEN_SIGNUP` | `1` | `0` = a sign-up code is needed |
 | `SIGNUP_CODES` | empty | `CODE:channel,CODE:channel`. Codes `[A-Z0-9-]{4,40}`, labels `[a-z0-9-]{1,30}`, `none` is reserved. Link: `/signup?code=CODE` |
-| `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits per plan; must contain `free` |
+| `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits per plan; must contain `free`. `extras` counts every version and noted item. Optional `clients` (200) and `versions` of one extra or scope (50) |
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | empty | Shown on `/privacy`; `init` warns when empty |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
 
@@ -61,12 +61,22 @@ All are environment variables. A bad value stops start-up with a one-line reason
 
 The container runs as a non-root user with the volume on `/data` and checks `/healthz`.
 
-## HTTPS
+## HTTPS and the reverse proxy
 
-Put a reverse proxy in front for TLS: `deploy/nginx.conf` or `deploy/Caddyfile`. Set
-`PUBLIC_URL` to the https address and `PROXY_HOPS=1`. To serve under a path, such as
+**Never expose gunicorn directly.** It has no timeout for a slow request body, so a few slow
+senders, with no account, can stall it. Keep `BIND` on `127.0.0.1` (with Docker, publish to
+`127.0.0.1`) and put `deploy/nginx.conf` or `deploy/Caddyfile` in front. Both read the whole
+body before the app is called and time out slow senders.
+
+- **nginx** also limits connections per address.
+- **Caddy** (stock) cannot. Add a limit in the host's firewall, for example
+  `iptables -A INPUT -p tcp --syn --dport 443 -m connlimit --connlimit-above 40 -j REJECT`
+  (not tested here), or use nginx.
+
+Set `PUBLIC_URL` to the https address and `PROXY_HOPS=1`. To serve under a path, such as
 `https://example.com/desk`, put the path in `PUBLIC_URL`; it works whether or not the proxy
-strips the prefix. Keep the proxy's access log off: a client link is a secret.
+strips the prefix (the nginx `location ~ /c/` block still matches). Keep the proxy's access
+log off, and keep the log filter in the Caddyfile: a client link is a secret.
 
 ## Backups
 
@@ -82,19 +92,33 @@ approvals a dead disk can lose.
 
 ## Restore
 
+A backup has forgotten everything since it was made: a withdrawn or cut-off link, a changed
+password, a signed-out thief. So a restore ends every session, password, recovery code and open
+link.
+
 1. Stop the app.
 2. Set the old `DATA_DIR` aside.
 3. In a new, empty `DATA_DIR`, put the backup as `data.db` and the saved `link.key`.
-4. Run `flask --app app init`.
+4. Run `flask --app app init`, then `flask --app app after-restore`. It prints the login names.
 5. **Repeat deletions:** delete again any workspace deleted since the backup. The request log
    has a `workspace_deleted` line with its number:
    `sqlite3 $DATA_DIR/data.db "PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; DELETE FROM workspaces WHERE id=N;"`
-6. Start. Links sent after the backup answer "not found" and must be sent again.
+6. Start the app.
+7. For each owner, **after checking who is asking**, run `flask --app app reset-owner <login>`
+   and give them the recovery code; they set a new password at `/recover`.
+8. Tell each owner:
+   - Home lists "Send these links again". Open each one, make a new version and send it.
+   - Withdraw again anything they withdrew since the backup, before sending.
+   - On an approved extra whose link they had cut off since the backup, press "This link
+     reached the wrong person" again: approved pages stay readable after a restore.
+   - Anything agreed or added since the backup is gone and has to be entered again.
 
 ## Operator commands
 
-- `flask --app app reset-owner <login name>` prints a new recovery code and signs that owner
-  out everywhere. **Check who is asking first**: whoever gets the code gets the workspace.
+- `flask --app app reset-owner <login name>` disables the old password and recovery code, signs
+  that owner out everywhere and prints a new recovery code. **Check who is asking first**:
+  whoever gets the code gets the workspace.
+- `flask --app app after-restore` is for a restored database only (see Restore).
 - `flask --app app report` prints counts by sign-up channel: workspaces, first extra sent,
   first approval, first marked billed, at least 28 days old, active in week 4. No names or
   amounts. Deleted workspaces are not counted.
@@ -107,8 +131,9 @@ approvals a dead disk can lose.
   `MaxRetentionSec=180day`). The privacy page says so.
 - An approval cannot be edited in the app, and database triggers stop a bug from doing it.
   Someone with the database file can drop a trigger, so never call it tamper-proof.
-- Do not run `INSERT OR REPLACE` or similar against the `workspaces` table by hand: replacing
-  a workspace row deletes everything under it.
+- Sign-in is limited per address, per name and per browser. A browser that has signed in before
+  has its own allowance, so a stranger hammering a login name cannot lock its owner out there.
+  A new browser can be locked out for up to an hour; the recovery code still works.
 
 ## Updating
 

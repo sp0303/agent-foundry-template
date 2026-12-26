@@ -1,7 +1,35 @@
 # Set PROXY_HOPS=1. Caddy writes no access log unless one is configured; leave it that way.
+# Stock Caddy cannot limit connections per address. Do that in the host's firewall, or use
+# nginx.conf, which has it built in.
+{
+	# A slow sender is cut off, and never occupies the app: see request_buffers below.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 15s
+			idle 30s
+		}
+		max_header_size 16KB
+	}
+	# When the app cannot be reached, Caddy's error log would record the whole request. A client
+	# link is a secret, and it is in the address and can be in a header.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+			}
+		}
+	}
+}
+
 desk.example.com {
-    request_body {
-        max_size 256KB
-    }
-    reverse_proxy 127.0.0.1:8000
+	request_body {
+		max_size 256KB
+	}
+	reverse_proxy 127.0.0.1:8000 {
+		# Read the whole body before the app is called (larger than any body allowed above).
+		request_buffers 300KB
+	}
 }

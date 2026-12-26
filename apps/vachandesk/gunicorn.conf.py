@@ -10,6 +10,8 @@ threads = _cfg["WEB_THREADS"]
 worker_class = "gthread"
 umask = 0o077
 accesslog = None  # it would hold client link paths; the app logs route patterns itself
+# gunicorn has no timeout for a slow request body, so it must sit behind a proxy that buffers
+# bodies (deploy/nginx.conf or deploy/Caddyfile). Never expose it directly.
 errorlog = "-"
 control_socket_disable = True  # it needs a home directory, and nothing here uses it
 
