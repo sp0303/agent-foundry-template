@@ -195,9 +195,10 @@ def send_scope(store, project_id, plan):
 
 # ---- the client's answer -----------------------------------------------------
 
-def approve(store, item_id, name, shown):
+def approve(store, item_id, name, shown, link_hash):
     """Returns (outcome, offer). Outcomes: done, already, closed, noname, changed."""
     with tx():
+        refuse_dead(store, link_hash)
         item = store.get("items", item_id)
         now = clock.now()  # read after the write lock, so waiting cannot let a late yes through
         if item["status"] == "approved":
@@ -219,9 +220,10 @@ def approve(store, item_id, name, shown):
         return "done", current
 
 
-def decline(store, item_id, reason):
+def decline(store, item_id, reason, link_hash):
     """Returns done, already or closed."""
     with tx():
+        refuse_dead(store, link_hash)
         item = store.get("items", item_id)
         now = clock.now()
         if item["status"] == "declined":
@@ -305,10 +307,13 @@ def remove_noted(store, note_id):
         now = clock.now()
         if note["kind"] != "noted" or note["status"] != "noted":
             raise Refused("error.not_noted")
-        if store.find("billings", note_id):
-            raise Refused("error.remove.billed")
         asked = confirmations(store, note_id)
-        if any(i["status"] in tally.ANSWERED for i in asked):
+        turned_down = tally.refused_billed([note, *asked], billed(store))
+        if turned_down:
+            store.delete("billings", note_id)  # the warning goes with the note
+        elif store.find("billings", note_id):
+            raise Refused("error.remove.billed")
+        elif any(i["status"] in tally.ANSWERED for i in asked):
             raise Refused("error.remove.answered")
         # A question still out about a removed note must not be answerable.
         for ask in reversed(asked):
@@ -342,14 +347,29 @@ def unbill(store, item_id):
 
 
 def dead(store):
-    """{item id: when} for the links that were cut off."""
-    return {r["item_id"]: r["cut_at"] for r in
-            store.query("SELECT item_id, cut_at FROM dead_links WHERE workspace_id=:wid")}
+    """{item id: when} a restore cut its link."""
+    return {r["item_id"]: r["cut_at"] for r in store.query(
+        "SELECT item_id, cut_at FROM dead_links WHERE workspace_id=:wid AND reason='restore'")}
+
+
+def current_cut(store, item):
+    """Why the item's current link is dead, or None when it works."""
+    if item["sent_at"] is None:
+        return None
+    row = store.find("dead_links", links.current(item)[1])
+    return row["reason"] if row else None
+
+
+def refuse_dead(store, link_hash):
+    """For a move made with a client link: it may have been cut while the request was on its way.
+    Call inside the write transaction."""
+    if store.find("dead_links", link_hash):
+        raise Refused("client.cut", 410)
 
 
 def cut_links(store, item_id):
-    """The link reached the wrong person: every link of this item, older ones included, stops for
-    good, and an open one is withdrawn. Returns the newest version."""
+    """The link reached the wrong person. Every link sent so far, older versions included, stops
+    for good, and the newest version that was sent gets a fresh one, in place. Returns its id."""
     with tx():
         item = store.get("items", item_id)
         if item["sent_at"] is None:
@@ -357,16 +377,17 @@ def cut_links(store, item_id):
         first = item
         while first["replaces_id"]:
             first = store.get("items", first["replaces_id"])
-        versions = [first, *chain(store, first)]
+        sent = [v for v in [first, *chain(store, first)] if v["sent_at"] is not None]
         now = clock.now()
-        for version in versions:
-            if version["sent_at"] is None or store.find("dead_links", version["id"]):
-                continue
-            store.insert("dead_links", {"item_id": version["id"], "reason": "wrong_person",
-                                        "cut_at": now})
-            if version["status"] == "sent":
-                _withdraw(store, version["id"], now)  # an expired one is closed already
-        return store.get("items", versions[-1]["id"])
+        for version in sent:
+            digest = links.current(version)[1]
+            if not store.find("dead_links", digest):
+                store.insert("dead_links", {"link_hash": digest, "item_id": version["id"],
+                                            "reason": "wrong_person", "cut_at": now})
+        nonce, digest = links.new()
+        store.insert("fresh_links", {"link_hash": digest, "link_nonce": nonce,
+                                     "item_id": sent[-1]["id"], "created_at": now})
+        return sent[-1]["id"]
 
 
 def nudged(store, item_id):

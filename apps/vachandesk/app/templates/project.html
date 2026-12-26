@@ -51,6 +51,10 @@
         {{ m.status(e.state, billed=e.billed) }}
       {% endif %}
       {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}
+      {% if e.refused %}
+        <span class="billing-note">{{ t('billing.refused', amount=rupees(e.refused)) }}</span>
+        {{ m.post(url_for('extras.unbilled', item_id=e.item.id), 'action.undo_billed', fields={'from': 'project'}) }}
+      {% endif %}
       {% if e.counted and not e.item.no_charge %}
         {% if e.billed %}
         {{ m.post(url_for('extras.unbilled', item_id=e.item.id), 'action.undo_billed', fields={'from': 'project'}) }}

@@ -3,12 +3,13 @@ import os
 import re
 import shutil
 import sqlite3
+import threading
 
 import pytest
 
-from app import db
+from app import client, db
 from app.cli import backup_now
-from conftest import Visitor, approve_extra, text_of, visit
+from conftest import Owner, Visitor, approve_extra, text_of, visit
 
 GONE = "This link no longer works. Ask the business for a new one"
 SECRET = ("One more landing page", "4,000", "Kite Studio", "Sharma")
@@ -28,7 +29,14 @@ def new_id(response):
     return int(re.search(r"/items/(\d+)", response.location).group(1))
 
 
-def test_wrong_person_cuts_every_earlier_link_and_readies_a_new_one(app, owner):
+def cut(owner, item_id):
+    """Press the button; returns the fresh link's share page address."""
+    response = owner.ok(owner.post(f"/items/{item_id}/wrong-person"))
+    assert "/share" in response.location
+    return int(re.search(r"/items/(\d+)/share", response.location).group(1))
+
+
+def test_wrong_person_cuts_every_earlier_link_and_gives_a_fresh_one(app, owner):
     first = owner.extra(owner.project())
     old = owner.link(first)
     second = new_id(owner.ok(owner.post(f"/items/{first}/revise")))
@@ -36,18 +44,75 @@ def test_wrong_person_cuts_every_earlier_link_and_readies_a_new_one(app, owner):
     middle = owner.link(second)
     held = Visitor(app, middle).shown()
     assert "This link reached the wrong person" in owner.text(f"/items/{second}")
-    third = new_id(owner.ok(owner.post(f"/items/{second}/wrong-person")))
-    assert owner.status(second) == "withdrawn" and owner.status(third) == "draft"
+    assert cut(owner, second) == second
+    fresh = owner.link(second)
+    assert fresh not in (old, middle) and owner.status(second) == "sent"
+    assert owner.one("SELECT COUNT(*) FROM items") == 2  # the same version, in place
     for link in (old, middle):
         assert_gone(app, link)
-    owner.ok(owner.post(f"/items/{third}/send"))
-    fresh = owner.link(third)
-    assert fresh not in (old, middle) and "Say yes" not in GONE
-    assert visit(owner, third).approve().status_code == 303
+    assert Visitor(app, middle).approve("Mallory", held).status_code == 410
+    assert Visitor(app, fresh).approve().status_code == 303
     for link in (old, middle):
         assert_gone(app, link)  # they never follow on to the new one
-    assert Visitor(app, middle).approve("Mallory", held).status_code == 410
     assert owner.one("SELECT COUNT(*) FROM approvals") == 1
+
+
+def test_a_cut_extra_can_be_cut_again(app, owner):
+    item = owner.extra(owner.project())
+    links = [owner.link(item)]
+    for _ in range(2):
+        cut(owner, item)
+        links.append(owner.link(item))
+    for link in links[:-1]:
+        assert_gone(app, link)
+    assert len(set(links)) == 3 and Visitor(app, links[-1]).open().status_code == 200
+
+
+def test_a_fresh_link_needs_no_room_in_the_plan(make_app):
+    app = make_app(PLANS_JSON='{"free":{"projects":1,"extras":1,"versions":1,"clients":1}}')
+    owner = Owner(app)
+    item = owner.extra(owner.project())
+    old = owner.link(item)
+    cut(owner, item)
+    assert_gone(app, old)
+    assert Visitor(app, owner.link(item)).approve().status_code == 303
+
+
+@pytest.mark.parametrize("answer", ["approve", "decline"])
+def test_an_answered_extra_gets_a_fresh_link_to_the_same_page(app, owner, answer):
+    item = owner.extra(owner.project())
+    link = owner.link(item)
+    before = visit(owner, item)
+    assert getattr(before, answer)().status_code == 303
+    page = before.text()
+    cut(owner, item)
+    assert_gone(app, link)
+    share = owner.text(f"/items/{item}/share")
+    assert "new link" in share and "tap yes" not in share
+    assert Visitor(app, owner.link(item)).text() == page
+    assert owner.one("SELECT COUNT(*) FROM items") == 1
+
+
+@pytest.mark.parametrize("move", ["approve", "decline", "ask"])
+def test_an_answer_in_flight_on_a_cut_link_is_refused(app, owner, monkeypatch, move):
+    item = owner.extra(owner.project())
+    visitor = visit(owner, item)
+    shown = visitor.shown()
+    real = client._check_sender
+
+    def cut_while_waiting():
+        real()
+        thread = threading.Thread(target=cut, args=(owner, item))
+        thread.start()
+        thread.join(20)
+
+    monkeypatch.setattr(client, "_check_sender", cut_while_waiting)
+    calls = {"approve": lambda: visitor.approve("Mallory", shown),
+             "decline": lambda: visitor.decline("no"), "ask": lambda: visitor.ask("who?")}
+    assert calls[move]().status_code == 410
+    assert owner.status(item) == "sent"
+    assert owner.one("SELECT COUNT(*) FROM approvals") == 0
+    assert owner.one("SELECT COUNT(*) FROM questions") == 0
 
 
 def test_an_ordinary_new_version_still_leads_on_from_the_old_link(app, owner):
@@ -58,25 +123,14 @@ def test_an_ordinary_new_version_still_leads_on_from_the_old_link(app, owner):
     assert owner.link(second) in Visitor(app, old).open().get_data(as_text=True)
 
 
-def test_wrong_person_on_an_approved_extra_keeps_the_record(app, owner):
-    item = owner.extra(owner.project())
-    link = owner.link(item)
-    assert visit(owner, item).approve().status_code == 303
-    owner.ok(owner.post(f"/items/{item}/wrong-person"))
-    assert_gone(app, link)
-    assert owner.status(item) == "approved" and owner.one("SELECT COUNT(*) FROM approvals") == 1
-    assert owner.get(f"/items/{item}/share").status_code == 409
-
-
 def test_wrong_person_on_a_scope_confirmation(app, owner):
     project = owner.project()
     item = new_id(owner.ok(owner.post(f"/projects/{project}/scope")))
     link = owner.link(item)
-    owner.ok(owner.post(f"/items/{item}/wrong-person"))
+    cut(owner, item)
     assert_gone(app, link)
-    again = new_id(owner.ok(owner.post(f"/projects/{project}/scope")))
-    assert again != item and owner.link(again) != link
-    assert Visitor(app, owner.link(again)).open().status_code == 200
+    assert owner.link(item) != link
+    assert Visitor(app, owner.link(item)).open().status_code == 200
 
 
 def test_wrong_person_needs_a_sent_link_and_the_owner(app, owner):
@@ -87,9 +141,9 @@ def test_wrong_person_needs_a_sent_link_and_the_owner(app, owner):
 
 def test_a_cut_link_cannot_be_uncut_or_approved_in_the_database(app, owner):
     item = owner.extra(owner.project())
-    owner.ok(owner.post(f"/items/{item}/wrong-person"))
+    cut(owner, item)
     conn = db.connect(db.path(app.config["DATA_DIR"]))
-    for sql in ("DELETE FROM dead_links", "UPDATE dead_links SET item_id=999",
+    for sql in ("DELETE FROM dead_links", "UPDATE dead_links SET link_hash='x'",
                 "INSERT OR REPLACE INTO dead_links SELECT * FROM dead_links"):
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(sql)

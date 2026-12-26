@@ -142,13 +142,25 @@ CREATE TABLE billings (                         -- separate, so undoing it never
 );
 CREATE INDEX billings_workspace ON billings(workspace_id);
 
-CREATE TABLE dead_links (                       -- cut off for good; the item itself stays frozen
-  item_id INTEGER PRIMARY KEY,
+CREATE TABLE fresh_links (                      -- a new link to the same item; the newest one is current
+  link_hash TEXT PRIMARY KEY,
+  link_nonce TEXT NOT NULL,
+  item_id INTEGER NOT NULL,
+  workspace_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX fresh_links_item ON fresh_links(item_id);
+CREATE INDEX fresh_links_workspace ON fresh_links(workspace_id);
+CREATE TABLE dead_links (                       -- links cut off for good
+  link_hash TEXT PRIMARY KEY,
+  item_id INTEGER NOT NULL,
   workspace_id INTEGER NOT NULL,
   reason TEXT NOT NULL CHECK (reason IN ('wrong_person','restore')),
   cut_at INTEGER NOT NULL,
   FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
 );
+CREATE INDEX dead_links_item ON dead_links(item_id);
 CREATE INDEX dead_links_workspace ON dead_links(workspace_id);
 
 -- Guards. App code checks first and answers politely; these stop bugs.
@@ -187,11 +199,13 @@ WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND workspace_id = N
 BEGIN SELECT RAISE(ABORT, 'item is not open'); END;
 
 CREATE TRIGGER approvals_dead BEFORE INSERT ON approvals
-WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE link_hash = COALESCE(
+  (SELECT link_hash FROM fresh_links WHERE item_id = NEW.item_id ORDER BY rowid DESC LIMIT 1),
+  (SELECT link_hash FROM items WHERE id = NEW.item_id)))
 BEGIN SELECT RAISE(ABORT, 'link was cut off'); END;
 
 CREATE TRIGGER dead_links_no_replace BEFORE INSERT ON dead_links
-WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE link_hash = NEW.link_hash)
 BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
 
 CREATE TRIGGER dead_links_fixed BEFORE UPDATE ON dead_links

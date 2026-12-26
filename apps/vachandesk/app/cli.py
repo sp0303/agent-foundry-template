@@ -78,11 +78,13 @@ def after_restore(data_dir):
             for table in ("sessions", "devices", "attempts"):
                 conn.execute(f"DELETE FROM {table}")
             # Any link not yet answered with a yes may have been withdrawn or cut off since.
+            current = ("COALESCE((SELECT link_hash FROM fresh_links f WHERE f.item_id=i.id "
+                       "ORDER BY f.rowid DESC LIMIT 1), i.link_hash)")
             conn.execute(
-                "INSERT INTO dead_links(item_id, workspace_id, reason, cut_at) "
-                "SELECT id, workspace_id, 'restore', ? FROM items i WHERE sent_at IS NOT NULL "
-                "AND status<>'approved' AND NOT EXISTS "
-                "(SELECT 1 FROM dead_links d WHERE d.item_id=i.id)", (now,))
+                "INSERT INTO dead_links(link_hash, item_id, workspace_id, reason, cut_at) "
+                f"SELECT {current}, id, workspace_id, 'restore', ? FROM items i "
+                "WHERE sent_at IS NOT NULL AND status<>'approved' AND NOT EXISTS "
+                f"(SELECT 1 FROM dead_links d WHERE d.link_hash={current})", (now,))
             conn.execute("UPDATE items SET status='withdrawn', closed_at=? "
                          "WHERE status='sent' AND expires_at > ?", (now, now))
     finally:

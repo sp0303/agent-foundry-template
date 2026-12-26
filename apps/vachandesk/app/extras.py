@@ -188,7 +188,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
         billed = items.billed(store)
         later = items.chain(store, item)
         record = store.find("approvals", item_id)
-        cut = store.find("dead_links", item_id)
+        cut = items.current_cut(store, item)
         questions = store.query("SELECT * FROM questions WHERE workspace_id=:wid AND item_id=:item "
                                 "ORDER BY id", {"item": item_id})
         state = items.view_state(item, later, clock.now())
@@ -198,13 +198,16 @@ def _item_page(item_id, status=200, errors=None, values=None):
             shown = offer.build(store, item, totals=state in ("open", "draft"))
         asked = items.confirmations(store, item_id) if item["kind"] == "noted" else []
     already = tally.already_billed(tally.counted(rows), rows, billed).get(item_id, 0)
+    turned_down = {i["id"]: i["price_paise"] for i in tally.refused_billed(rows, billed)}
+    note_id = item_id if item["kind"] == "noted" else item["confirms_id"]
+    refused = (note_id, turned_down[note_id]) if note_id in turned_down else None
     answered = next((a for a in reversed(asked) if a["status"] in tally.ANSWERED), None)
     counted = item_id in {i["id"] for i in tally.counted(rows)}
     events = [e for e in projects.timeline(rows, billed, questions) if e[3] == item_id]
     return render_template(
         "item.html", item=item, project=project, client=client, state=state, offer=shown,
         record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
-        already=already, cut=cut["reason"] if cut else None,
+        already=already, cut=cut, refused=refused,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
         events=events, errors=errors or {}, values=values or {}), status
 
@@ -265,17 +268,9 @@ def send(item_id):
 
 @bp.post("/items/<int:item_id>/wrong-person")
 def wrong_person(item_id):
-    latest = items.cut_links(g.store, item_id)
-    if latest["kind"] == "extra" and latest["status"] != "approved":
-        if latest["status"] == "draft":
-            return _to_item(latest["id"], "flash.link_cut.send")
-        try:  # the cut is already saved; a full plan only means there is no new draft
-            fresh = items.revise(g.store, latest["id"], settings.limits(g.store))
-            return _to_item(fresh, "flash.link_cut.send")
-        except Refused as refused:
-            if not refused.over_limit:
-                raise
-    return _to_item(item_id, "flash.link_cut")
+    target = items.cut_links(g.store, item_id)
+    auth.flash("flash.link_cut")
+    return redirect(url_for("extras.share", item_id=target), 303)
 
 
 @bp.get("/items/<int:item_id>/share")
@@ -284,7 +279,7 @@ def share(item_id):
     item = store.get("items", item_id)
     if item["sent_at"] is None:
         raise Refused("error.never_sent")
-    if store.find("dead_links", item_id):
+    if items.current_cut(store, item):
         raise Refused("error.link.cut")
     project = store.get("projects", item["project_id"])
     client = store.get("clients", project["client_id"])
@@ -293,8 +288,10 @@ def share(item_id):
     which = request.args.get("m")
     whatsapp = mail = text = None
     if link:
-        text = messages.body(item, project, client, g.workspace, link,
-                             which if which in ("nudge", "answered") else None)
+        kind = which if which in ("nudge", "answered") else None
+        if state != "open":
+            kind = "record"  # nothing to say yes to any more
+        text = messages.body(item, project, client, g.workspace, link, kind)
         whatsapp = messages.whatsapp(client["phone"], text)
         if client["email"]:
             mail = messages.mailto(client["email"], messages.subject(item, project), text)

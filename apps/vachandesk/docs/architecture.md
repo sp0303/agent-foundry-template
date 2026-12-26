@@ -179,13 +179,25 @@ CREATE TABLE billings (                         -- separate, so undoing it never
 );
 CREATE INDEX billings_workspace ON billings(workspace_id);
 
-CREATE TABLE dead_links (                       -- cut off for good; the item itself stays frozen
-  item_id INTEGER PRIMARY KEY,
+CREATE TABLE fresh_links (                      -- a new link to the same item; the newest one is current
+  link_hash TEXT PRIMARY KEY,
+  link_nonce TEXT NOT NULL,
+  item_id INTEGER NOT NULL,
+  workspace_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX fresh_links_item ON fresh_links(item_id);
+CREATE INDEX fresh_links_workspace ON fresh_links(workspace_id);
+CREATE TABLE dead_links (                       -- links cut off for good
+  link_hash TEXT PRIMARY KEY,
+  item_id INTEGER NOT NULL,
   workspace_id INTEGER NOT NULL,
   reason TEXT NOT NULL CHECK (reason IN ('wrong_person','restore')),
   cut_at INTEGER NOT NULL,
   FOREIGN KEY (item_id, workspace_id) REFERENCES items(id, workspace_id) ON DELETE CASCADE
 );
+CREATE INDEX dead_links_item ON dead_links(item_id);
 CREATE INDEX dead_links_workspace ON dead_links(workspace_id);
 
 -- Guards. App code checks first and answers politely; these stop bugs.
@@ -224,11 +236,13 @@ WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND workspace_id = N
 BEGIN SELECT RAISE(ABORT, 'item is not open'); END;
 
 CREATE TRIGGER approvals_dead BEFORE INSERT ON approvals
-WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE link_hash = COALESCE(
+  (SELECT link_hash FROM fresh_links WHERE item_id = NEW.item_id ORDER BY rowid DESC LIMIT 1),
+  (SELECT link_hash FROM items WHERE id = NEW.item_id)))
 BEGIN SELECT RAISE(ABORT, 'link was cut off'); END;
 
 CREATE TRIGGER dead_links_no_replace BEFORE INSERT ON dead_links
-WHEN EXISTS (SELECT 1 FROM dead_links WHERE item_id = NEW.item_id)
+WHEN EXISTS (SELECT 1 FROM dead_links WHERE link_hash = NEW.link_hash)
 BEGIN SELECT RAISE(ABORT, 'link stays cut'); END;
 
 CREATE TRIGGER dead_links_fixed BEFORE UPDATE ON dead_links
@@ -365,11 +379,11 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 | POST | `/items/<id>/send` | owner | Draft → sent | 400 price missing or date passed; 409 not a draft |
 | GET | `/items/<id>/share` | owner | Send sheet; `?m=nudge` or `?m=answered` picks the message | 409 never sent |
 | POST | `/items/<id>/withdraw` | owner | Open → withdrawn | 409 not open |
-| POST | `/items/<id>/wrong-person` | owner | Cut off every link sent so far; new draft when possible | 409 never sent |
+| POST | `/items/<id>/wrong-person` | owner | Cut off every link sent so far; a fresh link for the same version | 409 never sent |
 | POST | `/items/<id>/revise` | owner | New draft version; withdraws an open one in the same step | 409 approved, noted, scope, already replaced, or a limit |
 | POST | `/items/<id>/delete` | owner | Delete a draft | 409 not a draft |
 | POST | `/items/<id>/confirm` | owner | Draft asking the client to confirm a noted extra | 409 not noted, or asked already |
-| POST | `/items/<id>/remove` | owner | Take back a noted extra | 409 billed, or answered by the client |
+| POST | `/items/<id>/remove` | owner | Take back a noted extra | 409 billed, or answered by the client (a billed note the client refused can be removed) |
 | POST | `/items/<id>/billed`, `/unbilled` | owner | Mark or undo; both idempotent | 409 not counted, or no charge |
 | POST | `/items/<id>/nudged` | owner | Sets `nudged_at`; 204 | 409 not open |
 | POST | `/questions/<id>/reply` | owner | One reply per question; goes to the send sheet | 409 replied, or item not open |
@@ -396,7 +410,9 @@ unbilled   = sum(price_paise of counted that is not billed, less what was alread
 
 **Billing a note that is later confirmed.** A note marked billed keeps its `billings` row. If the client's answer is for no more than the
 note's price, the confirmation counts as billed (`items.billed`; no second row). For a higher price only the difference is unbilled, with
-"₹2,000 of this is already billed"; for a lower one nothing is owed and it says "You billed ₹X more than agreed". Home, the project, the item
+"₹2,000 of this is already billed"; for a lower one nothing is owed and it says "You billed ₹X more than agreed". If the client says no to a
+billed note, it leaves the total but the item, project, Home and CSV ("Client said no", amount 0.00) say "You billed ₹X for this, and the client
+said no" until the billing is undone or the note removed. Home, the project, the item
 page and the CSV (column "Billing note"; over-billed rows carry amount 0.00) show the same.
 
 **Dates.** A year is printed when it is not the current one or the two dates shown differ in year; approved pages and statements always
@@ -493,9 +509,11 @@ a stolen backup say yes as the client. The cost is one key file, kept out of bac
 but cannot be shown again; the page then offers a new version. Always compare the derived hash with `link_hash` before showing a link.
 
 **An old link follows on to the newest version** by design. When it reached the wrong person, **This link reached the wrong person** records
-every sent version up to now in `dead_links` (insert-only), withdraws the open one and readies a new draft. A dead link answers 410 with only
-"This link no longer works. Ask the business for a new one": no title, price or name, for GET and every POST. It works for a scope too. On an
-approved extra the record stays and only its link dies.
+the hash of every link sent so far in `dead_links`
+(insert-only) and gives the newest sent version a fresh link **in place** (`fresh_links`): no new version, nothing counted towards a limit, and
+the version stays open, approved or declined, so the fresh link shows the same page. A dead link answers 410 with only "This link no longer
+works. Ask the business for a new one": no title, price or name, for GET and every POST. A POST already on its way is checked again inside the
+write transaction. It works for a scope too.
 
 Lower-case letters and digits only: WhatsApp would mangle `_`, `*` or a trailing `-`. Links use `PUBLIC_URL`, never the request's host.
 

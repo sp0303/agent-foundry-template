@@ -32,7 +32,7 @@ def approvals(store):
     return {a["item_id"]: a for a in store.query("SELECT * FROM approvals WHERE workspace_id=:wid")}
 
 
-def _row(project, item, records, owed, note):
+def _row(project, item, records, owed, note, status=None):
     record = records.get(item["id"])
     noted = item["kind"] == "noted"
     return {
@@ -40,7 +40,7 @@ def _row(project, item, records, owed, note):
         "project": project["title"], "title": item["title"],
         "price_paise": owed, "gst": t("gst." + item["gst_mode"]),
         "days": item["extra_days"], "noted": noted,
-        "confirmation": t("noted.words") if noted else t("csv.approved"),
+        "confirmation": status or (t("noted.words") if noted else t("csv.approved")),
         "approved_by": "" if noted else record["approver_name"],
         "date": item["agreed_on"] if noted
                 else clock.local(record["approved_at"]).date().isoformat(),
@@ -54,13 +54,17 @@ def unbilled_rows(store, data, over=False):
     rows = []
     for project in data["projects"]:
         for item in project["figures"]["overbilled" if over else "unbilled_items"]:
-            if over:
+            status = None
+            if over and item.get("refused"):
+                owed, status = 0, t("csv.declined")
+                note = t("billing.refused", amount=money.fmt(item["over_paise"]))
+            elif over:
                 owed, note = 0, t("billing.over", amount=money.fmt(item["over_paise"]))
             else:
                 owed = item["owed_paise"]
                 note = t("billing.already", amount=money.fmt(item["already_paise"])) \
                     if item["already_paise"] else ""
-            rows.append(_row(project, item, records, owed, note))
+            rows.append(_row(project, item, records, owed, note, status))
     return sorted(rows, key=lambda r: (r["date"], r["id"]))
 
 

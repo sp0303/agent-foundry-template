@@ -74,6 +74,7 @@ def view(project_id):
         entry = {"item": row, "state": items.view_state(row, later_of[row["id"]], now),
                  "billed": row["id"] in billed, "answered": row["id"] in answered,
                  "already": figures["already"].get(row["id"], 0),
+                 "refused": figures["refused"].get(row["id"]),
                  "counted": row["id"] in figures["counted_ids"]}
         if row["kind"] == "scope":
             scope = entry

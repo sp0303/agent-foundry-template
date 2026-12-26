@@ -13,15 +13,15 @@ def _open_link(token):
     found = links.find(token)
     if found is None:
         abort(404)
-    item_id, workspace_id = found
+    item_id, workspace_id, g.link_hash = found
     g.store = WorkspaceStore(db.get(), workspace_id)
-    _refuse_cut(item_id)
+    _refuse_cut()
     return g.store.get("items", item_id)
 
 
-def _refuse_cut(item_id):
+def _refuse_cut():
     """A link that was cut off shows nothing at all about what it was for."""
-    if g.store.find("dead_links", item_id):
+    if g.store.find("dead_links", g.link_hash):
         abort(410)
 
 
@@ -40,7 +40,7 @@ def _check_sender():
 def _render(token, item, status=200, **extra):
     """Templates get the offer and the state, never a row."""
     store = g.store
-    _refuse_cut(item["id"])  # again: it may have been cut while this request waited
+    _refuse_cut()  # again: it may have been cut while this request waited
     current = extra.pop("current", None)
     later = items.chain(store, item)
     state = items.view_state(item, later, clock.now())
@@ -79,7 +79,7 @@ def approve(token):
     _check_sender()
     typed = request.form.get("name", "")
     outcome, current = items.approve(g.store, item["id"], forms.name_of_approver(typed),
-                                     request.form.get("shown", ""))
+                                     request.form.get("shown", ""), g.link_hash)
     if outcome == "done":
         return _back(token, done=1)
     if outcome == "already":
@@ -102,7 +102,7 @@ def decline(token):
     if form.errors:
         return _render(token, item, 400, errors=form.errors,
                        values={"reason": form.raw("reason")})
-    outcome = items.decline(g.store, item["id"], reason)
+    outcome = items.decline(g.store, item["id"], reason, g.link_hash)
     if outcome == "done":
         return _back(token, done=1)
     if outcome == "already":
@@ -123,6 +123,7 @@ def question(token):
     auth.question_attempt(item["id"])
     store = g.store
     with db.tx():
+        items.refuse_dead(store, g.link_hash)
         current = store.get("items", item["id"])
         if items.state(store, current) != "open":
             outcome = "closed"

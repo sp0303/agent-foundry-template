@@ -7,8 +7,8 @@ from .text import t
 
 
 def pick(item, kind=None):
-    """Which message fits this item; kind is 'nudge' or 'answered' when asked for."""
-    if kind in ("nudge", "answered"):
+    """Which message fits this item; kind is 'nudge', 'answered' or 'record' when asked for."""
+    if kind in ("nudge", "answered", "record"):
         return kind
     if item["kind"] == "scope":
         return "scope"

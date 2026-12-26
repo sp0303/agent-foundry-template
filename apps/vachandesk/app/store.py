@@ -2,9 +2,9 @@
 from flask import abort
 
 TABLES = {"clients", "projects", "items", "approvals", "questions", "billings", "dead_links",
-          "sessions"}
-KEYS = {"approvals": "item_id", "billings": "item_id", "dead_links": "item_id",
-        "sessions": "token_hash"}
+          "fresh_links", "sessions"}
+KEYS = {"approvals": "item_id", "billings": "item_id", "dead_links": "link_hash",
+        "fresh_links": "link_hash", "sessions": "token_hash"}
 
 
 class WorkspaceStore:

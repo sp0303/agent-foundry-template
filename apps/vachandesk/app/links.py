@@ -50,21 +50,34 @@ def new():
     return nonce, token_hash(derive(key, nonce))
 
 
+def current(item):
+    """(nonce, hash) of the link that is current for a sent item: the newest fresh one, if any."""
+    row = db.get().execute("SELECT link_nonce, link_hash FROM fresh_links WHERE item_id=? "
+                           "ORDER BY rowid DESC LIMIT 1", (item["id"],)).fetchone()
+    if row:
+        return row["link_nonce"], row["link_hash"]
+    return item.get("link_nonce"), item.get("link_hash")
+
+
 def url(item):
     """The full client link, or None when the key no longer matches what was sent."""
     key = load_key(current_app.config["DATA_DIR"])
-    if key is None or not item.get("link_nonce"):
+    nonce, digest = current(item)
+    if key is None or not nonce:
         return None
-    token = derive(key, item["link_nonce"])
-    if not hmac.compare_digest(token_hash(token), item["link_hash"]):
+    token = derive(key, nonce)
+    if not hmac.compare_digest(token_hash(token), digest):
         return None
     return f"{current_app.config['PUBLIC_URL']}/c/{token}"
 
 
 def find(token):
-    """(item id, workspace id) for a token, or None."""
+    """(item id, workspace id, link hash) for a token, or None."""
     if not TOKEN.fullmatch(token):
         return None
-    row = db.get().execute("SELECT id, workspace_id FROM items WHERE link_hash=?",
-                           (token_hash(token),)).fetchone()
-    return (row["id"], row["workspace_id"]) if row else None
+    digest = token_hash(token)
+    row = db.get().execute(
+        "SELECT id, workspace_id FROM items WHERE link_hash=? UNION ALL "
+        "SELECT item_id, workspace_id FROM fresh_links WHERE link_hash=?",
+        (digest, digest)).fetchone()
+    return (row[0], row[1], digest) if row else None

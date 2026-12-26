@@ -11,6 +11,9 @@
   {% if item.version > 1 %}<span class="quiet">{{ t('item.version', number=item.version) }}</span>{% endif %}
 </p>
 {% if cut %}<p class="banner banner--wait">{{ t('item.link_cut.' ~ cut) }}</p>{% endif %}
+{% if refused %}
+<p class="billing-note">{{ t('billing.refused', amount=rupees(refused[1])) }}{% if refused[0] != item.id %} <a href="{{ url_for('extras.view', item_id=refused[0]) }}">{{ t('billing.see_note') }}</a>{% endif %}</p>
+{% endif %}
 {% if errors.get('send') %}<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(errors.send) }}</p>{% endif %}
 
 <article class="chit chit--{{ state }}">
@@ -83,7 +86,8 @@
       {% if billed_at is none %}{{ m.post(url_for('extras.billed', item_id=item.id), 'action.mark_billed') }}
       {% else %}<p>{{ m.status('noted', billed=true) }}</p>{{ m.post(url_for('extras.unbilled', item_id=item.id), 'action.undo_billed') }}{% endif %}
     {% endif %}
-    {% if billed_at is none and not answered %}{{ m.post(url_for('extras.remove', item_id=item.id), 'noted.remove', style='danger', confirm='noted.remove_confirm') }}{% endif %}
+    {% if refused %}{{ m.post(url_for('extras.unbilled', item_id=item.id), 'action.undo_billed') }}{% endif %}
+    {% if refused or (billed_at is none and not answered) %}{{ m.post(url_for('extras.remove', item_id=item.id), 'noted.remove', style='danger', confirm='noted.remove_confirm') }}{% endif %}
   {% endif %}
 {% elif state == 'draft' %}
   {{ m.post(url_for('extras.send', item_id=item.id), 'extra.send', style='primary') }}

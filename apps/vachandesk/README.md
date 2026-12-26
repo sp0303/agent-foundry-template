@@ -110,7 +110,8 @@ link.
    - Home lists "Send these links again". Open each one, make a new version and send it.
    - Withdraw again anything they withdrew since the backup, before sending.
    - On an approved extra whose link they had cut off since the backup, press "This link
-     reached the wrong person" again: approved pages stay readable after a restore.
+     reached the wrong person" again: approved pages stay readable after a restore. It gives a
+     fresh link to send.
    - Anything agreed or added since the backup is gone and has to be entered again.
 
 ## Operator commands

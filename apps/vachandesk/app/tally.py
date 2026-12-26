@@ -59,6 +59,15 @@ def overbilled(counted_items, already):
             if already.get(i["id"], 0) > i["price_paise"]]
 
 
+def refused_billed(items, billed_ids):
+    """Notes that were billed and that the client then turned down. Nothing is owed on them and
+    they are in no total, but the money billed has to stay in sight."""
+    said = {status: {i["confirms_id"] for i in items if i["status"] == status} for status in ANSWERED}
+    return [{**i, "over_paise": i["price_paise"], "refused": True} for i in items
+            if i["status"] == "noted" and i["id"] in billed_ids
+            and i["id"] in said["declined"] - said["approved"]]
+
+
 def amount(items, key="price_paise"):
     return sum(i[key] for i in items)
 
@@ -74,6 +83,7 @@ def project(agreed_paise, delivery_date, items, billed_ids):
     noted = [i for i in live if i["kind"] == "noted"]
     already = already_billed(live, items, billed_ids)
     owed = unbilled(live, billed_ids, already)
+    refused = refused_billed(items, billed_ids)
     return {
         "agreed": agreed_paise,
         "approved": amount(approved),
@@ -87,6 +97,7 @@ def project(agreed_paise, delivery_date, items, billed_ids):
         "unbilled_noted": noted_amount(owed),
         "unbilled_items": owed,
         "already": already,
-        "overbilled": overbilled(live, already),
+        "overbilled": overbilled(live, already) + refused,
+        "refused": {i["id"]: i["over_paise"] for i in refused},
         "counted_ids": {i["id"] for i in live},
     }

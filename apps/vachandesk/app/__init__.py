@@ -137,6 +137,8 @@ def create_app(config=None):
 
     @app.errorhandler(Refused)
     def refused(error):
+        if error.status == 410:
+            return _error_page(410)
         return _error_page(error.status, error.key)
 
     @app.errorhandler(HTTPException)
