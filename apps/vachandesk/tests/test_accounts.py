@@ -4,7 +4,7 @@ import re
 import pytest
 
 from app import auth
-from conftest import Owner, csrf_in, text_of
+from conftest import csrf_in, text_of
 
 
 def signup(app, web=None, **form):

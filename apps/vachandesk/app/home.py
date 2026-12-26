@@ -1,5 +1,4 @@
 """Home: what you have not billed, then what needs doing."""
-import json
 
 from flask import Blueprint, Response, g, render_template
 

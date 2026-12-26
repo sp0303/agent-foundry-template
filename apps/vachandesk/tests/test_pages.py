@@ -11,6 +11,7 @@ from flask import url_for
 
 from app import messages
 from app.auth import ANON_COOKIE
+from app.projects import timeline
 from conftest import Owner, approve_extra, csrf_in, text_of, visit
 
 APP = Path(__file__).resolve().parents[1] / "app"
@@ -398,3 +399,12 @@ def test_every_text_key_in_templates_exists():
 def test_stylesheet_tokens_match_the_design():
     design = (APP.parent / "design" / "tokens.css").read_text().split("*/", 1)[1]
     assert (APP / "static" / "tokens.css").read_text().split("*/", 1)[1] == design
+
+
+def test_timeline_keeps_the_steps_of_one_second_in_order():
+    at = 1781929800
+    row = {"id": 1, "title": "Page", "kind": "extra", "status": "approved",
+           "sent_at": at, "closed_at": at, "created_at": at}
+    question = {"item_id": 1, "asked_at": at, "replied_at": at}
+    events = timeline([row], {1: at}, [question])
+    assert [e[1] for e in events] == ["billed", "approved", "replied", "asked", "sent"]

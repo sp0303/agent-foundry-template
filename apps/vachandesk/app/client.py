@@ -33,6 +33,7 @@ def _check_sender():
 def _render(token, item, status=200, **extra):
     """Templates get the offer and the state, never a row."""
     store = g.store
+    current = extra.pop("current", None)
     later = items.chain(store, item)
     state = items.view_state(item, later, clock.now())
     approval = newer_url = None
@@ -41,17 +42,14 @@ def _render(token, item, status=200, **extra):
         shown = json.loads(record["shown_json"])
         approval = {"name": record["approver_name"], "at": record["approved_at"]}
     else:
-        current = extra.pop("current", None)
         shown = current or offer.build(store, item, totals=state == "open")
     if state == "replaced":
         newest = items.newest_sent(later)
         link = links.url(newest)
         newer_url = url_for("client.page", token=link.rsplit("/", 1)[1]) if link else None
-    extra.pop("current", None)
-    closed_on = item["closed_at"]
     return render_template(
         "client.html", token=token, offer=shown, state=state, approval=approval,
-        newer_url=newer_url, decline_reason=item["decline_reason"], closed_at=closed_on,
+        newer_url=newer_url, decline_reason=item["decline_reason"],
         fingerprint=offer.fingerprint(shown) if state == "open" else "",
         own=_own_link(), **{"errors": {}, "values": {}, "notice": None, "done": False, **extra}
     ), status

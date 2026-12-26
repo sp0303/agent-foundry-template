@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from flask import url_for
 
-from conftest import Owner, approve_extra, dump, text_of, visit
+from conftest import Owner, approve_extra, dump, visit
 
 APP = Path(__file__).resolve().parents[1] / "app"
 

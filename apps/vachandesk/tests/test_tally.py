@@ -2,7 +2,7 @@
 import pytest
 
 from app import tally
-from conftest import Visitor, approve_extra, visit
+from conftest import approve_extra, visit
 
 
 def row(id, kind="extra", status="approved", price=0, confirms=None, value=0, free=0, days=0):

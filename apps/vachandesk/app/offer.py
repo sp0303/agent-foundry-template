@@ -35,7 +35,7 @@ def build(store, item, totals=True):
             "WHERE workspace_id=:wid AND item_id=:item ORDER BY id", {"item": item["id"]}),
         "sentence": sentence(item),
     }
-    if totals and item["kind"] != "scope":
+    if totals and item["kind"] != "scope" and item["price_paise"] is not None:
         offer.update(figures(store, project, item))
     return offer
 

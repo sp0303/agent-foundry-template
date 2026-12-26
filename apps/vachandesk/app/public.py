@@ -1,7 +1,7 @@
 """Pages anyone can see: landing, privacy, sign-up, sign-in, recovery, health."""
 import os
 
-from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, redirect, render_template, request, url_for
 
 from . import auth, db, forms
 

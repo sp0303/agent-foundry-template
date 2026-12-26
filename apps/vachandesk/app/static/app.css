@@ -1,6 +1,6 @@
 /* A shop counter bill book. Colours, type and space come from tokens.css. */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: 6rem; }
 body {
   margin: 0; background: var(--counter); color: var(--ink);
   font-family: var(--font); font-size: var(--text-m); line-height: var(--leading);
@@ -17,6 +17,7 @@ main { width: 100%; max-width: var(--width-read); margin: 0 auto; padding: var(-
 main:focus { outline: none; }
 .quiet, .hint, .for, .small-print { color: var(--ink-2); font-size: var(--text-s); }
 .pre { white-space: pre-line; }
+p + h2, dl + h2 { margin-top: var(--space-5); }
 .lead { font-size: var(--text-l); margin-bottom: var(--space-4); }
 .phone { white-space: nowrap; }
 :focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
@@ -40,6 +41,7 @@ main:focus { outline: none; }
 }
 .bar .new-extra:focus-visible { outline-color: var(--focus); }
 body.has-dock main { padding-bottom: 7rem; }
+body.has-dock .only-wide { display: none; }
 
 /* Buttons */
 .btn, summary.btn {
@@ -62,6 +64,7 @@ button.btn--danger { background: var(--no); color: var(--on-no); }
 .btn--yes { font-size: var(--text-l); font-weight: var(--weight-heavy); min-height: var(--target-primary); }
 .link-btn { font: inherit; background: none; border: 0; color: var(--stamp); text-decoration: underline; cursor: pointer; min-height: var(--target); padding: 0 var(--space-2); }
 .one-button { margin: 0; }
+.btn + p, .preview + .btn { margin-top: var(--space-4); }
 
 /* Fields */
 .field { margin: var(--space-4) 0 0; border: 0; min-width: 0; }
@@ -119,8 +122,8 @@ summary::-webkit-details-marker { display: none; }
 .chit-title { font-size: var(--text-xl); line-height: var(--leading-tight); font-weight: var(--weight-heavy); margin: var(--space-1) 0 var(--space-2); }
 .price { margin-top: var(--space-4); display: flex; flex-direction: column; align-items: flex-start; }
 .price b { font-family: var(--font-figure); font-size: var(--text-figure); line-height: 1.1; font-weight: var(--weight-heavy); font-variant-numeric: tabular-nums; background: var(--marker); color: var(--on-marker); padding: 0 var(--space-2); max-width: 100%; }
-.price b.long { font-size: 2.25rem; }
-.price b.price-none { font-size: var(--text-xl); }
+.price b.long { font-size: 1.75rem; }
+.price b.price-none, .price b.words { font-size: var(--text-hero); }
 .price--old b { text-decoration: line-through; background: var(--off-wash); color: var(--off); }
 .old-word { font-weight: var(--weight-heavy); color: var(--off); }
 .chit--expired .chit-title, .chit--replaced .chit-title, .chit--withdrawn .chit-title { color: var(--off); }
@@ -133,7 +136,8 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 /* The tally: a column of figures with a double rule above the total */
 .tally { border-top: var(--line-strong) dashed var(--rule); margin-top: 1.25rem; padding-top: var(--space-4); }
 .tally div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); align-items: baseline; }
-.tally dd { font-family: var(--font-figure); font-size: var(--text-l); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; margin-left: auto; }
+.tally dt { flex: 1 1 8rem; }
+.tally dd { flex: 0 0 auto; font-family: var(--font-figure); font-size: var(--text-l); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; margin-left: auto; }
 .tally .total { border-top: var(--line-total) double var(--ink); margin-top: var(--space-2); padding-top: var(--space-2); font-weight: var(--weight-heavy); }
 .tally .total dd { font-size: var(--text-xl); font-weight: var(--weight-heavy); }
 .tally--big { border-top: 0; margin-top: 0; padding-top: 0; }
@@ -141,13 +145,13 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 
 /* Stamp */
 .stamp {
-  display: table; margin: 0 0 var(--space-4) auto; transform: rotate(-8deg);
+  display: table; margin: var(--space-4) var(--space-3) var(--space-5) auto; transform: rotate(-8deg);
   border: 6px double var(--stamp); color: var(--stamp); border-radius: 8px; padding: var(--space-1) var(--space-4);
   font-family: var(--font-figure); font-size: var(--text-hero); line-height: 1.1; font-weight: var(--weight-heavy); letter-spacing: 0.12em;
   animation: land var(--speed) ease-out;
 }
 .stamp--declined { border-color: var(--no); color: var(--no); }
-.stamp--expired, .stamp--replaced, .stamp--withdrawn { border-color: var(--off); color: var(--off); font-size: 1.75rem; }
+.stamp--expired, .stamp--replaced, .stamp--withdrawn { border-color: var(--off); color: var(--off); font-size: 1.5rem; letter-spacing: 0.08em; padding: var(--space-1) var(--space-3); }
 @keyframes land { from { transform: rotate(-8deg) scale(1.3); } to { transform: rotate(-8deg) scale(1); } }
 
 /* Client page */
@@ -177,7 +181,7 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 
 /* Home */
 .headline b { display: table; font-family: var(--font-figure); font-size: var(--text-figure); line-height: 1.1; font-weight: var(--weight-heavy); font-variant-numeric: tabular-nums; background: var(--marker); color: var(--on-marker); padding: 0 var(--space-2); max-width: 100%; }
-.headline b.long { font-size: var(--text-hero); }
+.headline b.long { font-size: 1.75rem; }
 .headline span { display: block; font-weight: var(--weight-strong); }
 .headline span.quiet { font-weight: var(--weight-normal); }
 .jump { display: flex; flex-wrap: wrap; gap: var(--space-4); }
@@ -200,7 +204,6 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 .quotes { list-style: none; }
 .quotes li { background: var(--chit); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-2); font-size: var(--text-l); font-weight: var(--weight-strong); }
 .steps { padding-left: var(--space-5); margin-bottom: var(--space-4); }
-.sample--stamped .stamp { margin-bottom: 0; }
 
 .recovery { font-family: ui-monospace, "Roboto Mono", monospace; font-size: var(--text-l); font-weight: var(--weight-strong); letter-spacing: 0.08em; background: var(--chit-2); padding: var(--space-4); text-align: center; overflow-wrap: normal; }
 .kept dt { font-weight: var(--weight-strong); margin-top: var(--space-3); }
@@ -220,10 +223,18 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
   .sheet table, .sheet tbody, .sheet tr, .sheet td { display: block; }
   .sheet tr { border-bottom: var(--line-strong) solid var(--rule); padding: var(--space-2) 0; }
   .sheet td, .sheet td.num { display: flex; justify-content: space-between; gap: var(--space-4); border: 0; padding: 0; text-align: right; }
-  .sheet td::before { content: attr(data-th); color: var(--ink-2); font-size: var(--text-s); text-align: left; }
+  .sheet td::before { content: attr(data-th); flex: none; color: var(--ink-2); font-size: var(--text-s); text-align: left; }
+}
+
+@media (max-width: 639px) {
+  .bar-in { column-gap: var(--space-2); }
+  .wordmark { font-size: var(--text-m); }
+  .bar nav { gap: 0; }
+  .bar nav a { font-size: var(--text-s); padding: 0 6px; }
 }
 
 @media (min-width: 640px) {
+  body.has-dock .only-wide { display: flex; }
   .chit { padding: var(--space-6); }
   .bar .new-extra { position: static; width: auto; box-shadow: none; min-height: var(--target); margin: var(--space-1) 0; }
   .bar .new-extra:focus-visible { outline-color: var(--focus-on-ink); }

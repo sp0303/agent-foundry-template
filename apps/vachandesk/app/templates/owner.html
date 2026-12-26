@@ -11,7 +11,8 @@
       <a href="{{ url_for('clients.index') }}"{% if here in ('clients', 'projects') %} aria-current="page"{% endif %}>{{ t('nav.clients') }}</a>
       <a href="{{ url_for('settings.index') }}"{% if here == 'settings' %} aria-current="page"{% endif %}>{{ t('nav.settings') }}</a>
     </nav>
-    {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit') %}
+    {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit', 'clients.new', 'clients.edit',
+                                   'clients.project_new', 'projects.edit', 'settings.password', 'settings.delete') %}
     <a class="btn btn--primary new-extra" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ t('nav.new_extra') }}</a>
     {% endif %}
   </div>

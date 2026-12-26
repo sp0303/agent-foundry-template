@@ -1,6 +1,7 @@
 """Extras: the fast path, noted ones, the extra's own page and the owner's moves."""
 import json
 import secrets
+from datetime import timedelta
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
@@ -79,6 +80,7 @@ def new():
         if wanted is not None:
             store.get("projects", wanted)
         return page({"project": wanted or last or "new", "extra_days": "0",
+                     "valid_until": (clock.today() + timedelta(days=7)).isoformat(),
                      "form_key": secrets.token_hex(16)}, {})
 
     form = forms.Form(request.form)

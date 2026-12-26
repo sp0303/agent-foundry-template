@@ -7,7 +7,7 @@ import zipfile
 import pytest
 
 from app import export
-from conftest import approve_extra, dump
+from conftest import approve_extra
 
 NASTY = ["=1+1", "+91 call", "-2", "@SUM(A1)", "  =HYPERLINK(1)"]
 

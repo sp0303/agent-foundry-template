@@ -5,7 +5,7 @@
 <article class="chit">
   <p class="for">{{ client.name }} · {{ project.title }}</p>
   <p class="chit-title">{{ t('client.scope_title') if item.kind == 'scope' else item.title }}</p>
-  <p class="price"><b>{{ t('client.no_charge') if item.no_charge else rupees(item.price_paise) }}</b></p>
+  <p class="price"><b class="{{ 'words' if item.no_charge else ('long' if rupees(item.price_paise)|length > 9 else '') }}">{{ t('client.no_charge') if item.no_charge else rupees(item.price_paise) }}</b></p>
   <p class="quiet">{{ t('share.locked') }}</p>
 </article>
 {% if state != 'open' %}<p class="banner banner--wait">{{ t('share.not_open') }} {{ m.status(state) }}</p>{% endif %}

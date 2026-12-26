@@ -19,6 +19,10 @@ def is_locked(rows):
                for r in rows)
 
 
+STEP = {"noted": 0, "sent": 0, "asked": 1, "replied": 2, "billed": 4}
+CLOSING = 3  # approved, declined, withdrawn, removed
+
+
 def timeline(rows, billed, questions):
     """Newest first: (instant, text key, item title)."""
     titles = {r["id"]: r["title"] for r in rows}
@@ -41,7 +45,8 @@ def timeline(rows, billed, questions):
             events.append((q["asked_at"], "asked", titles[q["item_id"]], q["item_id"]))
             if q["replied_at"] is not None:
                 events.append((q["replied_at"], "replied", titles[q["item_id"]], q["item_id"]))
-    events.sort(key=lambda e: (e[0], e[3]), reverse=True)
+    # Times are whole seconds; within one second an item's steps keep their natural order.
+    events.sort(key=lambda e: (e[0], e[3], STEP.get(e[1], CLOSING)), reverse=True)
     return events
 
 

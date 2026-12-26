@@ -88,7 +88,7 @@
 <div class="price{% if old %} price--old{% endif %}">
   {% if old %}<span class="old-word">{{ t('client.old') }}</span>{% endif %}
   {% if o.no_charge %}
-    <b>{{ t('client.no_charge') }}</b>
+    <b class="words">{{ t('client.no_charge') }}</b>
     {% if o.value_paise %}<span class="quiet">{{ t('client.usually', value=rupees(o.value_paise)) }}</span>{% endif %}
   {% elif o.price_paise is none %}
     <b class="price-none">{{ t('client.no_price') }}</b>
@@ -96,7 +96,7 @@
     <b{% if rupees(o.price_paise)|length > 9 %} class="long"{% endif %}>{{ rupees(o.price_paise) }}</b>
   {% endif %}
   <span class="quiet">
-    {% if not o.no_charge %}{{ t('gst.' ~ o.gst_mode) }}.{% endif %}
+    {% if not o.no_charge %}{{ t('gst.' ~ o.gst_mode) }}.{{ ' ' }}{% endif %}
     {% if o.kind != 'scope' and o.extra_days %}{{ tn('client.adds', o.extra_days) }}{% endif %}
   </span>
 </div>
