@@ -15,6 +15,8 @@ on **Antigravity (agy / Gemini)**. Git is the shared workspace. See
 | Role | Runtime | How to invoke | Status |
 |---|---|---|---|
 | **Jacobin** — Business analyst | Claude | played live by the main session | charter only |
+| **Kabir** — Competitor analyst | Claude subagent | "use the competitor-analyst subagent…" | built |
+| **Meera** — Marketing strategist | Claude subagent | "use the marketing-strategist subagent…" | built |
 | **Arjun** — Architect | Claude subagent | "use the architect subagent…" | built |
 | **Sparsha** — UX / UI designer | Claude subagent | "use the ux-ui-designer subagent…" | built |
 | **Vaka** — Developer | **Antigravity (agy)** | `agy -p "<task>"` (see recipe) | built |
