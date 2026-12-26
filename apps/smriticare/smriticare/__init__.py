@@ -12,11 +12,11 @@ import click
 from flask import Flask, Request, current_app, g, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
-from werkzeug.routing import RequestRedirect
+from werkzeug.routing import IntegerConverter, RequestRedirect, ValidationError
 from werkzeug.security import generate_password_hash
 
 from . import auth, clock, config as settings, db, fmt
-from .forms import Stale, new_form_key
+from .forms import Stale, new_form_key, row_id
 from .store import FamilyStore, RecordsFull
 from .text import APP_NAME, t
 
@@ -53,10 +53,21 @@ class UploadRequest(Request):
                                     dir=os.path.join(current_app.config["DATA_DIR"], "tmp"))
 
 
+class RecordId(IntegerConverter):
+    """Every <int:...> in a route is a record number: the same parser as for a form's."""
+
+    def to_python(self, value: str) -> int:
+        number = row_id(value)
+        if not number:
+            raise ValidationError()
+        return number
+
+
 def create_app(config: dict | None = None) -> Flask:
     os.umask(0o077)
     values = settings.load(config)
     app = Flask(__name__)
+    app.url_map.converters["int"] = RecordId
     app.request_class = UploadRequest
     app.config.update(values)
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST
@@ -99,7 +110,7 @@ def _register(app: Flask) -> None:
     app.add_url_rule("/healthz", "healthz", public.healthz)
     cli.register(app)
 
-    app.jinja_env.globals.update(t=t, app_name=APP_NAME, csrf_token=auth.csrf_token,
+    app.jinja_env.globals.update(t=t, typed_words=fmt.typed_words, app_name=APP_NAME, csrf_token=auth.csrf_token,
                                  form_key=new_form_key, pop_flash=auth.pop_flash,
                                  who_line=brief.who_line, since_line=brief.since_line,
                                  dose_cells=medicines.dose_cells)
@@ -211,6 +222,8 @@ def _error_page(status: int, message: str | None = None):
 def _http_error(error: HTTPException):
     if error.code is None or error.code < 400:
         return error
+    if error.code == 404 and request.method == "POST" and request.form.get("page") and g.get("user"):
+        return render_template("gone.html", posted=request.form), 409
     return _error_page(error.code)
 
 

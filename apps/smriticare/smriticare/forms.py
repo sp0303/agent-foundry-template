@@ -1,6 +1,7 @@
 """Parsing and limits for submitted values. Errors are collected per field as messages."""
 import re
 import secrets
+import unicodedata
 from datetime import date
 from decimal import Decimal
 
@@ -79,6 +80,13 @@ class Form:
                 self.fail(name, "error.required")
         elif len(value) > limit:
             self.fail(name, "error.too_long", limit=limit)
+        return value
+
+    def name(self, field: str):
+        """A doctor's or medicine's name: needs something to tell it apart from another."""
+        value = self.text(field, required=True)
+        if value and all(unicodedata.category(c)[0] in "PSZC" for c in value):
+            self.fail(field, "error.name_letters")
         return value
 
     def long(self, name: str, limit: int, required: bool = False):

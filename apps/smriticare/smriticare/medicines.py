@@ -12,7 +12,7 @@ from . import clock, versions
 from .brief import describe, person_history, timeline
 from .forms import LONG, Form, FormError, Stale, clean, form_key, new_form_key, parse_milli, row_id
 from .doctors import name_key
-from .fmt import milli
+from .fmt import day, milli
 from .text import t
 from .web import go, page, person_of, saved
 
@@ -52,6 +52,32 @@ def rebased_stock(stock: int, stock_date: str, old_units: int, change_date: str)
     return max(0, stock - old_units * days), change_date
 
 
+def history_clash(start: str | None, events: list, today: str) -> tuple | None:
+    """A medicine's dates must run: start, then each change or stop in the order recorded, none
+    after today. Returns the first two dates that break this, or None. An undone stop does
+    not count."""
+    live = []
+    for event in events:
+        if event["event_date"] and event["event_date"] > today:
+            return today, event["event_date"]
+        if event["kind"] in ("changed", "stopped"):
+            live.append(event)
+        elif event["kind"] == "stop_undone":
+            stops = [i for i, earlier in enumerate(live) if earlier["kind"] == "stopped"]
+            if stops:
+                del live[stops[-1]]
+    previous = None
+    for when in (start, *(event["event_date"] for event in live)):
+        if not when:
+            continue
+        if when > today:
+            return today, when
+        if previous and when < previous:
+            return previous, when
+        previous = when
+    return None
+
+
 def pattern_from_steps(values: list) -> str | None:
     """Morning, afternoon, night amounts in thousandths -> '1-0-1'."""
     if not any(values):
@@ -71,6 +97,17 @@ def dose_cells(pattern: str | None) -> list | None:
     if pattern and NUMERIC_PATTERN.fullmatch(pattern) and pattern.count("-") == 2:
         return pattern.split("-")
     return None
+
+
+PATTERN_FIELDS = (*SLOTS, "other", "units")  # one dose: never mixed from two people
+
+
+def tidy_units(values: dict) -> dict:
+    """Blank "units a day" when it only repeats the boxes (JavaScript fills it in)."""
+    steps = [parse_milli(values.get(slot) or "0") for slot in SLOTS]
+    if None not in steps and any(steps) and parse_milli(values.get("units") or "") == sum(steps):
+        values = {**values, "units": ""}
+    return values
 
 
 # --- reading the forms ------------------------------------------------------
@@ -103,7 +140,7 @@ def read_dose(form: Form, prefix: str = "") -> dict:
 def read_medicine(form: Form, prefix: str = "") -> dict:
     """All the details of a new or corrected medicine."""
     return {
-        "name": form.text(prefix + "name", required=True),
+        "name": form.name(prefix + "name"),
         **read_dose(form, prefix),
         "purpose": form.text(prefix + "purpose", LONG),
         "prescriber": form.text(prefix + "prescriber"),
@@ -143,6 +180,25 @@ def _record(store, medicine_id: int, kind: str, when: str | None, *, by: str,
                  units_milli=medicine["units_milli"], purpose=medicine["purpose"],
                  prescriber=medicine["prescriber"], start_date=medicine["start_date"],
                  visit_id=visit_id, recorded_by=by, created_at=clock.now())
+    check_history(store, medicine_id)
+
+
+class DateClash(FormError):
+    """A write or a moved visit would leave a medicine's dates out of order."""
+
+
+def check_history(store, medicine_id: int, moved_to: str | None = None) -> None:
+    """The one check behind every write of medicine events. Inside a transaction, after the
+    write, so that raising undoes it."""
+    medicine = store.get("medicines", medicine_id)
+    if medicine["status"] == "void":
+        return
+    events = store.query("SELECT * FROM medicine_events WHERE family_id=:fid AND medicine_id=:m ORDER BY id",
+                         {"m": medicine_id})
+    clash = history_clash(medicine["start_date"], events, clock.today().isoformat())
+    if clash:
+        other = clash[1] if clash[0] == moved_to else clash[0]
+        raise DateClash({"form": t("medicine.error.clash", medicine=medicine["name"], date=day(other))})
 
 
 def add(store, person_id: int, values: dict, *, by: str, visit_id: int | None = None) -> int:
@@ -170,7 +226,6 @@ def _check_date(store, medicine, when: str, field: str) -> None:
     if when > clock.today().isoformat():
         raise FormError({field: t("error.date_future")})
     if earliest and when < earliest:
-        from .fmt import day
         raise FormError({field: t("medicine.error.date_order", date=day(earliest))})
 
 
@@ -209,8 +264,7 @@ def correct(store, medicine_id: int, values: dict, *, seen: int, by: str) -> Non
     if start:
         later = [e["date"] for e in _history(store, medicine) if e["kind"] != "started" and e["date"]]
         if later and start > min(later):
-            from .fmt import day
-            raise FormError({"start_date": t("medicine.error.start_order", date=day(min(later)))})
+                raise FormError({"start_date": t("medicine.error.start_order", date=day(min(later)))})
     store.update("medicines", medicine_id, **values)
     _record(store, medicine_id, "corrected", clock.today().isoformat(), by=by)
 
@@ -254,9 +308,12 @@ def move_visit(store, visit_id: int, old: str, new: str) -> None:
                   "(SELECT medicine_id FROM medicine_events WHERE family_id=:fid AND visit_id=:v "
                   " AND kind='started')", params)
     store.execute("UPDATE medicine_events SET start_date=:new WHERE family_id=:fid AND visit_id=:v "
-                  "AND kind='started' AND start_date=:old", params)
+                  "AND kind='started'", params)  # it always holds the visit's date
     store.execute("UPDATE medicine_events SET event_date=:new WHERE family_id=:fid AND visit_id=:v "
                   "AND event_date=:old", params)
+    for row in store.query("SELECT DISTINCT medicine_id FROM medicine_events "
+                           "WHERE family_id=:fid AND visit_id=:v", {"v": visit_id}):
+        check_history(store, row["medicine_id"], moved_to=new)
 
 
 def known_prescribers() -> list[str]:
@@ -342,18 +399,15 @@ def _history_rows(medicine) -> list:
 
 
 STOCK_LABELS = {"stock": "medicine.stock", "stock_date": "medicine.stock_date"}
-DOSE_FIELDS = ("strength", *SLOTS, "other", "units")
-
-
 def stock_shape(medicine) -> dict:
     return {"stock": milli(medicine["stock_milli"]), "stock_date": medicine["stock_date"] or ""}
 
 
-def _show(medicine, status: int = 200, errors=None, values=None, conflict=None):
+def _show(medicine, status: int = 200, errors=None, values=None, conflict=None, ask_undo=False):
     return page("medicine.html", status, person=person_of(medicine), medicine=with_run_out(medicine),
                 history=_history_rows(medicine), errors=errors or {}, values=values or {},
                 base=conflict["base"] if conflict else versions.snapshot(stock_shape(medicine)),
-                conflict=conflict, today=clock.today().isoformat())
+                conflict=conflict, ask_undo=ask_undo, today=clock.today().isoformat())
 
 
 @bp.get("/medicines/<int:medicine_id>")
@@ -410,13 +464,14 @@ def _action(medicine_id: int, action: str, statuses: tuple):
     if values is None:
         values = {**current, "date": clock.today().isoformat()}
     elif stale:  # typed values stay; what was left alone now shows the present values
-        values = versions.merge(versions.read_base(values) or {}, json.loads(base), values, together=[DOSE_FIELDS])
+        values = versions.merge(versions.read_base(values) or {}, json.loads(base), tidy_units(values.to_dict()),
+                                together=[PATTERN_FIELDS])
         stale_by = last_editor(g.store, medicine_id)
     else:
         base = request.form.get("base", base)
     status = 409 if stale else 400 if errors else 200
     return page("medicine_action.html", status, action=action, person=person_of(medicine), medicine=medicine,
-                values=values, errors=errors, stale=stale, stale_by=stale_by, base=base, open_form=medicine["status"] in statuses,
+                values=values, errors=errors, stale=stale, stale_by=stale_by, base=base, posted=request.form, open_form=medicine["status"] in statuses,
                 seen=latest_event_id(g.store, medicine_id), prescribers=known_prescribers(),
                 today=clock.today().isoformat())
 
@@ -439,6 +494,9 @@ def correct_page(medicine_id):
 @bp.post("/medicines/<int:medicine_id>/undo-stop")
 def undo_stop_post(medicine_id):
     medicine = g.store.get("medicines", medicine_id)
+    if (medicine["status"] == "stopped" and not request.form.get("dup")
+            and name_key(medicine["name"]) in current_names(g.store, medicine["person_id"])):
+        return _show(medicine, 409, errors={"form": t("medicine.error.duplicate")}, ask_undo=True)
     try:
         with g.store.tx():
             undo_stop(g.store, medicine_id, by=g.user["display_name"])

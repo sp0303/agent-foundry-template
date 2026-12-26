@@ -2,12 +2,12 @@
 user's family; every read and write it offers is limited to that family.
 
 Table and column names always come from code, never from a request."""
-import re
 import sqlite3
 
 from flask import abort
 
 from . import clock, db
+from .forms import row_id as parse_id
 
 
 # Tables a family can keep adding to. MAX_RECORDS caps each one per family.
@@ -29,7 +29,7 @@ class FamilyStore:
         return db.tx(self._conn, mode)
 
     def find(self, table: str, row_id):
-        if not re.fullmatch(r"[0-9]{1,18}", str(row_id)):
+        if not parse_id(str(row_id)):
             return None
         return self._conn.execute(f"SELECT * FROM {table} WHERE id=? AND family_id=?",
                                   (row_id, self.family_id)).fetchone()

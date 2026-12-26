@@ -142,7 +142,7 @@ def test_brief_holds_everything_asked_for_and_nothing_is_cut(owner, now):
     report = owner.value("SELECT id FROM reports")
     visit = owner.add_visit(person, now.day(1), visit_time="11:30", place="Lakeside", specialty="diabetes",
                             reason="review", tell_doctor="Feet swollen.\nShaky twice.")
-    owner.ok(f"/visits/{visit}/reports", {"report": str(report)})
+    owner.edit(f"/visits/{visit}/reports", {"report": str(report)}, f"/visits/{visit}")
     page = owner.page(f"/visits/{visit}/brief")
     for expected in ("Med29", "Question 11", "Feet swollen.", "Sugar `test`", "B+", "female", "Lakeside",
                      "11:30 am", "not a prescription or medical advice".capitalize()[:5], "Lakeside"):

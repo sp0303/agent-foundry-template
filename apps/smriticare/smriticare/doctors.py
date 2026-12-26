@@ -40,6 +40,8 @@ class SameName(Exception):
 
 
 def _differs(doctor, specialty: str | None, place: str | None) -> bool:
+    if (specialty or place) and not (doctor["specialty"] or doctor["place"]):
+        return True  # nothing recorded to compare with: ask
     return any(typed and doctor[field] and typed.casefold() != doctor[field].casefold()
                for field, typed in (("specialty", specialty), ("place", place)))
 
@@ -51,7 +53,10 @@ def find_or_create(store, name: str, specialty: str | None = None, place: str | 
     matches = [d for d in known(store) if base_key(d["name_key"]) == key]
     if matches:
         for doctor in matches:
-            if choice == str(doctor["id"]):
+            if choice == str(doctor["id"]):  # "same": fill in what was not recorded
+                store.execute("UPDATE visits SET specialty=COALESCE(specialty, :s), place=COALESCE(place, :p) "
+                              "WHERE family_id=:fid AND doctor_id=:d",
+                              {"s": specialty, "p": place, "d": doctor["id"]})
                 return doctor["id"]
         if choice != "different":
             fitting = [d for d in matches if not _differs(d, specialty, place)]
@@ -111,7 +116,7 @@ def edit(doctor_id):
                     g.store.delete("doctors", doctor_id)
                 return saved("flash.doctor_merged", "doctors.index")
         form = Form(request.form)
-        name = form.text("name", required=True)
+        name = form.name("name")
         status, base = 400, request.form.get("base", base)
         if not form.errors:
             key, other = name_key(name), None

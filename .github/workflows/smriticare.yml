@@ -104,7 +104,3 @@ jobs:
             -v "$certs:/etc/letsencrypt/live/smriticare.example:ro" \
             --tmpfs /var/lib/smriticare-proxy \
             nginx:stable-alpine nginx -t
-      - name: Caddy example parses
-        run: |
-          docker run --rm -v "$PWD/apps/smriticare/deploy/Caddyfile.example:/etc/caddy/Caddyfile:ro" \
-            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

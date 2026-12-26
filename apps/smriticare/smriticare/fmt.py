@@ -72,3 +72,13 @@ DOSE_PATTERN = re.compile(r"(?<![\w.])[0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?
 def keep_doses(text) -> Markup:
     """Escape `text` and stop '1-0-1' from breaking at its hyphens: a half-read dose misleads."""
     return Markup(DOSE_PATTERN.sub(lambda m: f'<span class="nowrap">{m[0]}</span>', str(escape(text))))
+
+
+# Hidden fields and choices: not something a person typed.
+NOT_TYPED = re.compile(r"(^|-)(csrf|page|base|form_key|seen|asked|offered|action|dup|doctor|report|merge|same_doctor|"
+                       r"changed_any|back)$|^replace-")
+
+
+def typed_words(form, prefix: str = "") -> list:
+    return [value.strip() for name, value in form.items()
+            if name.startswith(prefix) and not NOT_TYPED.search(name) and value.strip()]

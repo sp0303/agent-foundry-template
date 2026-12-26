@@ -8,6 +8,9 @@
 {% set action = url_for('wrapup.index', visit_id=visit['id']) %}
 <p class="sub">{{ person['name'] }}, {{ doctor['name'] }}, {{ visit['visit_date']|day }}</p>
 {{ m.errors_summary(errors) }}
+{% for med in lost %}
+<div class="slip"><h2>{{ med['name'] }}</h2>{{ m.typed(values, 'med-' ~ med['id'] ~ '-') }}</div>
+{% endfor %}
 {% if next_saved and summary['next_visit'] %}
 <p class="notice notice-ok" role="status">{{ t('wrap.next_started', date=summary['next_visit']['visit_date']|day(year=false), n=questions|length) }}
   <a href="{{ url_for('visits.calendar_file', visit_id=summary['next_visit']['id']) }}">{{ t('calendar.add') }}</a></p>

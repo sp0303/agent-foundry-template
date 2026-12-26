@@ -4,6 +4,7 @@
 {% block back %}{{ m.back(url_for('visits.index', person_id=person['id']), t('nav.visits')) }}{% endblock %}
 {% block content %}
 {{ m.errors_summary(errors) }}
+{{ m.conflict(conflict) }}
 {% include "visit_head.html" %}
 <section class="slip" aria-labelledby="going">
   <h2 id="going">{{ t('visit.going') }}</h2>
@@ -14,7 +15,7 @@
   <h3>{{ t('nav.reports') }}</h3>
   {% if reports %}
   <form method="post" action="{{ url_for('visits.choose_reports', visit_id=visit['id']) }}">
-    {{ m.csrf() }}
+    {{ m.csrf() }}{{ m.version(base) }}
     {% for report in reports %}
     <label class="tick"><input type="checkbox" name="report" value="{{ report['id'] }}"{% if report['id'] in chosen_ids %} checked{% endif %}> <span>{{ report['title'] }} <span class="sub">{{ report['report_date']|day }}</span></span></label>
     {% endfor %}

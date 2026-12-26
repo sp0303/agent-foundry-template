@@ -20,13 +20,18 @@ def read_visit(form: Form, *, latest=None, earliest=None) -> dict:
     chosen = clean(form.data.get("doctor"))
     doctor_id = doctor_name = None
     if chosen and chosen != "new":
-        doctor = g.store.get("doctors", chosen)
-        doctor_id = doctor["id"]
-        typed = form.text("doctor_name")
-        if typed and name_key(typed) != base_key(doctor["name_key"]):  # never drop a typed name
-            form.fail("doctor_name", "visit.error.two_doctors", doctor=doctor["name"])
+        doctor = g.store.find("doctors", chosen)
+        if doctor is None:
+            if not form.data.get("page"):
+                abort(404)
+            form.fail("doctor", "visit.error.doctor_gone")  # merged or removed meanwhile
+        else:
+            doctor_id = doctor["id"]
+            typed = form.text("doctor_name")
+            if typed and name_key(typed) != base_key(doctor["name_key"]):  # never drop a typed name
+                form.fail("doctor_name", "visit.error.two_doctors", doctor=doctor["name"])
     else:
-        doctor_name = form.text("doctor_name", required=True)
+        doctor_name = form.name("doctor_name")
     return {
         "doctor_id": doctor_id, "doctor_name": doctor_name,
         "specialty": form.text("specialty"), "place": form.text("place"),
@@ -111,15 +116,27 @@ def _shown(key: str, value: str) -> str:
     return day(value) if key == "visit_date" and value else value
 
 
+def happened(store, visit) -> bool:
+    """Something is recorded as having taken place, so the date cannot be a future one."""
+    if visit["status"] == "completed" or visit["doctor_said"] or visit["medicines_reviewed"]:
+        return True
+    return any(store.one(f"SELECT 1 FROM {table} WHERE family_id=:fid AND {column}=:v LIMIT 1", {"v": visit["id"]})
+               for table, column in (("medicine_events", "visit_id"), ("questions", "answered_visit_id"),
+                                     ("reports", "visit_id"), ("follow_ups", "visit_id")))
+
+
 @bp.route("/visits/<int:visit_id>/edit", methods=["GET", "POST"])
 def edit(visit_id):
     visit = g.store.get("visits", visit_id)
     values, errors, same, conflict, status = visit_shape(visit), {}, None, None, 400
-    base = versions.snapshot(values)
+    base, book_next = versions.snapshot(values), False
     if request.method == "POST":
         values, base = request.form, request.form.get("base", base)
         form = Form(request.form)
-        details = read_visit(form, latest=clock.today() if visit["status"] == "completed" else None)
+        details = read_visit(form)
+        if (details["visit_date"] or "") > clock.today().isoformat() and happened(g.store, visit):
+            form.fail("visit_date", "visit.error.happened")
+            book_next = True
         if not form.errors:
             try:
                 with g.store.tx():
@@ -140,16 +157,18 @@ def edit(visit_id):
                 values, base, status = conflict["values"], conflict["base"], 409
             except SameName as found:
                 same, status, errors = found, 409, {"same_doctor": t("doctor.same_error")}
+            except medicines.DateClash as clash:  # the whole save is undone
+                conflict, errors = None, clash.errors
         else:
             errors = form.errors
     moves = g.store.one("SELECT 1 FROM medicine_events WHERE family_id=:fid AND visit_id=:v LIMIT 1",
                         {"v": visit_id})
     return page("visit_form.html", status if errors or conflict else 200, person=person_of(visit), visit=visit,
-                values=values, errors=errors, same=same, conflict=conflict, base=base, moves=moves,
+                values=values, errors=errors, same=same, conflict=conflict, base=base, moves=moves, book_next=book_next,
                 doctors=known(g.store), form_key=new_form_key())
 
 
-def _show(visit, status: int = 200, errors=None):
+def _show(visit, status: int = 200, errors=None, conflict=None, ticked=None):
     person, doctor = person_of(visit), doctor_of(visit)
     chosen = chosen_reports(g.store, visit["id"])
     context = {"visit": visit, "person": person, "doctor": doctor, "chosen": chosen, "errors": errors or {},
@@ -159,8 +178,11 @@ def _show(visit, status: int = 200, errors=None):
         return page("visit_done.html", status, summary=summary, text=summary_text(summary), **context)
     reports = g.store.query("SELECT * FROM reports WHERE family_id=:fid AND person_id=:p "
                             "ORDER BY report_date DESC, id DESC", {"p": person["id"]})
+    now = {r["id"] for r in chosen}
     return page("visit.html", status, questions=open_questions(g.store, person["id"]), reports=reports,
-                chosen_ids={r["id"] for r in chosen}, **context)
+                chosen_ids=now if ticked is None else ticked, conflict=conflict,
+                base=conflict["base"] if conflict else versions.snapshot({"reports": ",".join(map(str, sorted(now)))}),
+                **context)
 
 
 @bp.get("/visits/<int:visit_id>")
@@ -168,19 +190,39 @@ def show(visit_id):
     return _show(g.store.get("visits", visit_id))
 
 
+def _ids(value: str) -> set:
+    return {int(part) for part in value.split(",") if part.isdigit()}
+
+
 @bp.post("/visits/<int:visit_id>/reports")
 def choose_reports(visit_id):
     visit = g.store.get("visits", visit_id)
-    chosen = []
+    mine = set()
     for raw in request.form.getlist("report"):
         report = g.store.get("reports", raw)
         if report["person_id"] != visit["person_id"]:
             abort(404)
-        chosen.append(report["id"])
+        mine.add(report["id"])
+
+    def shape(ids):
+        return ",".join(str(i) for i in sorted(ids))
+
+    def titles(_key, value):
+        return ", ".join(g.store.get("reports", i)["title"] for i in sorted(_ids(value)) if g.store.find("reports", i))
+
     with g.store.tx():
-        g.store.execute("DELETE FROM visit_reports WHERE family_id=:fid AND visit_id=:v", {"v": visit_id})
-        for report_id in set(chosen):
-            g.store.insert("visit_reports", visit_id=visit_id, report_id=report_id)
+        current = {r["id"] for r in chosen_reports(g.store, visit_id)}
+        conflict = versions.check(g.store, "visit_reports", visit_id, {"reports": shape(current)},
+                                  {"reports": shape(mine)}, request.form, {"reports": "nav.reports"}, titles)
+        if conflict is None:
+            g.store.execute("DELETE FROM visit_reports WHERE family_id=:fid AND visit_id=:v", {"v": visit_id})
+            for report_id in mine:
+                g.store.insert("visit_reports", visit_id=visit_id, report_id=report_id)
+            versions.touch(g.store, "visit_reports", visit_id)
+    if conflict:  # keep the ticks this person changed; show the rest as saved
+        was = _ids((versions.read_base(request.form) or {}).get("reports", ""))
+        edited = mine ^ was
+        return _show(visit, 409, conflict=conflict, ticked=(current - edited) | (mine & edited))
     return saved("flash.reports_chosen", "visits.show", visit_id=visit_id)
 
 

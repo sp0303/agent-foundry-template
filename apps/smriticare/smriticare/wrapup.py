@@ -52,8 +52,12 @@ def _show(visit, status: int = 200, errors=None, values=None, open_part=None, sa
     params = {"p": person["id"]}
     open_questions = g.store.query("SELECT * FROM questions WHERE family_id=:fid AND person_id=:p "
                                    "AND answered_at IS NULL ORDER BY created_at, id", params)
+    listed = {m["id"] for m in current}
+    lost = [g.store.find("medicines", name[4:-7]) for name, value in (values or {}).items()
+            if status == 409 and name.startswith("med-") and name.endswith("-action") and value != "same"]
+    lost = [m for m in lost if m and m["id"] not in listed]
     return page(
-        "wrapup.html", status, visit=visit, person=person, doctor=doctor, summary=summary,
+        "wrapup.html", status, lost=lost, visit=visit, person=person, doctor=doctor, summary=summary,
         text=summary_text(summary), errors=errors or {}, values=values or {},
         open_part=open_part or request.args.get("open"), current=current,
         questions=open_questions, taken=taken or [], same=same,
@@ -80,6 +84,24 @@ def _who_changed(stale: Stale) -> str:
              medicine=medicine["name"])
 
 
+def _refreshed(visit, data) -> dict:
+    """A medicine changed meanwhile: keep what this person edited in each row and show the
+    present values in the rest, so saving again writes only their own edits."""
+    values = data.to_dict()
+    for medicine in g.store.query("SELECT * FROM medicines WHERE family_id=:fid AND person_id=:p "
+                                  "AND status='current'", {"p": visit["person_id"]}):
+        prefix = f"med-{medicine['id']}-"
+        if prefix + "seen" not in data:
+            continue
+        current = {key: str(value) for key, value in medicines.form_values(medicine).items()}
+        typed = medicines.tidy_units({n: data[prefix + n] for n in DOSE_FIELDS if prefix + n in data})
+        base = versions.read_base({"base": data.get(prefix + "base")}) or {}
+        merged = versions.merge(base, current, typed, together=[medicines.PATTERN_FIELDS])
+        values.update({prefix + n: merged[n] for n in DOSE_FIELDS if n in merged})
+        values[prefix + "base"] = versions.snapshot(current)
+    return values
+
+
 def _part(part: str):
     """Shared handling: the visit's date, stale forms and refilling after errors."""
     def decorate(handler):
@@ -93,7 +115,7 @@ def _part(part: str):
                 status = 409 if any(name.endswith("-dup") for name in error.errors) else 400
                 return _show(visit, status, error.errors, request.form, part)
             except Stale as stale:
-                return _show(visit, 409, {"form": _who_changed(stale)}, request.form, part)
+                return _show(visit, 409, {"form": _who_changed(stale)}, _refreshed(visit, request.form), part)
             except SameName as found:
                 return _show(visit, 409, {"same_doctor": t("doctor.same_error")}, request.form, part, same=found)
             except files.UploadError as error:
@@ -130,7 +152,7 @@ def said(visit):
     form.check()
     if text is None:
         _nothing()
-    conflict = None
+    conflict, shown = None, request.form
     with g.store.tx():
         stored = g.store.get("visits", visit["id"])["doctor_said"]
         if stored != text and said_hash(stored) != request.form.get("seen"):
@@ -140,7 +162,9 @@ def said(visit):
             versions.touch(g.store, "visits", visit["id"])
             _complete(g.store, visit["id"])
     if conflict is not None:
-        return _show(visit, 409, {"said": t("wrap.error.said_changed")}, request.form, "said", conflict)
+        if said_hash(text) == request.form.get("seen"):  # not edited here: show what is saved
+            shown = {"said": conflict}
+        return _show(visit, 409, {"said": t("wrap.error.said_changed")}, shown, "said", conflict)
     return _done(visit["id"])
 
 
@@ -247,6 +271,8 @@ def answers(visit):
             filled.append((question["id"], answer))
     form.check()
     if not filled:
+        if any(name.startswith("replace-") for name in request.form):  # emptied: theirs stays
+            return _done(visit["id"], "flash.answer_kept")
         _nothing()
     with g.store.tx():
         taken, save = [], []

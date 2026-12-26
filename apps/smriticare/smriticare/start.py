@@ -80,7 +80,7 @@ def visit(person_id):
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
-        details = {"doctor_id": None, "doctor_name": form.text("doctor_name", required=True),
+        details = {"doctor_id": None, "doctor_name": form.name("doctor_name"),
                    "specialty": None, "place": None,
                    "visit_date": form.day("visit_date", required=True, earliest=clock.today()),
                    "visit_time": form.clock_time("visit_time"), "reason": None, "tell_doctor": None}

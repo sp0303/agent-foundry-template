@@ -132,6 +132,11 @@ class Browser:
                 return html.unescape(found[1])
         raise AssertionError(f"no versioned form for {action or form_page} on {form_page}")
 
+    def base_said(self, visit):
+        """The hidden version of "What the doctor said"."""
+        source = self.get(f"/visits/{visit}/wrap-up").get_data(as_text=True)
+        return re.search(r'name="seen" value="([0-9a-f]{64})"', source)[1]
+
     def edit(self, path, data, form_page=None, status=303):
         """Open an edit form and save it."""
         return self.ok(path, {"base": self.base(form_page or path, path), **data}, status=status)

@@ -280,7 +280,7 @@ CREATE TABLE edits (family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE
 ## 4. Routes
 
 Paths sit under the optional URL prefix. "User" = any logged-in member. Every id is looked up inside the caller's
-family. POST success answers 303 unless noted. Common errors, not repeated below: logged out → 303 to `/login?next=…`
+family. A route id that is zero or too large for the database is a 404 (`forms.row_id` parses every id). POST success answers 303 unless noted. Common errors, not repeated below: logged out → 303 to `/login?next=…`
 for **every** non-public path, known or not; bad CSRF → 400; invalid fields → 400 with the form refilled; unknown or
 another family's id → 404; member on an owner route → 403.
 
@@ -365,24 +365,27 @@ always both in one transaction.
 - **corrected, stop_undone, voided:** dated today. Name, purpose and start date change only by `correct`.
   A correction is not a change (5.2). History keeps the original.
 - **Dates:** a change or stop is ≤ today and ≥ the start date and the latest remaining change or stop.
-  A corrected start date is ≤ today and ≤ the first later change.
+  A corrected start date is ≤ today and ≤ the first later change. One function (`history_clash`) checks this after every
+  event written or moved, inside the transaction, so a save that would break it changes nothing.
 - **Stale forms:** change, stop and correct forms carry the medicine's latest event id; if it has moved on, answer 409
-  saying who changed it (5.12). What was typed is kept, and fields left alone show the present values (dose fields as one group).
+  saying who changed it (5.12). What was typed is kept, and fields left alone show the present values (strength on its own; pattern and units
+  as one group). A wrap-up row that conflicts follows the same rule.
 - **Pattern and units:** if the pattern is 3 or 4 numbers joined by `-` (`1-0-1`, `0.5-0-0.5-0`), units per day equal their
   sum: blank is filled in, a mismatch is a 400. Any other pattern is free text.
 - **Stock on a change:** new strength clears the stock (old tablets no longer match). If only units changed and
   `stock_date ≤ change date`, set stock to `max(0, stock − old_units × days between)` and `stock_date` to the change
   date, counting as-needed use (no units) as zero. The run-out date is labelled an estimate. A correction leaves stock alone.
 - **Already on the list:** adding a medicine whose normalised name (5.2) matches a current one is a 409 with "Already on the
-  list. Same medicine?" and a box to add it anyway. This holds on the add page, in the wrap-up and in first steps.
+  list. Same medicine?" and a box to add it anyway. This holds on the add page, in the wrap-up, in first steps and when undoing a stop.
+- **Names:** a medicine or doctor name needs at least one character that is not punctuation, a symbol or a space.
 
 ### 5.2 Doctors, and changes since the last visit
 
 **One doctor, one row; two doctors with one name stay two.** Visit forms offer the family's known doctors as a list plus "someone new" with a name box. A new name reuses an existing
 doctor if `name_key` matches: casefold, turn punctuation into spaces, drop a leading `dr`, `doctor` or `डॉ`, collapse spaces. "Dr. Menon" and
 "menon" match; "Sudha Menon" does not, so `/doctors/<id>/edit` can merge two rows (move the visits, delete the empty row). If the typed
-specialty or place differs from the matching doctor's latest, or several doctors match and no typed detail picks one, the page asks
-"Same doctor?" (409) and saves nothing until answered. A different doctor gets `name_key` `menon#2` and so on, and is listed with
+specialty or place differs from the matching doctor's latest, or that doctor has neither and one is typed, or several doctors match and no typed detail picks one, the page asks
+"Same doctor?" (409) and saves nothing until answered. "Same" fills in missing details. A different doctor gets `name_key` `menon#2` and so on, and is listed with
 specialty or place. A visit form that picks a doctor from the list and also carries a different typed name is a 400. Specialty and place
 are kept per visit and prefilled from that doctor's latest visit. Whenever a visit's doctor changes or a visit is deleted, delete doctors left without visits.
 
@@ -415,7 +418,9 @@ So a change dated on V's day but not recorded in V's wrap-up is kept. List every
 
 Where the pattern does not state units per day ("after breakfast"), units are shown with it: "after breakfast (0.5 a day)".
 Correcting a visit's date moves the events (and start dates) recorded in that visit whose date equals the old visit date; the
-form says so.
+form says so. A visit with anything recorded as having happened (completed, medicine changes, what the doctor said, answers,
+photos, follow-ups) cannot move to a future date: the page says to add a new visit, with the link. Any other move that would
+break 5.1's date order is refused in full, naming the medicine and the date; typed text is kept.
 
 **Warning:** for each of the person's completed visits, with any doctor, dated on or after V and with `medicines_reviewed = 0`, warn that its medicine
 changes have not been added and the list may be out of date. It stands above any known changes.
@@ -469,8 +474,8 @@ Each part except `next` and `finish` also completes the visit in the same transa
 |---|---|
 | `photo` | Section 7 upload; report of type `prescription`, titled from doctor and date, visit's date, `visit_id` set. A camera photo and a chosen file are both kept; if either is refused, neither is. Repeat for more photos |
 | `said` | Sets `doctor_said`. The form carries a hash of the text it showed; if that changed, 409 showing both texts |
-| `medicines` | "No changes", or changes, stops and additions through `medicines.py` with this `visit_id`, dated to the visit; all or nothing. Sets `medicines_reviewed=1`. If 5.1 refuses the date, the row comes back with a date field. New medicines default to this doctor |
-| `answers` | Sets answer, `answered_visit_id`, `answered_at` for non-blank boxes. If someone already saved a different answer, 409 naming them, nothing saved; the box keeps yours, and saving again replaces theirs (or empty it to keep it). The same words are ignored |
+| `medicines` | "No changes", or changes, stops and additions through `medicines.py` with this `visit_id`, dated to the visit; all or nothing. Sets `medicines_reviewed=1`. If 5.1 refuses the date, the row comes back with a date field. New medicines default to this doctor. A dose typed on a row left "Same" or "Stopped" is asked about, never dropped |
+| `answers` | Sets answer, `answered_visit_id`, `answered_at` for non-blank boxes. If someone already saved a different answer, 409 naming them, nothing saved; the box keeps yours, and saving again replaces theirs (or empty it to keep it, even if it is the only box). The same words are ignored |
 | `follow-ups` | Adds rows; who defaults to me |
 | `next` | Optional next visit (same doctor by default; specialty and place carried over) and optional open question |
 | `finish` | Sets `details_done=1`; on a visit that is still planned, 400 |
@@ -566,7 +571,11 @@ Edit forms for person, visit, report, question, follow-up, doctor and stock coun
 compares, inside the write transaction: if the record holds neither `base` nor what was submitted (or `base` is missing), answer
 409, save nothing, say who changed what (table `edits`, migration 002: last saver per record), keep what was typed, show the
 present values in untouched fields, and let the person save again or leave. Medicine forms use the latest event id (5.1),
-"What the doctor said" a hash of the text, answers the rule in 5.6. All work without JavaScript. `edits` is part of the export.
+"What the doctor said" a hash of the text, answers the rule in 5.6. The reports ticked for a visit are versioned the same way. On any conflict page only the fields this person changed
+are written by saving again. All work without JavaScript. `edits` is part of the export.
+
+A form for a record that was removed meanwhile (doctor, question, follow-up and so on) answers 409 and shows what was typed.
+Forms carry a hidden `page` field to tell this from a plain unknown id, which stays 404.
 
 ## 6. Time and language
 
@@ -612,7 +621,9 @@ Files are served only through the app after `g.store.get`, with the stored MIME 
   hour. Then 429.
 - **Races:** a session is started, or a password or recovery code changed, only if inside the write transaction the stored password
   hash is still the one that was checked.
-- **Slow and large bodies:** a buffering proxy with read timeouts and per-IP connection limits is required; gunicorn is never exposed.
+- **Slow and large bodies:** nginx (or another proxy that buffers both requests and responses), with read
+  timeouts and per-IP connection limits, is required, because gunicorn has only a few threads and each slow upload or download
+  holds one, so about ten stall the app. gunicorn is never exposed.
   The app refuses bodies over 1 MiB on routes that take no file.
 - **CSP on pages:** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`.
   So no inline script, `style=` or `on…=`.
@@ -620,7 +631,7 @@ Files are served only through the app after `g.store.get`, with the stored MIME 
   (a file input can still open the camera), and HSTS for one year when https.
 - **Logs:** one JSON line per request to stderr with the fields in 5.11 plus duration. Never the real path (it may hold an invite token), query,
   form values, names or file titles. For an unhandled error log the exception type and stack locations, **not its message**, which can quote user
-  input. gunicorn's access log is off, and the proxy examples turn theirs off too.
+  input. gunicorn's access log is off, and the proxy example turns its off too.
 - **At rest:** umask 077, non-root user. SQLite is not encrypted: the README tells the operator to use disk encryption and to encrypt backups
   before copying them off the machine, with one worked example. No code for this.
 

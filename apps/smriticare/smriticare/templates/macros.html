@@ -1,4 +1,5 @@
-{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{# `page` marks a form sent from a page, so a record removed meanwhile is explained (errors). #}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="page" value="1">{% endmacro %}
 
 {% macro back(href, label) %}<a class="back" href="{{ href }}">{{ label }}</a>{% endmacro %}
 
@@ -171,3 +172,12 @@
 
 {# Non-empty when any of a repeated row's fields was filled in. #}
 {% macro filled(prefix, values, names) %}{% for n in names %}{% if values.get(prefix ~ n) %}1{% endif %}{% endfor %}{% endmacro %}
+
+{# The words somebody typed into a form that can no longer be saved, so they can copy them. #}
+{% macro typed(form, prefix='') %}
+{% set lines = typed_words(form, prefix) %}
+{% if lines %}
+<p>{{ t('gone.typed') }}</p>
+{% for line in lines %}<p class="pre quote">{{ line }}</p>{% endfor %}
+{% endif %}
+{% endmacro %}

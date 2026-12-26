@@ -102,7 +102,8 @@ Groups: Buy soon, Taking now, Stopped (closed). Row: name, strength, dose strip,
 
 Run-out: "Runs out 5 Jan 2027. Enough up to 4 Jan. This is an estimate from the stock on 26 Dec; doses taken only when needed are not counted."
 
-**Already on the list:** "Already on the list. Same medicine?" with a box "Add it as a second entry anyway". Same everywhere medicines are added.
+**Already on the list:** "Already on the list. Same medicine?" with a box "Add it as a second entry anyway". Same everywhere medicines are added. Undoing a stop when the name is already current asks too: **Undo the stop anyway**.
+A medicine or doctor name with no letter or number: "Use at least one letter or number."
 
 ### Questions
 "What do you want to ask?" **Add question**. Then Open, then Answered. Empty: "Add questions as you think of them. They go on the next brief."
@@ -113,7 +114,9 @@ Errors: "This file is too big. The limit is 10 MB. Nothing was saved." / "We can
 
 ### Visit
 Doctor, Date; optional Specialty, Place, Time, Reason, What to tell the doctor ("New problems, readings at home"). **Save visit**
-A typed new name beside a chosen doctor is an error. A name that matches a doctor with another specialty or place asks "Same doctor?": *Yes: name (specialty, place)* or *No, a different doctor*. When editing a visit that has medicine changes, under Date: "Medicine changes recorded with this visit move with it."
+A typed new name beside a chosen doctor is an error. A name that matches a doctor with another specialty or place asks "Same doctor?": *Yes: name (specialty, place)* or *No, a different doctor*. It also asks when the known doctor has no specialty or place and one is typed now. When editing a visit that has medicine changes, under Date: "Medicine changes recorded with this visit move with it."
+A visit that already happened cannot move to a future date: "This visit already happened. To book the next one, add a new visit." with **Add a visit**. A move that would put a medicine's history out of order: "Nothing was saved. {medicine} has another entry dated {date}…"
+If the doctor was removed meanwhile, the form stays filled and says so. Any other record removed meanwhile: "Nothing was saved", with what was typed.
 Before: details, *Add to calendar*, questions and report tick boxes under "Going on the brief", **Open the brief**, *After the visit*. After: prescription photo, wrap-up, then the earlier brief content.
 
 **Add to calendar** (visits, follow-ups) downloads a file. "Your calendar app can remind you. If the date changes, add it again and delete the old one." Visit entry: "Visit: Dr Sudha Menon", place, time (all-day if none). No patient name, reason or medicines, because calendars show on lock screens. Follow-up entry: its task, all-day; "The task will show in your calendar."
@@ -140,7 +143,9 @@ Last, always open: **For next time**. "When is the next visit?" (Date, Time; sam
 
 **State 3:** "Saved. Everyone in the family can see this." **Copy for WhatsApp**, *Edit*.
 
-A camera photo and a chosen file are both kept. An answer someone else already saved is shown with their name; yours stays in the box; save again to replace theirs.
+A camera photo and a chosen file are both kept. An answer someone else already saved is shown with their name; yours stays in the box; save again to replace theirs, or empty the box to keep it.
+A dose typed on a row left *Same* or *Stopped* is asked about before anything is saved.
+After a conflict, only what you changed is kept in the boxes; the rest shows the saved values.
 
 Saving a photo or any row completes the visit; *For next time* alone does not. Empty: "Add a photo or write something first."
 

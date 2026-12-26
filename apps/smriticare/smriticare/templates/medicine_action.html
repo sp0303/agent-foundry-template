@@ -11,6 +11,7 @@
   <p>{{ t('medicine.present') }} <b>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</b>, {{ medicine|dose or t('dose.not_recorded') }}{% if medicine['status'] != 'current' %}, {{ t('medicine.status.' ~ medicine['status']) }}{% endif %}</p>
   {% endif %}
   {{ m.errors_summary(errors) }}
+  {% if stale and not open_form %}{{ m.typed(posted) }}{% endif %}
   {% if open_form %}
   <form method="post">
     {{ m.csrf() }}<input type="hidden" name="seen" value="{{ seen }}">{{ m.version(base) }}

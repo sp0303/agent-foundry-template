@@ -5,6 +5,9 @@
 {% block content %}
 {{ m.errors_summary(errors) }}
 {{ m.conflict(conflict) }}
+{% if ask_undo %}
+<div class="slip">{{ m.post_button(url_for('medicines.undo_stop_post', medicine_id=medicine['id']), t('medicine.undo_anyway'), 'btn-second', {'dup': '1'}) }}</div>
+{% endif %}
 <div class="slip">
   <p class="sub">{{ person['name'] }}</p>
   <h1>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</h1>

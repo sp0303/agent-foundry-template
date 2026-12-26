@@ -73,10 +73,11 @@ docker run -d --name smriticare --restart unless-stopped \
 
 ### HTTPS proxy (required)
 
-**Never expose gunicorn to the internet, or to any network you do not control.** A few dozen
-clients that send a request body very slowly occupy all its threads, without an account, and
-the service stops answering. Keep `BIND` on `127.0.0.1` (with Docker, publish
-`-p 127.0.0.1:8000:8000` as above) and put a buffering proxy in front.
+**nginx (or another proxy that buffers both requests and responses) is required**, because
+gunicorn has only a few threads and each slow upload or download holds one until it ends, so
+about ten of them stall the app. Never expose gunicorn to the internet, or to any network you
+do not control: keep `BIND` on `127.0.0.1` (with Docker, publish `-p 127.0.0.1:8000:8000` as
+above).
 
 Use `deploy/nginx.conf.example`. Before starting it:
 
@@ -90,28 +91,10 @@ sees it, drops a body that stops for 15 seconds, allows 20 connections at once f
 address, allows 1 MB on forms and 26 MB on the two upload paths, and logs nothing about
 invite links.
 
-**Caddy versions.** The example works as shipped on current Caddy (checked on 2.11.9). Ubuntu 24.04's package is
-2.6.2, which rejects `request_buffers`. There, make two edits: in the last `handle` block replace
-`request_buffers 256KiB` with this line, and delete the `request_buffers` line in the `handle @upload` block.
-
-```
-            buffer_requests
-```
-
-Run `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` after editing.
-
-`deploy/Caddyfile.example` also buffers bodies and has read timeouts (a whole body in 120 s),
-but stock Caddy **cannot limit connections per address**. With Caddy, add that limit in the
-firewall, for example:
-
-```bash
-sudo iptables -A INPUT -p tcp --syn --dport 443 -m connlimit --connlimit-above 20 --connlimit-mask 32 -j REJECT
-```
-
 What the app does by itself: it refuses a form body over 1 MB from its declared length, caps
-uploads at 25 MB, and throttles log-ins. It cannot stop slow connections; that depends on the
-proxy. The limits are per address, so someone using very many addresses can still use up the
-proxy's connections.
+uploads at 25 MB, and throttles log-ins. It cannot cope with slow connections; that depends on
+the proxy. The limits are per address, so someone using very many addresses can still use up
+the proxy's connections.
 
 A URL prefix works whether or not the proxy strips it. `/healthz` answers 200 when the
 database and data directory are usable.

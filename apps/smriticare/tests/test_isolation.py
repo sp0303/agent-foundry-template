@@ -23,7 +23,7 @@ def populate(owner, now, mark):
     ids["visit_id"] = visit = owner.add_visit(person, now.day(), doctor=f"Dr {mark}doctor")
     owner.upload(person, title=f"{mark}report")
     ids["report_id"] = report = owner.value("SELECT MAX(id) FROM reports")
-    owner.ok(f"/visits/{visit}/reports", {"report": str(report)})
+    owner.edit(f"/visits/{visit}/reports", {"report": str(report)}, f"/visits/{visit}")
     ids["question_id"] = owner.add_question(person, f"{mark}question")
     ids["follow_up_id"] = owner.add_follow_up(person, f"{mark}task", now.day())
     ids["doctor_id"] = owner.value("SELECT MAX(id) FROM doctors")
