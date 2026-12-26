@@ -1,6 +1,17 @@
 {% extends "owner.html" %}
 {% block width %}page{% endblock %}
 {% block page %}
+{% macro more(name, anchor) %}
+{% if pager and pager.name == name %}
+<p class="jump">
+  {% if pager.page > 1 %}<a href="{{ url_for('home.index', show=name, page=pager.page - 1, _anchor=anchor) }}">{{ t('home.previous') }}</a>{% endif %}
+  {% if pager.page < pager.pages %}<a href="{{ url_for('home.index', show=name, page=pager.page + 1, _anchor=anchor) }}">{{ t('home.next') }}</a>{% endif %}
+  <a href="{{ url_for('home.index', _anchor=anchor) }}">{{ t('home.show_fewer') }}</a>
+</p>
+{% elif count[name] > shown[name]|length %}
+<p class="jump"><a href="{{ url_for('home.index', show=name, _anchor=anchor) }}">{{ t('home.show_all', count=count[name]) }}</a></p>
+{% endif %}
+{% endmacro %}
 <h1>{{ t('home.title') }}</h1>
 
 <section class="chit headline-chit" aria-labelledby="headline-label">
@@ -8,26 +19,27 @@
   <p class="headline"><b{% if amount|length > 9 %} class="long"{% endif %}>{{ amount }}</b>
   {% if headline %}
     <span id="headline-label">{{ t('home.agreed_unbilled' if headline_noted else 'home.approved_unbilled') }}</span>
-    <span class="quiet"><a href="#unbilled">{{ tn('home.across', owed|length) }}</a></span>
+    <span class="quiet"><a href="#unbilled">{{ tn('home.across', count.owed) }}</a></span>
   {% elif any_billed %}
     <span id="headline-label">{{ t('home.all_billed') }}</span>
   {% else %}
     <span id="headline-label">{{ t('home.nothing') }}</span>
   {% endif %}
   </p>
-  {% for r in over %}
+  {% for r in shown.over %}
   <p class="billing-note"><a href="{{ url_for('extras.view', item_id=r.id) }}">{{ r.title }}</a>: {{ r.billing_note }}</p>
   {% if r.billing %}{{ m.post(url_for('extras.unbilled', item_id=r.id), 'action.undo_billed', fields={'from': 'home', 'billing': r.billing}) }}{% endif %}
   {% endfor %}
+  {{ more('over', 'headline-label') }}
   {% if headline_noted %}<p class="noted-mark">{{ t('home.noted_part', amount=rupees(headline_noted)) }}</p>{% endif %}
-  {% if questions or waiting %}
+  {% if count.questions or count.waiting %}
   <p class="jump">
-    {% if questions %}<a href="#questions">{{ tn('home.jump_questions', questions|length) }}</a>{% endif %}
-    {% if waiting %}<a href="#waiting">{{ tn('home.jump_waiting', waiting|length) }}</a>{% endif %}
+    {% if count.questions %}<a href="#questions">{{ tn('home.jump_questions', count.questions) }}</a>{% endif %}
+    {% if count.waiting %}<a href="#waiting">{{ tn('home.jump_waiting', count.waiting) }}</a>{% endif %}
   </p>
   {% endif %}
   {% if not headline and not any_billed %}<a class="btn btn--primary only-wide" href="{{ url_for('extras.new') }}">{{ t('nav.new_extra') }}</a>{% endif %}
-  {% if headline or over %}<a class="btn btn--quiet csv" href="{{ url_for('home.unbilled_list') }}">{{ t('home.csv') }}</a>{% endif %}
+  {% if headline or count.over %}<a class="btn btn--quiet csv" href="{{ url_for('home.unbilled_list') }}">{{ t('home.csv') }}</a>{% endif %}
 </section>
 
 <div class="split">
@@ -58,11 +70,11 @@
 </div>
 
 <div class="split-actions">
-{% if questions %}
+{% if count.questions %}
 <section id="questions" aria-labelledby="questions-head">
   <h2 id="questions-head">{{ t('home.questions') }}</h2>
   <ul class="rows">
-  {% for q in questions %}
+  {% for q in shown.questions %}
     <li class="row">
       <span class="row-title">{{ q.client.contact }}, {{ q.item.title }}</span>
       <span class="pre quote">{{ q.text }}</span>
@@ -70,14 +82,15 @@
     </li>
   {% endfor %}
   </ul>
+  {{ more('questions', 'questions') }}
 </section>
 {% endif %}
 
-{% if owed %}
+{% if count.owed %}
 <section id="unbilled" aria-labelledby="unbilled-head">
   <h2 id="unbilled-head">{{ t('home.said_yes') }}</h2>
   <ul class="rows">
-  {% for r in owed %}
+  {% for r in shown.owed %}
     <li class="row">
       <a class="row-title" href="{{ url_for('extras.view', item_id=r.id) }}">{{ r.title }}</a>
       <span class="quiet">{{ r.client }}</span>
@@ -88,28 +101,30 @@
     </li>
   {% endfor %}
   </ul>
+  {{ more('owed', 'unbilled') }}
 </section>
 {% endif %}
 
-{% if resend %}
-<section aria-labelledby="resend-head">
+{% if count.resend %}
+<section id="resend" aria-labelledby="resend-head">
   <h2 id="resend-head">{{ t('home.resend') }}</h2>
   <ul class="rows">
-  {% for e in resend %}
+  {% for e in shown.resend %}
     <li class="row">
       <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
       <span class="quiet">{{ e.client.name }}</span>
     </li>
   {% endfor %}
   </ul>
+  {{ more('resend', 'resend') }}
 </section>
 {% endif %}
 
-{% if waiting %}
+{% if count.waiting %}
 <section id="waiting" aria-labelledby="waiting-head">
   <h2 id="waiting-head">{{ t('home.waiting') }}</h2>
   <ul class="rows">
-  {% for e in waiting %}
+  {% for e in shown.waiting %}
     {% set left = days_left(e.item.valid_until) %}
     <li class="row">
       <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
@@ -126,14 +141,15 @@
     </li>
   {% endfor %}
   </ul>
+  {{ more('waiting', 'waiting') }}
 </section>
 {% endif %}
 
-{% if closed %}
-<section aria-labelledby="closed-head">
+{% if count.closed %}
+<section id="closed" aria-labelledby="closed-head">
   <h2 id="closed-head">{{ t('home.closed') }}</h2>
   <ul class="rows">
-  {% for e in closed %}
+  {% for e in shown.closed %}
     <li class="row">
       <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
       <span class="quiet">{{ e.client.name }}</span>
@@ -146,6 +162,7 @@
     </li>
   {% endfor %}
   </ul>
+  {{ more('closed', 'closed') }}
 </section>
 {% endif %}
 </div>

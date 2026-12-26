@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from conftest import visit
+from conftest import text_of, visit
 
 WORDS = "You billed ₹2,000 for this, and the client said no"
 
@@ -51,3 +51,10 @@ def test_it_goes_when_the_billing_is_undone_or_the_note_removed(owner, move):
     assert rows(owner) == []
     assert owner.one("SELECT COUNT(*) FROM billings") == 0
     assert owner.status(ask) == "declined"
+
+
+def test_undoing_a_refused_billing_does_not_claim_it_is_owed(owner):
+    _project, note, _ask = refused(owner)
+    page = text_of(owner.undo(note, follow_redirects=True))
+    assert "Billing undone. Nothing is owed for this, because the client said no." in page
+    assert "Put back in the unbilled list" not in page

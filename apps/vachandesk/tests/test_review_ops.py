@@ -48,13 +48,6 @@ def shipped(name):
                      if not line.lstrip().startswith("#"))
 
 
-def test_caddy_holds_the_body_until_it_is_complete_and_times_it_out():
-    caddy = shipped("deploy/Caddyfile")
-    for directive in ("request_buffers", "read_header", "read_body", "idle", "max_size 256KB"):
-        assert directive in caddy, directive
-    assert "buffer_requests" not in caddy  # the old spelling is rejected by current Caddy
-
-
 def test_nginx_buffers_bodies_times_them_out_and_limits_each_address():
     nginx = shipped("deploy/nginx.conf")
     for directive in ("limit_conn_zone $binary_remote_addr", "limit_conn vachandesk_conn",
@@ -63,12 +56,34 @@ def test_nginx_buffers_bodies_times_them_out_and_limits_each_address():
         assert directive in nginx, directive
 
 
-def test_proxies_keep_client_links_out_of_their_error_logs():
-    caddy = shipped("deploy/Caddyfile")
-    assert "request>uri delete" in caddy and "request>headers delete" in caddy
+def test_nginx_keeps_client_links_out_of_its_error_log():
     nginx = shipped("deploy/nginx.conf")
     link_block = nginx.split("location ~ /c/ {", 1)[1].split("}", 1)[0]
     assert "error_log /dev/null" in link_block
+
+
+INSTALL = "sudo install -d -o www-data -g www-data -m 700 /var/lib/vachandesk-proxy"
+
+
+def test_nginx_takes_whole_responses_off_the_app_into_a_private_folder():
+    nginx = shipped("deploy/nginx.conf")
+    # With no temporary file, a slow reader of a large page holds an app thread.
+    assert "proxy_max_temp_file_size" not in nginx and "proxy_buffering off" not in nginx
+    for directive in ("client_body_temp_path /var/lib/vachandesk-proxy/body;",
+                      "proxy_temp_path /var/lib/vachandesk-proxy/temp;"):
+        assert directive in " ".join(nginx.split()), directive
+    for name in ("deploy/nginx.conf", "README.md"):
+        assert INSTALL in (ROOT / name).read_text(encoding="utf-8"), name
+
+
+def test_nginx_is_the_only_proxy_offered():
+    assert not (ROOT / "deploy/Caddyfile").exists()
+    for name in ("README.md", "docs/architecture.md", "docs/task.md", "gunicorn.conf.py"):
+        text = (ROOT / name).read_text(encoding="utf-8").lower()
+        for word in ("caddy", "http/3", "connlimit", "iptables"):
+            assert word not in text, (name, word)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "buffers both requests and responses" in " ".join(readme.split())
 
 
 def test_the_readme_says_never_to_expose_gunicorn():

@@ -543,6 +543,8 @@ answered. No-charge with value 0 drops the bracket.
 (trigger), and has no link. Templates draw the PAKKA stamp and "Approved by" only from an `approvals` row. Its grey "Noted" badge always comes
 with the words "Noted by you, not confirmed by the client". It has a price above zero, a date and a private note; a mistake is removed and entered again.
 
+- **Home lists** (questions, said yes, billing notes, send again, waiting, closed) show 20 rows, then "Show all N", 100 to a page; every
+  total and count covers all rows.
 - **Home** follows the spec. When the headline includes noted money, its label becomes "agreed, not billed yet", with a second line
   "₹2,000 of this is noted by you, not confirmed by the client". "Recently closed" means 30 days and no later version.
 - **Project page:** approved and noted extras are separate tally lines. The timeline is worked out from stored times, not an event table.
@@ -616,7 +618,7 @@ and export column names stay in English.
 | Tampering | Section 3 triggers; `shown` check; CSRF; Jinja autoescape, no `\|safe`; bound SQL parameters |
 | Repudiation | Approval with name, time and what was shown; its limit is stated in 5.5 |
 | Information disclosure | Default-deny login check; 5.8; `Cache-Control: private, no-store` on all non-static responses; tokens never logged |
-| Denial of service | Proxy body buffering and timeouts (9), throttling, body cap, limits on everything that grows, one export at a time, question caps |
+| Denial of service | Proxy buffering of requests and responses, and timeouts (9), throttling, body cap, limits on everything that grows, one export at a time, question caps |
 | Elevation | A link gives one item and three POSTs; it never creates a session |
 
 - **Access:** one `before_request` hook; only endpoints in a `PUBLIC` set skip login. `next` must start with a single `/` and hold no backslash or control character.
@@ -635,7 +637,7 @@ and export column names stay in English.
 - **CSP:** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`. No inline script, `style=` or `on…=`.
 - **Other headers:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and HSTS for one year when https.
 - **Logs:** one JSON line per request to stderr: the fields in 5.11 plus duration. Never the real path, query, form values or names. For an unhandled error log
-  the type and stack locations, **not its message**. gunicorn's and the proxy examples' access logs are off; the Caddyfile drops the address and headers from error logs, and nginx logs nothing for `/c/`.
+  the type and stack locations, **not its message**. gunicorn's and nginx's access logs are off, and nginx logs nothing for `/c/`.
 - **At rest:** umask 077, non-root user. SQLite is not encrypted: the README covers disk encryption and encrypting backups before copying them.
 
 ## 8. Configuration
@@ -672,8 +674,9 @@ it works whether or not the proxy strips it. All links use `url_for`.
 - **Restore:** stop the app, set the old `DATA_DIR` aside, put the backup in a new one as `data.db` with `link.key`, run `init` then
   `after-restore`, delete again any workspace deleted since (the logs show its number), start, then `reset-owner` for each owner. README has
   the full steps, including links withdrawn or cut off since the backup.
-- **Proxy:** gunicorn has no timeout for a slow body and is never exposed directly. Both example configs buffer the whole body before the app is
-  called and time out slow senders; nginx also limits connections per address, which stock Caddy cannot.
+- **Proxy:** required, and it must buffer both requests and responses: gunicorn holds a thread for as long as a connection lasts and has no
+  timeout for a slow body, so slow senders or slow readers would stall it. nginx is the only supported proxy. `deploy/nginx.conf` buffers both,
+  spooling large ones to a private folder beside `DATA_DIR` (they hold client data), times out slow senders and limits connections per address.
 
 ## 10. Decisions
 

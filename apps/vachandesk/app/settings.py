@@ -1,4 +1,5 @@
 """Business details, password, recovery code, download and deletion."""
+import contextlib
 import fcntl
 import logging
 import os
@@ -131,7 +132,7 @@ def recovery_code():
 def download():
     data_dir = current_app.config["DATA_DIR"]
     # A file lock, so it holds across worker processes. It lasts until the response is sent.
-    lock = open(os.path.join(data_dir, f"export-{g.store.workspace_id}.lock"), "ab")
+    lock = open(export.lock_path(data_dir, g.store.workspace_id), "ab")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -175,6 +176,8 @@ def delete():
             return page({"password": "error.password.wrong"}, {"business_name": typed}, 400)
         g.store.delete_workspace()
     g.store.checkpoint()
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(export.lock_path(current_app.config["DATA_DIR"], g.store.workspace_id))
     logging.getLogger("app.requests").info(
         '{"event": "workspace_deleted", "workspace": %d}' % g.store.workspace_id)
     response = redirect(url_for("public.goodbye"), 303)

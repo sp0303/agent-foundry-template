@@ -1,6 +1,6 @@
 """Home: what you have not billed, then what needs doing."""
 
-from flask import Blueprint, Response, g, render_template
+from flask import Blueprint, Response, g, render_template, request
 
 from . import clock, export, items, links, messages, money, tally, views
 from .db import tx
@@ -9,6 +9,23 @@ from .text import t
 bp = Blueprint("home", __name__)
 
 RECENT = 30 * 86400
+SHORT, LONG = 20, 100  # rows of a list on Home; rows to a page under "Show all"
+
+
+def clip(lists):
+    """What Home prints of each list, so that the page never grows with the data. Totals and
+    counts are worked out from the whole lists, not from these."""
+    wanted = request.args.get("show")
+    shown, pager = {}, None
+    for name, rows in lists.items():
+        if name != wanted:
+            shown[name] = rows[:SHORT]
+            continue
+        pages = max(1, (len(rows) + LONG - 1) // LONG)
+        page = min(max(request.args.get("page", 1, type=int), 1), pages)
+        shown[name] = rows[(page - 1) * LONG:page * LONG]
+        pager = {"name": name, "page": page, "pages": pages}
+    return shown, pager
 
 
 def load(store):
@@ -104,7 +121,13 @@ def index():
                 closed.append(entry)
     waiting.sort(key=lambda e: (e["item"]["sent_at"], e["item"]["id"]))
     closed.sort(key=lambda e: e["ended"], reverse=True)
-    for entry in waiting:
+    asked = [{**q, **open_ids[q["item_id"]]} for q in questions if q["item_id"] in open_ids]
+    totals = [p for p in data["projects"] if p["figures"]["counted_ids"]]
+    totals.sort(key=lambda p: p["figures"]["total"] - p["agreed_paise"], reverse=True)
+    lists = {"questions": asked, "owed": owed, "over": over, "resend": resend,
+             "waiting": waiting, "closed": closed}
+    shown, pager = clip(lists)
+    for entry in shown["waiting"]:
         entry["nudge_url"] = None
         phone = entry["client"]["phone"]
         link = links.url(entry["item"]) if phone else None
@@ -115,14 +138,12 @@ def index():
         nudged = entry["item"]["nudged_at"]
         entry["nudged_today"] = nudged is not None and views.days_ago(nudged) == 0
 
-    asked = [{**q, **open_ids[q["item_id"]]} for q in questions if q["item_id"] in open_ids]
-    totals = [p for p in data["projects"] if p["figures"]["counted_ids"]]
-    totals.sort(key=lambda p: p["figures"]["total"] - p["agreed_paise"], reverse=True)
     return render_template(
-        "home.html", owed=owed, over=over, headline=sum(r["price_paise"] for r in owed),
+        "home.html", shown=shown, pager=pager, count={k: len(v) for k, v in lists.items()},
+        headline=sum(r["price_paise"] for r in owed),
         headline_noted=sum(r["price_paise"] for r in owed if r["noted"]),
         totals=totals[:5], goodwill=sum(p["figures"]["goodwill"] for p in data["projects"]),
-        questions=asked, resend=resend, waiting=waiting, closed=closed, any_billed=bool(data["billed"]))
+        any_billed=bool(data["billed"]))
 
 
 @bp.get("/unbilled.csv")

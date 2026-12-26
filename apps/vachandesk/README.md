@@ -63,20 +63,23 @@ The container runs as a non-root user with the volume on `/data` and checks `/he
 
 ## HTTPS and the reverse proxy
 
-**Never expose gunicorn directly.** It has no timeout for a slow request body, so a few slow
-senders, with no account, can stall it. Keep `BIND` on `127.0.0.1` (with Docker, publish to
-`127.0.0.1`) and put `deploy/nginx.conf` or `deploy/Caddyfile` in front. Both read the whole
-body before the app is called and time out slow senders.
+**Never expose gunicorn directly.** A proxy that buffers both requests and responses is
+required. gunicorn gives one of its few threads to each connection for as long as it lasts, and
+has no timeout for a slow body: a few slow senders, with no account, or a few slow readers of a
+large page or download, would stall it for everyone. Keep `BIND` on `127.0.0.1` (with Docker,
+publish to `127.0.0.1`).
 
-- **nginx** also limits connections per address.
-- **Caddy** (stock) cannot. Add a limit in the host's firewall, for example
-  `iptables -A INPUT -p tcp --syn --dport 443 -m connlimit --connlimit-above 40 -j REJECT`
-  (not tested here), or use nginx.
+nginx is the supported proxy. `deploy/nginx.conf` takes the whole request before the app is
+called and the whole response off the app at once, times out slow senders and limits
+connections per address. Responses hold client data and large ones wait in a file, so make its
+private folder first, on the same encrypted disk as `DATA_DIR`:
+
+    sudo install -d -o www-data -g www-data -m 700 /var/lib/vachandesk-proxy
 
 Set `PUBLIC_URL` to the https address and `PROXY_HOPS=1`. To serve under a path, such as
 `https://example.com/desk`, put the path in `PUBLIC_URL`; it works whether or not the proxy
 strips the prefix (the nginx `location ~ /c/` block still matches). Keep the proxy's access
-log off, and keep the log filter in the Caddyfile: a client link is a secret.
+log off: a client link is a secret.
 
 ## Backups
 

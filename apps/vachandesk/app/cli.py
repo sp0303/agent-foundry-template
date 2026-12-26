@@ -7,7 +7,7 @@ import time
 import click
 from flask import current_app
 
-from . import auth, clock, db, links
+from . import auth, clock, db, export, links
 
 
 def _stamp():
@@ -32,8 +32,13 @@ def cleanup(data_dir, backup_days):
                          (now - auth.IDLE, now - auth.TOTAL))
             conn.execute("DELETE FROM attempts WHERE at <= ?", (now - 86400,))
             conn.execute("DELETE FROM devices WHERE created_at <= ?", (now - auth.DEVICE_LIFE,))
+        workspaces = {row[0] for row in conn.execute("SELECT id FROM workspaces")}
     finally:
         conn.close()
+    for name in os.listdir(data_dir):  # locks of workspaces deleted by hand, as after a restore
+        lock = export.LOCK_NAME.fullmatch(name)
+        if lock and int(lock[1]) not in workspaces:
+            os.remove(os.path.join(data_dir, name))
     folder = _backup_dir(data_dir)
     for name in os.listdir(folder):
         file = os.path.join(folder, name)

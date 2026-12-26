@@ -2,6 +2,8 @@
 import csv
 import io
 import json
+import os
+import re
 import zipfile
 
 from . import money
@@ -12,6 +14,13 @@ EXPORTED = {
 }
 # Hashes, nonces and form keys stay out; sessions are not exported at all.
 LEFT_OUT = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}
+
+
+LOCK_NAME = re.compile(r"export-(\d+)\.lock")  # one download at a time for each workspace
+
+
+def lock_path(data_dir, workspace_id):
+    return os.path.join(data_dir, f"export-{workspace_id}.lock")
 
 
 def safe_cell(value):

@@ -25,7 +25,7 @@ apps/vachandesk/
   README.md  Dockerfile  .dockerignore  .gitignore  gunicorn.conf.py
   requirements.txt        flask, gunicorn and their transitive packages, all ==
   requirements-dev.txt    -r requirements.txt, pytest, pytest-cov, all ==
-  deploy/                 systemd service, nginx and Caddy examples, env.example
+  deploy/                 systemd service, nginx example, env.example
   app/
     __init__.py  create_app(config=None), hooks, headers, error pages, prefix wrapper
     brand.py     NAME

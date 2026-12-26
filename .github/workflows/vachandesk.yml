@@ -99,11 +99,7 @@ jobs:
           mkdir -p "$certs"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=desk.example.com \
             -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem"
-          docker run --rm \
+          docker run --rm --tmpfs /var/lib/vachandesk-proxy \
             -v "$PWD/apps/vachandesk/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
             -v "$certs:/etc/letsencrypt/live/desk.example.com:ro" \
             nginx:stable-alpine nginx -t
-      - name: Caddy example parses
-        run: |
-          docker run --rm -v "$PWD/apps/vachandesk/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

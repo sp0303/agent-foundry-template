@@ -364,8 +364,13 @@ def billed(item_id):
 def unbilled(item_id):
     named = request.form.get("billing", "")
     named = int(named) if named.isascii() and named.isdigit() and len(named) <= 18 else None
-    undone = items.unbill(g.store, item_id, named)
-    auth.flash("flash.unbilled" if undone else "flash.already_undone")
+    # Asked before the undo: afterwards a refused note no longer looks any different.
+    refused = any(n["id"] == item_id for n in
+                  tally.refused_billed(items.rows(g.store), items.billed(g.store)))
+    if not items.unbill(g.store, item_id, named):
+        auth.flash("flash.already_undone")
+    else:
+        auth.flash("flash.unbilled_refused" if refused else "flash.unbilled")
     return _came_from(item_id)
 
 
