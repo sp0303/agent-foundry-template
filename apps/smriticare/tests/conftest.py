@@ -121,6 +121,21 @@ class Browser:
         assert response.status_code == status, (path, response.status_code)
         return text(response)
 
+    def base(self, form_page, action=None):
+        """The hidden version an edit form carries, as the browser would send it back."""
+        import html
+        source = self.get(form_page).get_data(as_text=True)
+        for attributes, body in re.findall(r"<form([^>]*)>(.*?)</form>", source, re.S):
+            target = re.search(r'action="([^"]*)"', attributes)
+            found = re.search(r'name="base" value="([^"]*)"', body)
+            if found and (target[1] if target else form_page) == (action or form_page):
+                return html.unescape(found[1])
+        raise AssertionError(f"no versioned form for {action or form_page} on {form_page}")
+
+    def edit(self, path, data, form_page=None, status=303):
+        """Open an edit form and save it."""
+        return self.ok(path, {"base": self.base(form_page or path, path), **data}, status=status)
+
     # --- journeys ---
     def signup(self, login="meera", family="Kulkarni", code="", **extra):
         response = self.post("/signup", {

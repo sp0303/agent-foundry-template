@@ -56,7 +56,7 @@
   <summary><span class="row-title">{{ t('wrap.said') }}</span>
     <span class="row-line">{{ summary['said']|truncate(80) if summary['said'] else t('wrap.not_added') }}</span></summary>
   {% if said_conflict is not none %}
-  <p class="notice notice-problem" role="alert">{{ t('wrap.error.said_changed') }}</p>
+  <p class="notice notice-problem" role="alert">{{ t('conflict.title', name=said_by) }} {{ t('wrap.error.said_changed') }}</p>
   <h3>{{ t('wrap.saved_text') }}</h3><p class="pre quote">{{ said_conflict }}</p>
   <h3>{{ t('wrap.your_text') }}</h3><p class="pre quote">{{ values.get('said', '') }}</p>
   {% endif %}
@@ -107,10 +107,12 @@
       <div data-rows="new">
         {% for i in range(20) %}
         {% set p = 'new-' ~ i ~ '-' %}
-        {% if i < 3 or values.get(p ~ 'name') %}
-        <details class="repeat" data-row{% if values.get(p ~ 'name') %} open{% endif %}>
+        {% set typed = m.filled(p, values, ('name', 'strength', 'morning', 'afternoon', 'night', 'other', 'units', 'purpose')) %}
+        {% if i < 3 or typed %}
+        <details class="repeat" data-row{% if typed %} open{% endif %}>
           <summary>{{ t('wrap.new_number', n=i + 1) }}</summary>
           {{ m.field(p ~ 'name', t('medicine.name'), values, errors) }}
+          {{ m.duplicate(p ~ 'dup', values, errors) }}
           {{ m.dose_fields(p, values, errors) }}
           {{ m.field(p ~ 'purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
         </details>
@@ -127,9 +129,14 @@
   <summary><span class="row-title">{{ t('wrap.answers') }}</span>
     <span class="row-line">{{ t('wrap.answers_count', n=summary['answers']|length) if summary['answers'] else t('wrap.not_added') }}</span></summary>
   {% for q in summary['answers'] %}<p><b>{{ q['text'] }}</b><br><span class="pre">{{ q['answer'] }}</span></p>{% endfor %}
-  {% if questions %}
+  {% if questions or taken %}
   <form method="post" action="{{ action }}/answers">
     {{ m.csrf() }}
+    {% for q in taken %}
+    <div class="notice notice-problem">{{ t('wrap.answer_taken', name=q['by'], answer=q['answer']) }}</div>
+    <input type="hidden" name="replace-{{ q['id'] }}" value="{{ q['seen'] }}">
+    {{ m.textarea('answer-' ~ q['id'], q['text'], values, errors, maxlength=2000, rows=2, value=q['typed']) }}
+    {% endfor %}
     <p class="hint">{{ t('wrap.answer_hint') }}</p>
     {% for q in questions %}
     {{ m.textarea('answer-' ~ q['id'], q['text'], values, errors, maxlength=2000, rows=2) }}
@@ -154,7 +161,7 @@
     <div data-rows="fu">
       {% for i in range(20) %}
       {% set p = 'fu-' ~ i ~ '-' %}
-      {% if i < 3 or values.get(p ~ 'task') %}
+      {% if i < 3 or m.filled(p, values, ('task', 'due')) %}
       <fieldset class="repeat" data-row>
         <legend>{{ t('follow_up.number', n=i + 1) }}</legend>
         {{ m.field(p ~ 'task', t('follow_up.what'), values, errors, maxlength=500) }}
@@ -174,6 +181,7 @@
   {% if summary['next_visit'] %}<p class="sub">{{ t('wrap.already_planned', date=summary['next_visit']['visit_date']|day, doctor=summary['next_visit']['doctor']) }}</p>{% endif %}
   <form method="post" action="{{ action }}/next">
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    {{ m.same_doctor(same, errors) }}
     <fieldset>
       <legend>{{ t('wrap.when_next') }} <span class="opt">{{ t('common.optional') }}</span></legend>
       {{ m.field('next_date', t('visit.date'), values, errors, type='date') }}

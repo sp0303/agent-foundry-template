@@ -7,8 +7,9 @@
   <h1>{{ t('report.edit') if report else t('report.add') }}</h1>
   <p class="sub">{{ person['name'] }}</p>
   {{ m.errors_summary(errors) }}
+  {{ m.conflict(conflict) }}
   <form method="post"{% if not report %} enctype="multipart/form-data" data-sending="{{ t('report.sending') }}"{% endif %}>
-    {{ m.csrf() }}
+    {{ m.csrf() }}{% if report %}{{ m.version(base) }}{% endif %}
     {% if not report %}
     <input type="hidden" name="form_key" value="{{ form_key }}">
     <div class="field{% if errors.get('file') %} has-error{% endif %}">

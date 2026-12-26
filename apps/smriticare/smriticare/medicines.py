@@ -2,14 +2,16 @@
 `medicine_events`, always both in one transaction (architecture.md 5.1, 5.3).
 
 The functions that write expect a transaction to be open already."""
+import json
 import re
 from datetime import date, timedelta
 
 from flask import Blueprint, abort, g, request
 
-from . import clock
+from . import clock, versions
 from .brief import describe, person_history, timeline
 from .forms import LONG, Form, FormError, Stale, clean, form_key, new_form_key, parse_milli, row_id
+from .doctors import name_key
 from .fmt import milli
 from .text import t
 from .web import go, page, person_of, saved
@@ -158,7 +160,7 @@ def _guard(store, medicine_id: int, seen: int, statuses=("current",)):
     """Refuse a form made before someone else's change."""
     medicine = store.get("medicines", medicine_id)
     if medicine["status"] not in statuses or latest_event_id(store, medicine_id) != seen:
-        raise Stale()
+        raise Stale(medicine_id)
     return medicine
 
 
@@ -185,9 +187,9 @@ def change(store, medicine_id: int, values: dict, when: str, *, seen: int, by: s
     stock, counted = medicine["stock_milli"], medicine["stock_date"]
     if values["strength"] != medicine["strength"]:
         stock, counted = None, None  # the old tablets no longer match
-    elif (values["units_milli"] != medicine["units_milli"] and medicine["units_milli"]
-          and stock is not None and counted <= when):
-        stock, counted = rebased_stock(stock, counted, medicine["units_milli"], when)
+    elif values["units_milli"] != medicine["units_milli"] and stock is not None and counted <= when:
+        # Old rate up to the change, new rate after it. As-needed use counts as nothing.
+        stock, counted = rebased_stock(stock, counted, medicine["units_milli"] or 0, when)
     store.update("medicines", medicine_id, stock_milli=stock, stock_date=counted, **update)
     _record(store, medicine_id, "changed", when, by=by, reason=reason, visit_id=visit_id)
 
@@ -229,6 +231,34 @@ def void(store, medicine_id: int, *, by: str) -> None:
 
 # --- pages -----------------------------------------------------------------
 
+def current_names(store, person_id: int) -> set:
+    return {name_key(m["name"]) for m in store.query(
+        "SELECT name FROM medicines WHERE family_id=:fid AND person_id=:p AND status='current'", {"p": person_id})}
+
+
+def check_duplicates(store, person_id: int, rows: list) -> None:
+    """Inside a transaction. `rows` are (form prefix, name, added anyway). Raises FormError."""
+    names, errors = current_names(store, person_id), {}
+    for prefix, name, anyway in rows:
+        if name_key(name) in names and not anyway:
+            errors[prefix + "dup"] = t("medicine.error.duplicate")
+        names.add(name_key(name))
+    if errors:
+        raise FormError(errors)
+
+
+def move_visit(store, visit_id: int, old: str, new: str) -> None:
+    """Inside a transaction: a corrected visit date takes what was recorded on it."""
+    params = {"v": visit_id, "old": old, "new": new}
+    store.execute("UPDATE medicines SET start_date=:new WHERE family_id=:fid AND start_date=:old AND id IN "
+                  "(SELECT medicine_id FROM medicine_events WHERE family_id=:fid AND visit_id=:v "
+                  " AND kind='started')", params)
+    store.execute("UPDATE medicine_events SET start_date=:new WHERE family_id=:fid AND visit_id=:v "
+                  "AND kind='started' AND start_date=:old", params)
+    store.execute("UPDATE medicine_events SET event_date=:new WHERE family_id=:fid AND visit_id=:v "
+                  "AND event_date=:old", params)
+
+
 def known_prescribers() -> list[str]:
     return [row["name"] for row in g.store.query(
         "SELECT name FROM doctors WHERE family_id=:fid ORDER BY name")]
@@ -262,7 +292,7 @@ def index(person_id):
 @bp.route("/people/<int:person_id>/medicines/new", methods=["GET", "POST"])
 def new(person_id):
     person = g.store.get("persons", person_id)
-    values, errors = {}, {}
+    values, errors, status = {}, {}, 400
     if request.method == "GET":
         source_id = request.args.get("from")
         if source_id is not None:  # start a stopped one again
@@ -275,14 +305,20 @@ def new(person_id):
         form = Form(request.form)
         medicine = {**read_medicine(form), **read_stock(form)}
         if not form.errors:
-            with g.store.tx():
-                if g.store.use_form(form_key(request.form)):
-                    add(g.store, person_id, medicine, by=g.user["display_name"])
-            if "again" in request.form:
-                return saved("flash.medicine_saved", "medicines.new", person_id=person_id)
-            return saved("flash.medicine_saved", "medicines.index", person_id=person_id)
-        errors = form.errors
-    return page("medicine_form.html", 400 if errors else 200, person=person, values=values,
+            try:
+                with g.store.tx():
+                    if g.store.use_form(form_key(request.form)):
+                        check_duplicates(g.store, person_id, [("", medicine["name"], request.form.get("dup"))])
+                        add(g.store, person_id, medicine, by=g.user["display_name"])
+            except FormError as error:
+                errors, status = error.errors, 409
+            else:
+                if "again" in request.form:
+                    return saved("flash.medicine_saved", "medicines.new", person_id=person_id)
+                return saved("flash.medicine_saved", "medicines.index", person_id=person_id)
+        else:
+            errors = form.errors
+    return page("medicine_form.html", status if errors else 200, person=person, values=values,
                 errors=errors, prescribers=known_prescribers(), form_key=new_form_key(),
                 today=clock.today().isoformat())
 
@@ -305,10 +341,19 @@ def _history_rows(medicine) -> list:
     return rows[::-1]
 
 
-def _show(medicine, status: int = 200, errors=None, values=None):
+STOCK_LABELS = {"stock": "medicine.stock", "stock_date": "medicine.stock_date"}
+DOSE_FIELDS = ("strength", *SLOTS, "other", "units")
+
+
+def stock_shape(medicine) -> dict:
+    return {"stock": milli(medicine["stock_milli"]), "stock_date": medicine["stock_date"] or ""}
+
+
+def _show(medicine, status: int = 200, errors=None, values=None, conflict=None):
     return page("medicine.html", status, person=person_of(medicine), medicine=with_run_out(medicine),
                 history=_history_rows(medicine), errors=errors or {}, values=values or {},
-                today=clock.today().isoformat())
+                base=conflict["base"] if conflict else versions.snapshot(stock_shape(medicine)),
+                conflict=conflict, today=clock.today().isoformat())
 
 
 @bp.get("/medicines/<int:medicine_id>")
@@ -316,10 +361,16 @@ def show(medicine_id):
     return _show(g.store.get("medicines", medicine_id))
 
 
+def last_editor(store, medicine_id: int) -> str:
+    row = store.one("SELECT recorded_by FROM medicine_events WHERE family_id=:fid AND medicine_id=:m "
+                      "ORDER BY id DESC LIMIT 1", {"m": medicine_id})
+    return row["recorded_by"] if row else t("conflict.someone")
+
+
 def _action(medicine_id: int, action: str, statuses: tuple):
     """The change, stop and correct pages share their stale-form handling."""
     medicine = g.store.get("medicines", medicine_id)
-    errors, stale, values = {}, False, None
+    errors, stale, values, stale_by = {}, False, None, None
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
@@ -346,7 +397,7 @@ def _action(medicine_id: int, action: str, statuses: tuple):
                         correct(g.store, medicine_id, data, seen=seen, by=by)
                 return saved(f"flash.medicine_{action}", "medicines.show", medicine_id=medicine_id)
             except Stale:
-                stale, values = True, None
+                stale = True
             except FormError as error:
                 errors = error.errors
         else:
@@ -354,12 +405,18 @@ def _action(medicine_id: int, action: str, statuses: tuple):
     medicine = g.store.get("medicines", medicine_id)
     if request.method == "GET" and medicine["status"] not in statuses:
         stale = True
+    current = form_values(medicine)
+    base = versions.snapshot(current)
     if values is None:
-        values = form_values(medicine)
-        values["date"] = clock.today().isoformat()
+        values = {**current, "date": clock.today().isoformat()}
+    elif stale:  # typed values stay; what was left alone now shows the present values
+        values = versions.merge(versions.read_base(values) or {}, json.loads(base), values, together=[DOSE_FIELDS])
+        stale_by = last_editor(g.store, medicine_id)
+    else:
+        base = request.form.get("base", base)
     status = 409 if stale else 400 if errors else 200
     return page("medicine_action.html", status, action=action, person=person_of(medicine), medicine=medicine,
-                values=values, errors=errors, stale=stale, open_form=medicine["status"] in statuses,
+                values=values, errors=errors, stale=stale, stale_by=stale_by, base=base, open_form=medicine["status"] in statuses,
                 seen=latest_event_id(g.store, medicine_id), prescribers=known_prescribers(),
                 today=clock.today().isoformat())
 
@@ -408,9 +465,20 @@ def stock_post(medicine_id):
     if form.errors:
         return _show(medicine, 400, errors=form.errors, values=request.form)
     with g.store.tx():
-        changed = g.store.execute(
-            "UPDATE medicines SET stock_milli=:s, stock_date=:d WHERE id=:id AND family_id=:fid "
-            "AND status='current'", {"s": values["stock_milli"], "d": values["stock_date"], "id": medicine_id})
+        medicine = g.store.get("medicines", medicine_id)
+        conflict, changed = None, 0
+        if medicine["status"] == "current":
+            mine = {"stock": milli(values["stock_milli"]), "stock_date": values["stock_date"]}
+            conflict = versions.check(g.store, "medicines", medicine_id, stock_shape(medicine), mine,
+                                      request.form, STOCK_LABELS)
+            if conflict is None:
+                versions.touch(g.store, "medicines", medicine_id)
+                changed = g.store.execute(
+                    "UPDATE medicines SET stock_milli=:s, stock_date=:d WHERE id=:id AND family_id=:fid "
+                    "AND status='current'",
+                    {"s": values["stock_milli"], "d": values["stock_date"], "id": medicine_id})
+    if conflict:
+        return _show(g.store.get("medicines", medicine_id), 409, values=conflict["values"], conflict=conflict)
     if not changed:
         return _show(g.store.get("medicines", medicine_id), 409,
                      errors={"form": t("medicine.error.not_current")})

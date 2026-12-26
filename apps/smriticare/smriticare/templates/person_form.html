@@ -9,8 +9,9 @@
 <div class="slip">
   <h1>{{ t('person.edit') if person else t('people.add') }}</h1>
   {{ m.errors_summary(errors) }}
+  {{ m.conflict(conflict) }}
   <form method="post">
-    {{ m.csrf() }}{% if not person %}<input type="hidden" name="form_key" value="{{ form_key }}">{% endif %}
+    {{ m.csrf() }}{% if not person %}<input type="hidden" name="form_key" value="{{ form_key }}">{% else %}{{ m.version(base) }}{% endif %}
     {{ m.field('name', t('person.name'), values, errors, required=true) }}
     {{ m.field('birth_year', t('person.birth_year'), values, errors, optional=true, mode='numeric', maxlength=4) }}
     <div class="field{% if errors.get('sex') %} has-error{% endif %}">

@@ -14,10 +14,11 @@
     <div data-rows="med">
       {% for i in range(20) %}
       {% set p = 'med-' ~ i ~ '-' %}
-      {% if i < 3 or values.get(p ~ 'name') %}
+      {% if i < 3 or m.filled(p, values, ('name', 'strength', 'morning', 'afternoon', 'night', 'other')) %}
       <fieldset class="repeat" data-row>
         <legend>{{ t('medicine.number', n=i + 1) }}</legend>
         {{ m.field(p ~ 'name', t('medicine.name'), values, errors) }}
+        {{ m.duplicate(p ~ 'dup', values, errors) }}
         {{ m.dose_fields(p, values, errors, units=false) }}
       </fieldset>
       {% endif %}

@@ -6,7 +6,7 @@
 <h1>{{ t('doctor.title') }}</h1>
 {% if doctors %}
 <div class="list">
-  {% for d in doctors %}{{ m.row(url_for('doctors.edit', doctor_id=d['id']), d['name'], [d['specialty'], d['place'], t('doctor.visits', n=d['visits'])]|select|join(', ')) }}{% endfor %}
+  {% for d in doctors %}{{ m.row(url_for('doctors.edit', doctor_id=d['id']), d['label'], [d['specialty'], d['place'], t('doctor.visits', n=d['visits'])]|select|join(', ')) }}{% endfor %}
 </div>
 {% else %}<div class="slip"><p>{{ t('doctor.empty') }}</p></div>{% endif %}
 {% endblock %}

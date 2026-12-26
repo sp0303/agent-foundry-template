@@ -137,14 +137,15 @@ def test_answered_questions_leave_the_next_brief(owner, now):
     answered = owner.add_question(person, "When is the eye check?")
     owner.add_question(person, "Can she fast?")
     owner.wrap(visit, "answers", {f"answer-{answered}": "This month.", })
-    owner.wrap(visit, "answers", {f"answer-{answered}": "Changed by a second send"})
+    # a different second answer is a conflict to decide, never discarded as "Saved"
+    owner.wrap(visit, "answers", {f"answer-{answered}": "Changed by a second send"}, status=409)
     assert owner.value("SELECT answer FROM questions WHERE id=?", answered) == "This month."
     brief = owner.page(f"/visits/{owner.add_visit(person, now.day(30))}/brief")
     assert "Can she fast?" in brief and "eye check" not in brief
     assert "This month." in owner.page(f"/people/{person}/questions")
     owner.ok(f"/questions/{answered}/delete", status=409)
-    owner.ok(f"/questions/{answered}/edit", {"edit_text": "When is the eye check?", "answer": "Next month."})
-    owner.ok(f"/questions/{answered}/edit", {"edit_text": "x", "answer": ""}, status=400)
+    owner.edit(f"/questions/{answered}/edit", {"edit_text": "When is the eye check?", "answer": "Next month."}, f"/people/{person}/questions")
+    owner.edit(f"/questions/{answered}/edit", {"edit_text": "x", "answer": ""}, f"/people/{person}/questions", status=400)
 
 
 def test_wrap_up_as_text(owner, now):
@@ -165,7 +166,7 @@ def test_wrap_up_as_text(owner, now):
 Mon 4 Jan 2027, diabetes, Lakeside Clinic
 
 *What the doctor said*
-Sugar is better than last time.
+Sugar is better ∗than∗ last time.
 
 *Medicine changes*
 - Changed Metformin 500 mg: 1-0-1 to 1-1-1, 4 Jan 2027

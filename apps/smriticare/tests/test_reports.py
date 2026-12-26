@@ -99,7 +99,7 @@ def test_edit_delete_and_missing_file(owner, app, caplog):
     owner.upload(person)
     report = owner.value("SELECT id FROM reports")
     owner.page(f"/reports/{report}/edit")
-    owner.ok(f"/reports/{report}/edit", {"title": "Renamed", "report_date": "2027-01-02", "kind": "scan"})
+    owner.edit(f"/reports/{report}/edit", {"title": "Renamed", "report_date": "2027-01-02", "kind": "scan"})
     assert "Renamed" in owner.page(f"/people/{person}/reports")
     left_on_disk(app)[0].unlink()
     assert owner.get(f"/reports/{report}/file").status_code == 404

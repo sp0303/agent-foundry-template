@@ -19,6 +19,10 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 class Stale(Exception):
     """Someone else changed the record since this form was shown (HTTP 409)."""
 
+    def __init__(self, medicine_id: int | None = None):
+        super().__init__("stale")
+        self.medicine_id = medicine_id
+
 
 class FormError(Exception):
     def __init__(self, errors: dict):

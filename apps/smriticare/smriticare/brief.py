@@ -2,7 +2,6 @@
 
 The functions at the top are pure: medicine history in, entries out. `build_brief` is
 the only source for the brief; the page and `brief_text` both render its result."""
-import re
 from datetime import date
 
 from . import clock
@@ -13,6 +12,24 @@ VALUES = ("strength", "pattern", "units_milli")
 
 
 # --- pure functions ---------------------------------------------------------
+
+def _correct(entries: list, old: dict, new: dict) -> None:
+    """A correction is not a change. Put each corrected field into the earlier entries, back
+    to the last real change of that same field, so that only real changes show."""
+    for fields in (("strength",), ("pattern", "units_milli")):
+        fixed = {key: new[key] for key in fields}
+        if all(old[key] == new[key] for key in fields):
+            continue
+        for entry in reversed(entries):
+            frm, to = entry["frm"], entry["to"]
+            real = entry["kind"] == "changed" and any(frm[key] != to[key] for key in fields)
+            if to is not None:
+                entry["to"] = {**to, **fixed}
+            if real:
+                break
+            if frm is not None:
+                entry["frm"] = {**frm, **fixed}
+
 
 def timeline(medicines: list, events: list) -> list:
     """Replay each medicine that was not entered by mistake, in event order."""
@@ -39,13 +56,8 @@ def timeline(medicines: list, events: list) -> list:
                                 "frm": current, "to": values})
                 current = values
             elif kind == "corrected":
+                _correct(entries, current or values, values)
                 current = values
-                for entry in reversed(entries):
-                    if entry["kind"] == "stopped":
-                        entry["frm"] = values
-                    else:
-                        entry["to"] = values
-                        break
             elif kind == "stopped":
                 entries.append({**base, "kind": kind, "date": event["event_date"],
                                 "frm": current, "to": None})
@@ -96,9 +108,13 @@ def unanswered(completed: list, visit) -> list:
 
 # --- wording ----------------------------------------------------------------
 
+# WhatsApp formats with * _ ~ and `. Look-alikes keep "2*500 mg" and "1~2" readable.
+LOOK_ALIKE = str.maketrans("*_~`", "\u2217\u02cd\u223c\u02cb")
+
+
 def plain(value: str | None) -> str:
-    """User text for a WhatsApp message, without its formatting characters."""
-    return re.sub(r"[*_~`]", "", value or "")
+    """User text for a WhatsApp message: no character dropped, none read as formatting."""
+    return (value or "").translate(LOOK_ALIKE)
 
 
 def title_of(name: str, strength: str | None) -> str:

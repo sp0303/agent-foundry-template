@@ -10,6 +10,7 @@
   <form method="post" action="{{ url_for('medicines.new', person_id=person['id']) }}">
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
     {{ m.field('name', t('medicine.name'), values, errors, required=true) }}
+    {{ m.duplicate('dup', values, errors) }}
     {{ m.dose_fields('', values, errors) }}
     {{ m.field('purpose', t('medicine.purpose'), values, errors, optional=true, maxlength=500) }}
     {{ m.field('prescriber', t('medicine.prescriber'), values, errors, optional=true, list='doctors') }}

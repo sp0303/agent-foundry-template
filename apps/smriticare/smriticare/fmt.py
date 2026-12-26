@@ -38,10 +38,16 @@ def milli(value: int | None) -> str:
     return f"{whole}.{part:03d}".rstrip("0") if part else str(whole)
 
 
+STATED_UNITS = re.compile(r"[0-9]+(\.[0-9]+)?(-[0-9]+(\.[0-9]+)?){2,3}")  # '1-0-1' says how many
+
+
 def dose(values) -> str | None:
     """The pattern as written, else units per day, else nothing."""
     keys = values.keys()
     if "pattern" in keys and values["pattern"]:
+        units = values["units_milli"] if "units_milli" in keys else None
+        if units and not STATED_UNITS.fullmatch(values["pattern"]):
+            return t("dose.with_units", pattern=values["pattern"], units=milli(units))
         return values["pattern"]
     if "units_milli" in keys and values["units_milli"]:
         return t("dose.per_day", units=milli(values["units_milli"]))

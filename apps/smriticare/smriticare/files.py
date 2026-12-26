@@ -41,6 +41,20 @@ def remove(data_dir: str, family_id: int, stored_name: str) -> None:
         log.warning("could not remove an upload for family %s: %s", family_id, type(error).__name__)
 
 
+def check(upload) -> None:
+    """Refuse a wrong, empty or too large file without keeping any of it."""
+    stream = upload.stream
+    head = stream.read(8)
+    size = stream.seek(0, os.SEEK_END)
+    stream.seek(0)
+    if not size:
+        raise UploadError("report.error.empty")
+    if size > MAX_BYTES:
+        raise UploadError("report.error.too_big")
+    if sniff(head) is None:
+        raise UploadError("report.error.type")
+
+
 def save(upload, family_id: int) -> tuple[str, str, int]:
     """Store an uploaded file. Returns (stored_name, mime, size) or raises UploadError."""
     if upload is None or not upload.filename:

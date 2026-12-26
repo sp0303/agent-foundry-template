@@ -21,7 +21,7 @@ bp = Blueprint("family", __name__)
 
 # Every table with a family_id except invites and used_forms, plus the family itself.
 EXPORT_TABLES = ("families", "users", "persons", "doctors", "visits", "medicines", "medicine_events",
-                 "reports", "visit_reports", "questions", "follow_ups")
+                 "reports", "visit_reports", "questions", "follow_ups", "edits")
 LEFT_OUT = ("password_hash", "recovery_hash")
 log = logging.getLogger("smriticare")
 
@@ -110,7 +110,7 @@ def reset_password(user_id):
 def _rows(table: str) -> list[dict]:
     if table == "families":
         return [dict(g.store.family())]
-    order = "" if table == "visit_reports" else " ORDER BY id"
+    order = "" if table in ("visit_reports", "edits") else " ORDER BY id"
     rows = g.store.query(f"SELECT * FROM {table} WHERE family_id=:fid{order}")
     return [{k: row[k] for k in row.keys() if k not in LEFT_OUT} for row in rows]
 

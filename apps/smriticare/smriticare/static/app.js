@@ -96,8 +96,9 @@
     inputs.forEach(function (input) {
       input.addEventListener('change', function () {
         if (!input.files.length) { return; }
-        inputs.forEach(function (other) { if (other !== input) { other.value = ''; } });
-        picker.querySelector('[data-chosen]').textContent = input.files[0].name;
+        /* A camera photo and a file are both kept. */
+        picker.querySelector('[data-chosen]').textContent = inputs.filter(function (one) { return one.files.length; })
+          .map(function (one) { return one.files[0].name; }).join(', ');
         picker.classList.add('chosen-one');
       });
     });
@@ -123,7 +124,8 @@
     var box = document.querySelector('[data-new-doctor]');
     function update(fill) {
       var option = select.options[select.selectedIndex];
-      box.hidden = select.value !== 'new';
+      box.hidden = select.value !== 'new' && !box.querySelector('.has-error');
+      all('input', box).forEach(function (input) { input.disabled = box.hidden; });
       if (!fill || select.value === 'new') { return; }
       ['specialty', 'place'].forEach(function (name) {
         var input = document.getElementById('f-' + name);

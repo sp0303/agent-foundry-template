@@ -4,7 +4,7 @@ import re
 
 from flask import Blueprint, current_app, g, request
 
-from . import clock, files
+from . import clock, files, versions
 from .auth import CONSENT_VERSION
 from .forms import NOTES, Form, form_key, new_form_key
 from .text import t
@@ -16,6 +16,20 @@ SEXES = ("female", "male", "other")
 BLOOD_GROUPS = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
 CONSENT = ("patient_agreed", "decides_for_patient")
 log = logging.getLogger("smriticare")
+
+
+PERSON_LABELS = {"name": "person.name", "birth_year": "person.birth_year", "sex": "person.sex",
+                 "blood_group": "person.blood_group", "allergies": "person.allergies",
+                 "conditions": "person.conditions", "emergency_name": "person.emergency_name",
+                 "emergency_phone": "person.emergency_phone"}
+
+
+def _shape(person) -> dict:
+    return {key: "" if person[key] is None else str(person[key]) for key in PERSON_LABELS}
+
+
+def _shown(key: str, value: str) -> str:
+    return t(f"sex.{value}") if key == "sex" and value else value
 
 
 def plan_limits(store) -> dict:
@@ -133,18 +147,27 @@ def show(person_id):
 @bp.route("/people/<int:person_id>/edit", methods=["GET", "POST"])
 def edit(person_id):
     person = g.store.get("persons", person_id)
-    values, errors = {k: person[k] if person[k] is not None else "" for k in person.keys()}, {}
+    values, errors, conflict = {k: person[k] if person[k] is not None else "" for k in person.keys()}, {}, None
+    base = versions.snapshot(_shape(person))
     if request.method == "POST":
-        values = request.form
+        values, base = request.form, request.form.get("base", base)
         form = Form(request.form)
         changes = read_person(form, adding=False)
         if not form.errors:
             with g.store.tx():
-                g.store.update("persons", person_id, **changes)
-            return saved("flash.saved", "people.show", person_id=person_id)
+                person = g.store.get("persons", person_id)
+                conflict = versions.check(g.store, "persons", person_id, _shape(person), changes, request.form,
+                                          PERSON_LABELS, _shown)
+                if conflict is None:
+                    g.store.update("persons", person_id, **changes)
+                    versions.touch(g.store, "persons", person_id)
+            if conflict is None:
+                return saved("flash.saved", "people.show", person_id=person_id)
+            values, base = conflict["values"], conflict["base"]
         errors = form.errors
-    return page("person_form.html", 400 if errors else 200, person=person, values=values, errors=errors,
-                form_key=new_form_key(), sexes=SEXES, blood_groups=BLOOD_GROUPS)
+    return page("person_form.html", 409 if conflict else 400 if errors else 200, person=person, values=values,
+                errors=errors, conflict=conflict, base=base, form_key=new_form_key(), sexes=SEXES,
+                blood_groups=BLOOD_GROUPS)
 
 
 @bp.route("/people/<int:person_id>/delete", methods=["GET", "POST"])

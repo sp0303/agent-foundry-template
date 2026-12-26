@@ -110,7 +110,7 @@ def test_kept_is_newest_first():
     (("2.5 mg", "0-0-1", 1000), ("5 mg", "0-0-1", 1000), "Amlodipine 2.5 mg to 5 mg"),
     (("5 mg", "1-0-1", 2000), ("5 mg", "1-1-1", 3000), "Amlodipine 5 mg: 1-0-1 to 1-1-1"),
     (("5 mg", "1-0-0", 1000), ("10 mg", "0-0-1", 1000), "Amlodipine 5 mg, 1-0-0 to 10 mg, 0-0-1"),
-    (("5 mg", "Weekly", 2000), ("5 mg", "Weekly", 3000), "Amlodipine 5 mg: 2 a day to 3 a day"),
+    (("5 mg", "Weekly", 2000), ("5 mg", "Weekly", 3000), "Amlodipine 5 mg: Weekly (2 a day) to Weekly (3 a day)"),
     ((None, None, None), ("5 mg", None, None), "Amlodipine not recorded to 5 mg"),
 ])
 def test_change_wording(frm, to, expected):

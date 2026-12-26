@@ -8,7 +8,7 @@ def test_twenty_tablets_at_two_a_day(owner, now):
     person = owner.add_person()
     medicine = owner.add_medicine(person, morning="1", night="1", stock="20")
     page = owner.page(f"/medicines/{medicine}")
-    assert "Runs out 14 Jan 2027. Enough up to 13 Jan. Worked out from your count on 4 Jan." in page
+    assert "Runs out 14 Jan 2027. Enough up to 13 Jan. This is an estimate from the stock on 4 Jan" in page
     assert "Metformin runs out" not in owner.page("/")  # ten days away
     now.advance(days=2)
     assert "Metformin runs out" not in owner.page("/")  # eight days away
@@ -29,10 +29,10 @@ def test_half_tablets_and_no_stock_left(owner, now):
 def test_counting_again(owner, now):
     person = owner.add_person()
     medicine = owner.add_medicine(person, morning="1")
-    owner.ok(f"/medicines/{medicine}/stock", {"stock": "3"})
+    owner.edit(f"/medicines/{medicine}/stock", {"stock": "3"}, f"/medicines/{medicine}")
     assert "Runs out 7 Jan 2027" in owner.page(f"/medicines/{medicine}")
-    owner.ok(f"/medicines/{medicine}/stock", {"stock": ""}, status=400)
-    owner.ok(f"/medicines/{medicine}/stock", {"stock": "3", "stock_date": now.day(1)}, status=400)
+    owner.edit(f"/medicines/{medicine}/stock", {"stock": ""}, f"/medicines/{medicine}", status=400)
+    owner.edit(f"/medicines/{medicine}/stock", {"stock": "3", "stock_date": now.day(1)}, f"/medicines/{medicine}", status=400)
     owner.stop(medicine, now.day())
     owner.ok(f"/medicines/{medicine}/stock", {"stock": "3"}, status=409)
 
@@ -104,7 +104,7 @@ def test_change_rules(owner, now):
     change(now.day(-2), status=303)
     assert "cannot be before 2 Jan 2027" in change(now.day(-3), "1 g")
     stale = change(now.day(), "1 g", status=409, seen=first)
-    assert "Someone else changed this medicine" in stale and "850 mg" in stale
+    assert "changed Metformin after you opened this page" in stale and "850 mg" in stale
     assert owner.value("SELECT strength FROM medicines") == "850 mg"
 
 

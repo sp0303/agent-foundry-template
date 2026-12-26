@@ -40,7 +40,7 @@ def test_edit_delete_and_validation(owner, now):
     follow = owner.add_follow_up(person, due=now.day(), who="")
     assert owner.value("SELECT owner_name FROM follow_ups") == "Meera"
     owner.page(f"/follow-ups/{follow}/edit")
-    owner.ok(f"/follow-ups/{follow}/edit", {"task": "New", "owner_name": "Asha", "due_date": now.day(2)})
+    owner.edit(f"/follow-ups/{follow}/edit", {"task": "New", "owner_name": "Asha", "due_date": now.day(2)})
     bad = owner.ok(f"/people/{person}/follow-ups", {"task": "", "due_date": "x", "form_key": "e" * 32}, status=400)
     assert "Please fill this in." in text(bad) and "real date" in text(bad)
     owner.ok(f"/follow-ups/{follow}/delete")

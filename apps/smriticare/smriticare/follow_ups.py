@@ -3,7 +3,8 @@ from datetime import timedelta
 
 from flask import Blueprint, g, request
 
-from . import clock
+from . import clock, versions
+from .fmt import day
 from .forms import LONG, Form, form_key, new_form_key
 from .visits import calendar_response
 from .web import member_names, page, person_of, saved
@@ -14,6 +15,9 @@ SELECT = ("SELECT f.*, p.name AS person, v.visit_date, d.name AS doctor FROM fol
           "JOIN persons p ON p.id=f.person_id AND p.family_id=f.family_id "
           "LEFT JOIN visits v ON v.id=f.visit_id AND v.family_id=f.family_id "
           "LEFT JOIN doctors d ON d.id=v.doctor_id AND d.family_id=v.family_id WHERE f.family_id=:fid ")
+
+
+LABELS = {"task": "follow_up.what", "owner_name": "follow_up.who", "due_date": "follow_up.when"}
 
 
 def read(form: Form) -> dict:
@@ -56,18 +60,28 @@ def add(person_id):
 @bp.route("/follow-ups/<int:follow_up_id>/edit", methods=["GET", "POST"])
 def edit(follow_up_id):
     follow_up = g.store.get("follow_ups", follow_up_id)
-    values, errors = dict(follow_up), {}
+    values, errors, conflict = dict(follow_up), {}, None
+    base = versions.snapshot({key: follow_up[key] for key in LABELS})
     if request.method == "POST":
-        values = request.form
+        values, base = request.form, request.form.get("base", base)
         form = Form(request.form)
         changes = read(form)
         if not form.errors:
             with g.store.tx():
-                g.store.update("follow_ups", follow_up_id, **changes)
-            return saved("flash.saved", "follow_ups.index")
+                follow_up = g.store.get("follow_ups", follow_up_id)
+                conflict = versions.check(g.store, "follow_ups", follow_up_id,
+                                          {key: follow_up[key] for key in LABELS}, changes, request.form, LABELS,
+                                          lambda key, value: day(value) if key == "due_date" and value else value)
+                if conflict is None:
+                    g.store.update("follow_ups", follow_up_id, **changes)
+                    versions.touch(g.store, "follow_ups", follow_up_id)
+            if conflict is None:
+                return saved("flash.saved", "follow_ups.index")
+            values, base = conflict["values"], conflict["base"]
         errors = form.errors
-    return page("follow_up_form.html", 400 if errors else 200, follow_up=follow_up,
-                person=person_of(follow_up), values=values, errors=errors, members=member_names())
+    return page("follow_up_form.html", 409 if conflict else 400 if errors else 200, follow_up=follow_up,
+                person=person_of(follow_up), values=values, errors=errors, conflict=conflict, base=base,
+                members=member_names())
 
 
 def _back() -> str:

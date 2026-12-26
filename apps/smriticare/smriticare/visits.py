@@ -4,9 +4,10 @@ from urllib.parse import urlsplit
 from flask import Blueprint, Response, abort, current_app, g, request
 
 from . import calendar as ics
-from . import clock
+from . import clock, medicines, versions
 from .brief import (brief_text, build_brief, build_summary, chosen_reports, open_questions, summary_text)
-from .doctors import find_or_create, known, prune
+from .doctors import SameName, base_key, find_or_create, known, name_key, prune
+from .fmt import day
 from .forms import LONG, TELL, Form, clean, form_key, new_form_key
 from .text import t
 from .web import go, page, person_of, saved
@@ -19,7 +20,11 @@ def read_visit(form: Form, *, latest=None, earliest=None) -> dict:
     chosen = clean(form.data.get("doctor"))
     doctor_id = doctor_name = None
     if chosen and chosen != "new":
-        doctor_id = g.store.get("doctors", chosen)["id"]
+        doctor = g.store.get("doctors", chosen)
+        doctor_id = doctor["id"]
+        typed = form.text("doctor_name")
+        if typed and name_key(typed) != base_key(doctor["name_key"]):  # never drop a typed name
+            form.fail("doctor_name", "visit.error.two_doctors", doctor=doctor["name"])
     else:
         doctor_name = form.text("doctor_name", required=True)
     return {
@@ -31,18 +36,18 @@ def read_visit(form: Form, *, latest=None, earliest=None) -> dict:
     }
 
 
-def resolve_doctor(store, values: dict) -> dict:
+def resolve_doctor(store, values: dict, choice: str | None = None) -> dict:
     """Inside a transaction: turn the doctor fields into a doctor_id."""
     values = dict(values)
     name = values.pop("doctor_name")
     if values["doctor_id"] is None:
-        values["doctor_id"] = find_or_create(store, name)
+        values["doctor_id"] = find_or_create(store, name, values["specialty"], values["place"], choice)
     return values
 
 
-def add_visit(store, person_id: int, values: dict) -> int:
+def add_visit(store, person_id: int, values: dict, choice: str | None = None) -> int:
     """Inside a transaction. A blank specialty and place come from the doctor's latest visit."""
-    values = resolve_doctor(store, values)
+    values = resolve_doctor(store, values, choice)
     if not values["specialty"] and not values["place"]:
         last = store.one("SELECT specialty, place FROM visits WHERE family_id=:fid AND doctor_id=:d "
                          "ORDER BY visit_date DESC, id DESC LIMIT 1", {"d": values["doctor_id"]})
@@ -71,39 +76,77 @@ def index(person_id):
 @bp.route("/people/<int:person_id>/visits/new", methods=["GET", "POST"])
 def new(person_id):
     person = g.store.get("persons", person_id)
-    values, errors = {}, {}
+    values, errors, same, status = {}, {}, None, 400
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
         details = read_visit(form)
         if not form.errors:
-            with g.store.tx():
-                if not g.store.use_form(form_key(request.form)):
-                    return go("visits.index", person_id=person_id)
-                visit_id = add_visit(g.store, person_id, details)
-            return saved("flash.visit_saved", "visits.show", visit_id=visit_id)
-        errors = form.errors
-    return page("visit_form.html", 400 if errors else 200, person=person, visit=None, values=values,
-                errors=errors, doctors=known(g.store), form_key=new_form_key())
+            try:
+                with g.store.tx():
+                    if not g.store.use_form(form_key(request.form)):
+                        return go("visits.index", person_id=person_id)
+                    visit_id = add_visit(g.store, person_id, details, request.form.get("same_doctor"))
+                return saved("flash.visit_saved", "visits.show", visit_id=visit_id)
+            except SameName as found:
+                same, status, errors = found, 409, {"same_doctor": t("doctor.same_error")}
+        else:
+            errors = form.errors
+    return page("visit_form.html", status if errors else 200, person=person, visit=None, values=values,
+                errors=errors, same=same, doctors=known(g.store), form_key=new_form_key())
+
+
+VISIT_LABELS = {"doctor": "visit.doctor", "visit_date": "visit.date", "visit_time": "visit.time",
+                "specialty": "visit.specialty", "place": "visit.place", "reason": "visit.reason",
+                "tell_doctor": "visit.tell"}
+
+
+def visit_shape(visit) -> dict:
+    return {**{key: visit[key] or "" for key in VISIT_LABELS if key != "doctor"}, "doctor": str(visit["doctor_id"])}
+
+
+def _shown(key: str, value: str) -> str:
+    if key == "doctor" and value.isdigit():
+        return g.store.get("doctors", value)["name"]
+    return day(value) if key == "visit_date" and value else value
 
 
 @bp.route("/visits/<int:visit_id>/edit", methods=["GET", "POST"])
 def edit(visit_id):
     visit = g.store.get("visits", visit_id)
-    values, errors = {k: visit[k] or "" for k in visit.keys()}, {}
-    values["doctor"] = str(visit["doctor_id"])
+    values, errors, same, conflict, status = visit_shape(visit), {}, None, None, 400
+    base = versions.snapshot(values)
     if request.method == "POST":
-        values = request.form
+        values, base = request.form, request.form.get("base", base)
         form = Form(request.form)
         details = read_visit(form, latest=clock.today() if visit["status"] == "completed" else None)
         if not form.errors:
-            with g.store.tx():
-                g.store.update("visits", visit_id, **resolve_doctor(g.store, details))
-                prune(g.store)
-            return saved("flash.saved", "visits.show", visit_id=visit_id)
-        errors = form.errors
-    return page("visit_form.html", 400 if errors else 200, person=person_of(visit), visit=visit,
-                values=values, errors=errors, doctors=known(g.store), form_key=new_form_key())
+            try:
+                with g.store.tx():
+                    visit = g.store.get("visits", visit_id)
+                    mine = {key: details[key] for key in VISIT_LABELS if key != "doctor"}
+                    mine["doctor"] = details["doctor_id"] or details["doctor_name"]
+                    conflict = versions.check(g.store, "visits", visit_id, visit_shape(visit), mine,
+                                              request.form, VISIT_LABELS, _shown)
+                    if conflict is None:
+                        choice = request.form.get("same_doctor")
+                        g.store.update("visits", visit_id, **resolve_doctor(g.store, details, choice))
+                        if details["visit_date"] != visit["visit_date"]:
+                            medicines.move_visit(g.store, visit_id, visit["visit_date"], details["visit_date"])
+                        versions.touch(g.store, "visits", visit_id)
+                        prune(g.store)
+                if conflict is None:
+                    return saved("flash.saved", "visits.show", visit_id=visit_id)
+                values, base, status = conflict["values"], conflict["base"], 409
+            except SameName as found:
+                same, status, errors = found, 409, {"same_doctor": t("doctor.same_error")}
+        else:
+            errors = form.errors
+    moves = g.store.one("SELECT 1 FROM medicine_events WHERE family_id=:fid AND visit_id=:v LIMIT 1",
+                        {"v": visit_id})
+    return page("visit_form.html", status if errors or conflict else 200, person=person_of(visit), visit=visit,
+                values=values, errors=errors, same=same, conflict=conflict, base=base, moves=moves,
+                doctors=known(g.store), form_key=new_form_key())
 
 
 def _show(visit, status: int = 200, errors=None):

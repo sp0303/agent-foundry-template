@@ -4,7 +4,7 @@ import os
 
 from flask import Blueprint, abort, current_app, g, request, send_file
 
-from . import clock, files
+from . import clock, files, versions
 from .forms import Form, form_key, new_form_key
 from .text import t
 from .web import page, person_of, saved
@@ -13,6 +13,7 @@ bp = Blueprint("reports", __name__)
 
 KINDS = ("blood", "scan", "heart", "prescription", "hospital", "other")
 log = logging.getLogger("smriticare")
+REPORT_LABELS = {"title": "report.name", "report_date": "report.date", "kind": "report.type"}
 
 
 def store_upload(store, upload, *, person_id: int, title: str, report_date: str, kind: str,
@@ -87,19 +88,29 @@ def new(person_id):
 @bp.route("/reports/<int:report_id>/edit", methods=["GET", "POST"])
 def edit(report_id):
     report = g.store.get("reports", report_id)
-    values, errors = dict(report), {}
+    values, errors, conflict = dict(report), {}, None
+    base = versions.snapshot({key: report[key] for key in REPORT_LABELS})
     if request.method == "POST":
-        values = request.form
+        values, base = request.form, request.form.get("base", base)
         form = Form(request.form)
         details = read_details(form)
         if not form.errors:
             with g.store.tx():
-                g.store.update("reports", report_id, **details)
-            return saved("flash.saved", "reports.index", person_id=report["person_id"])
+                report = g.store.get("reports", report_id)
+                conflict = versions.check(
+                    g.store, "reports", report_id, {key: report[key] for key in REPORT_LABELS}, details,
+                    request.form, REPORT_LABELS,
+                    lambda key, value: t(f"report.kind.{value}") if key == "kind" and value else value)
+                if conflict is None:
+                    g.store.update("reports", report_id, **details)
+                    versions.touch(g.store, "reports", report_id)
+            if conflict is None:
+                return saved("flash.saved", "reports.index", person_id=report["person_id"])
+            values, base = conflict["values"], conflict["base"]
         errors = form.errors
-    return page("report_form.html", 400 if errors else 200, person=person_of(report), report=report,
-                values=values, errors=errors, kinds=KINDS, form_key=new_form_key(),
-                today=clock.today().isoformat())
+    return page("report_form.html", 409 if conflict else 400 if errors else 200, person=person_of(report),
+                report=report, values=values, errors=errors, conflict=conflict, base=base, kinds=KINDS,
+                form_key=new_form_key(), today=clock.today().isoformat())
 
 
 @bp.get("/reports/<int:report_id>/file")

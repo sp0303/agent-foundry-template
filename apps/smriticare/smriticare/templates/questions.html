@@ -5,6 +5,7 @@
 {% block content %}
 <h1>{{ t('question.title', name=person['name']) }}</h1>
 {{ m.errors_summary(errors) }}
+{{ m.conflict(conflict) }}
 <form method="post" action="{{ url_for('questions.index', person_id=person['id']) }}" class="slip">
   {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
   {{ m.textarea('text', t('question.label'), values, errors, required=true, rows=2) }}
@@ -20,9 +21,9 @@
   <details{% if editing == q['id'] %} open{% endif %}>
     <summary class="quiet">{{ t('common.edit') }}</summary>
     <form method="post" action="{{ url_for('questions.edit', question_id=q['id']) }}">
-      {{ m.csrf() }}
+      {{ m.csrf() }}{% set typed = values if editing == q['id'] else {} %}{{ m.version(typed.get('base', q['base'])) }}
       <label class="visually-hidden" for="q-{{ q['id'] }}">{{ t('question.label') }}</label>
-      <textarea id="q-{{ q['id'] }}" name="edit_text" rows="2" maxlength="500" required>{{ q['text'] }}</textarea>
+      <textarea id="q-{{ q['id'] }}" name="edit_text" rows="2" maxlength="500" required>{{ typed.get('edit_text', q['text']) }}</textarea>
       <button class="btn btn-second small" type="submit">{{ t('common.save') }}</button>
     </form>
     {{ m.post_button(url_for('questions.delete', question_id=q['id']), t('question.delete'), 'btn-quiet') }}
@@ -40,11 +41,11 @@
   <details{% if editing == q['id'] %} open{% endif %}>
     <summary class="quiet">{{ t('common.edit') }}</summary>
     <form method="post" action="{{ url_for('questions.edit', question_id=q['id']) }}">
-      {{ m.csrf() }}
+      {{ m.csrf() }}{% set typed = values if editing == q['id'] else {} %}{{ m.version(typed.get('base', q['base'])) }}
       <label for="q-{{ q['id'] }}">{{ t('question.label') }}</label>
-      <textarea id="q-{{ q['id'] }}" name="edit_text" rows="2" maxlength="500" required>{{ q['text'] }}</textarea>
+      <textarea id="q-{{ q['id'] }}" name="edit_text" rows="2" maxlength="500" required>{{ typed.get('edit_text', q['text']) }}</textarea>
       <label for="a-{{ q['id'] }}">{{ t('question.answer') }}</label>
-      <textarea id="a-{{ q['id'] }}" name="answer" rows="3" maxlength="2000" required>{{ q['answer'] }}</textarea>
+      <textarea id="a-{{ q['id'] }}" name="answer" rows="3" maxlength="2000" required>{{ typed.get('answer', q['answer']) }}</textarea>
       <button class="btn btn-second small" type="submit">{{ t('common.save') }}</button>
     </form>
   </details>

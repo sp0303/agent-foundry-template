@@ -157,7 +157,7 @@ def test_adults_only_and_consent(owner, now):
 
 def test_edit_person_and_contents_page(owner, now):
     person = owner.add_person()
-    owner.ok(f"/people/{person}/edit", {"name": "Savitri K", "allergies": "sulfa", "sex": "female"})
+    owner.edit(f"/people/{person}/edit", {"name": "Savitri K", "allergies": "sulfa", "sex": "female"})
     page = owner.page(f"/people/{person}")
     assert "sulfa" in page and "Visits" in page and "0 taking now" in page
     assert 'value="Savitri K"' in owner.page(f"/people/{person}/edit")
@@ -173,13 +173,13 @@ def test_doctors_match_and_merge(owner, now):
     third = owner.add_visit(person, now.day(2), doctor="Sudha Menon")
     ids = [r[0] for r in owner.sql("SELECT id FROM doctors ORDER BY id")]
     assert len(ids) == 2 and "Dr. Menon" in owner.page("/doctors")
-    response = owner.ok(f"/doctors/{ids[1]}/edit", {"name": "Dr Menon"}, status=409)
+    response = owner.edit(f"/doctors/{ids[1]}/edit", {"name": "Dr Menon"}, status=409)
     assert "Is this the same doctor?" in text(response)
     owner.ok(f"/doctors/{ids[1]}/edit", {"merge": str(ids[0])})
     assert owner.value("SELECT COUNT(*) FROM doctors") == 1
     assert owner.value("SELECT doctor_id FROM visits WHERE id=?", third) == ids[0]
-    owner.ok(f"/doctors/{ids[0]}/edit", {"name": "Dr Sudha Menon"})
-    owner.ok(f"/visits/{third}/edit", {"doctor": "new", "doctor_name": "Dr Rao", "visit_date": now.day(2)})
+    owner.edit(f"/doctors/{ids[0]}/edit", {"name": "Dr Sudha Menon"})
+    owner.edit(f"/visits/{third}/edit", {"doctor": "new", "doctor_name": "Dr Rao", "visit_date": now.day(2)})
     assert owner.value("SELECT COUNT(*) FROM doctors") == 2
     owner.ok(f"/visits/{third}/delete")
     assert owner.value("SELECT COUNT(*) FROM doctors") == 1  # no visits, so gone

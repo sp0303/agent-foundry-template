@@ -150,8 +150,9 @@ def test_brief_holds_everything_asked_for_and_nothing_is_cut(owner, now):
     assert "99999" not in page
     assert page.index("Question 0") < page.index("Question 11")
     message = whatsapp(page)
-    assert "*Savitri K*" in message and "sulfadrugs" in message
-    assert "Sugar test" in message and "Question 3 here" in message
+    # the reader's characters stay, as look-alikes WhatsApp does not format
+    assert "*Savitri \u2217K\u2217*" in message and "sulfa\u02cddrugs" in message
+    assert "Sugar \u02cbtest\u02cb" in message and "Question 3 \u223chere\u223c" in message
     assert "wa.me" not in page
     assert len(questions) == 12
 

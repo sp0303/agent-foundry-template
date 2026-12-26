@@ -115,3 +115,45 @@
   <p class="status" role="status" id="{{ id }}-status"></p>
 </section>
 {% endmacro %}
+
+{% macro version(base) %}<input type="hidden" name="base" value="{{ base }}">{% endmacro %}
+
+{% macro conflict(c) %}
+{% if c %}
+<div class="notice notice-problem summary" role="alert" tabindex="-1">
+  <p><b>{{ t('conflict.title', name=c['by']) }}</b></p>
+  <p>{{ t('conflict.how') }}</p>
+  <dl>
+    {% for row in c['rows'] %}
+    <dt>{{ row['label'] }}</dt>
+    <dd>{{ t('conflict.theirs', value=row['theirs']) }}{% if row['mine'] is not none %}<br>{{ t('conflict.yours', value=row['mine']) }}{% endif %}</dd>
+    {% endfor %}
+  </dl>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro duplicate(name, values, errors) %}
+{% if errors.get(name) or values.get(name) %}
+<div class="field has-error" id="f-{{ name }}">
+  {% if errors.get(name) %}<p class="field-error">{{ errors[name] }}</p>{% endif %}
+  <label class="tick"><input type="checkbox" name="{{ name }}" value="1"{% if values.get(name) %} checked{% endif %}> <span>{{ t('medicine.duplicate_add') }}</span></label>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro same_doctor(choice, errors) %}
+{% if choice %}
+<fieldset class="field has-error" id="f-same_doctor">
+  <legend>{{ t('doctor.same_title') }}</legend>
+  <p>{{ t('doctor.same_text', name=choice['name']) }}</p>
+  {% for d in choice['matches'] %}
+  <label class="tick"><input type="radio" name="same_doctor" value="{{ d['id'] }}" required> <span>{{ t('doctor.same_yes', name=d['label']) }}</span></label>
+  {% endfor %}
+  <label class="tick"><input type="radio" name="same_doctor" value="different"> <span>{{ t('doctor.same_no') }}</span></label>
+</fieldset>
+{% endif %}
+{% endmacro %}
+
+{# Non-empty when any of a repeated row's fields was filled in. #}
+{% macro filled(prefix, values, names) %}{% for n in names %}{% if values.get(prefix ~ n) %}1{% endif %}{% endfor %}{% endmacro %}

@@ -254,3 +254,6 @@ table.plain th, table.plain td { text-align: left; vertical-align: top; padding:
   .reports a, .foot a { color: #000; text-decoration: none; padding: 0; }
   .foot { margin-top: 4mm; padding-top: 1.5mm; border-color: #000; }
 }
+
+.notice dl { margin: 0.5rem 0 0; }
+.notice dd { margin: 0 0 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }

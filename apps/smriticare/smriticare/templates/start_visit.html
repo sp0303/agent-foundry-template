@@ -10,6 +10,7 @@
   {{ m.errors_summary(errors) }}
   <form method="post">
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
+    {{ m.same_doctor(same, errors) }}
     {{ m.field('doctor_name', t('visit.doctor'), values, errors, required=true, hint=t('visit.doctor_hint')) }}
     {{ m.field('visit_date', t('visit.date'), values, errors, type='date', required=true) }}
     {{ m.field('visit_time', t('visit.time'), values, errors, type='time', optional=true) }}

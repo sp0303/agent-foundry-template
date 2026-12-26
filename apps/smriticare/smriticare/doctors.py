@@ -1,9 +1,10 @@
 """One row per doctor per family, matched by a normalised name and merged by hand."""
 import unicodedata
+from collections import Counter
 
 from flask import Blueprint, g, request
 
-from . import clock
+from . import clock, versions
 from .forms import Form, clean
 from .text import t
 from .web import page, saved
@@ -23,11 +24,45 @@ def name_key(name: str) -> str:
     return " ".join(words) or text.strip()
 
 
-def find_or_create(store, name: str) -> int:
-    """Inside a transaction."""
+# Two doctors may share a name. The stored key is then "sharma", "sharma#2", and so on
+# ("#" is punctuation, so no typed name can produce it).
+
+def base_key(key: str) -> str:
+    return key.split("#")[0]
+
+
+class SameName(Exception):
+    """A typed name fits a known doctor but the details do not, or fits several (HTTP 409)."""
+
+    def __init__(self, name: str, matches: list):
+        super().__init__("same name")
+        self.name, self.matches = name, matches
+
+
+def _differs(doctor, specialty: str | None, place: str | None) -> bool:
+    return any(typed and doctor[field] and typed.casefold() != doctor[field].casefold()
+               for field, typed in (("specialty", specialty), ("place", place)))
+
+
+def find_or_create(store, name: str, specialty: str | None = None, place: str | None = None,
+                   choice: str | None = None) -> int:
+    """Inside a transaction. Never merges two doctors without being sure; raises SameName."""
     key = name_key(name)
-    row = store.one("SELECT id FROM doctors WHERE family_id=:fid AND name_key=:k", {"k": key})
-    return row["id"] if row else store.insert("doctors", name=name, name_key=key, created_at=clock.now())
+    matches = [d for d in known(store) if base_key(d["name_key"]) == key]
+    if matches:
+        for doctor in matches:
+            if choice == str(doctor["id"]):
+                return doctor["id"]
+        if choice != "different":
+            fitting = [d for d in matches if not _differs(d, specialty, place)]
+            if len(matches) > 1:  # only a detail that was typed can tell them apart
+                fitting = [d for d in fitting if (specialty and d["specialty"]) or (place and d["place"])]
+            if len(fitting) == 1:
+                return fitting[0]["id"]
+            raise SameName(name, matches)
+        taken = max(int(d["name_key"].partition("#")[2] or 1) for d in matches)
+        key = f"{key}#{taken + 1}"
+    return store.insert("doctors", name=name, name_key=key, created_at=clock.now())
 
 
 def prune(store) -> None:
@@ -38,14 +73,20 @@ def prune(store) -> None:
 
 def known(store) -> list:
     """Doctors with the specialty and place of each one's latest visit."""
-    return store.query(
-        "SELECT d.id, d.name, "
+    rows = [dict(row) for row in store.query(
+        "SELECT d.id, d.name, d.name_key, "
         "(SELECT specialty FROM visits v WHERE v.doctor_id=d.id AND v.family_id=d.family_id "
         " ORDER BY visit_date DESC, v.id DESC LIMIT 1) AS specialty, "
         "(SELECT place FROM visits v WHERE v.doctor_id=d.id AND v.family_id=d.family_id "
         " ORDER BY visit_date DESC, v.id DESC LIMIT 1) AS place, "
         "(SELECT COUNT(*) FROM visits v WHERE v.doctor_id=d.id AND v.family_id=d.family_id) AS visits "
-        "FROM doctors d WHERE d.family_id=:fid ORDER BY d.name COLLATE NOCASE")
+        "FROM doctors d WHERE d.family_id=:fid ORDER BY d.name COLLATE NOCASE, d.id")]
+    shared = Counter(base_key(row["name_key"]) for row in rows)
+    for row in rows:  # tell namesakes apart wherever a doctor is chosen
+        detail = row["specialty"] or row["place"]
+        namesake = shared[base_key(row["name_key"])] > 1
+        row["label"] = f"{row['name']} ({detail})" if namesake and detail else row["name"]
+    return rows
 
 
 @bp.get("/doctors")
@@ -57,6 +98,7 @@ def index():
 def edit(doctor_id):
     doctor = g.store.get("doctors", doctor_id)
     values, errors, offer, status = {"name": doctor["name"]}, {}, None, 200
+    conflict, base = None, versions.snapshot({"name": doctor["name"]})
     if request.method == "POST":
         values = request.form
         merge = clean(request.form.get("merge"))
@@ -70,19 +112,30 @@ def edit(doctor_id):
                 return saved("flash.doctor_merged", "doctors.index")
         form = Form(request.form)
         name = form.text("name", required=True)
-        status = 400
+        status, base = 400, request.form.get("base", base)
         if not form.errors:
-            key = name_key(name)
+            key, other = name_key(name), None
             with g.store.tx():
-                other = g.store.one("SELECT * FROM doctors WHERE family_id=:fid AND name_key=:k AND id<>:d",
-                                    {"k": key, "d": doctor_id})
-                if other is None:
-                    g.store.update("doctors", doctor_id, name=name, name_key=key)
-            if other is None:
+                doctor = g.store.get("doctors", doctor_id)
+                conflict = versions.check(g.store, "doctors", doctor_id, {"name": doctor["name"]}, {"name": name},
+                                          request.form, {"name": "doctor.name"})
+                if conflict is None:
+                    if key == base_key(doctor["name_key"]):
+                        key = doctor["name_key"]  # the same name keeps its place among namesakes
+                    else:
+                        other = g.store.one("SELECT * FROM doctors WHERE family_id=:fid AND name_key=:k AND id<>:d",
+                                            {"k": key, "d": doctor_id})
+                    if other is None:
+                        g.store.update("doctors", doctor_id, name=name, name_key=key)
+                        versions.touch(g.store, "doctors", doctor_id)
+            if conflict:
+                values, base, status = conflict["values"], conflict["base"], 409
+            elif other is None:
                 return saved("flash.saved", "doctors.index")
-            offer, status = other, 409
-            form.errors["name"] = t("doctor.error.taken", name=other["name"])
+            else:
+                offer, status = other, 409
+                form.errors["name"] = t("doctor.error.taken", name=other["name"])
         errors = form.errors
     others = [d for d in known(g.store) if d["id"] != doctor_id]
     return page("doctor_form.html", status, doctor=doctor, others=others, values=values, errors=errors,
-                offer=offer)
+                offer=offer, base=base, conflict=conflict)

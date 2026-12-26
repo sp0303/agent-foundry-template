@@ -4,7 +4,9 @@ from flask import Blueprint, g, request, url_for
 from werkzeug.utils import redirect
 
 from . import clock, medicines, questions
-from .forms import LONG, Form, clean, form_key, new_form_key, row_indexes
+from .doctors import SameName
+from .forms import LONG, Form, FormError, clean, form_key, new_form_key, row_indexes
+from .text import t
 from .people import add_person, read_person
 from .visits import add_visit
 from .web import go, page
@@ -74,7 +76,7 @@ def visit(person_id):
         return go("home.home")
     if _has("visits", person_id):
         return go("start.medicines_step", person_id=person_id)
-    values, errors = {}, {}
+    values, errors, same = {}, {}, None
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
@@ -83,13 +85,17 @@ def visit(person_id):
                    "visit_date": form.day("visit_date", required=True, earliest=clock.today()),
                    "visit_time": form.clock_time("visit_time"), "reason": None, "tell_doctor": None}
         if not form.errors:
-            with g.store.tx():
-                if g.store.use_form(form_key(request.form)):
-                    add_visit(g.store, person_id, details)
-            return go("start.medicines_step", person_id=person_id)
-        errors = form.errors
-    return page("start_visit.html", 400 if errors else 200, person=record, values=values, errors=errors,
-                form_key=new_form_key(), today=clock.today().isoformat())
+            try:
+                with g.store.tx():
+                    if g.store.use_form(form_key(request.form)):
+                        add_visit(g.store, person_id, details, request.form.get("same_doctor"))
+                return go("start.medicines_step", person_id=person_id)
+            except SameName as found:
+                same, errors = found, {"same_doctor": t("doctor.same_error")}
+        else:
+            errors = form.errors
+    return page("start_visit.html", 409 if same else 400 if errors else 200, person=record, values=values,
+                errors=errors, same=same, form_key=new_form_key(), today=clock.today().isoformat())
 
 
 @bp.route("/start/<int:person_id>/medicines", methods=["GET", "POST"])
@@ -99,29 +105,35 @@ def medicines_step(person_id):
         return go("home.home")
     if _has("medicines", person_id):
         return go("start.question", person_id=person_id)
-    values, errors = {}, {}
+    values, errors, status = {}, {}, 400
     if request.method == "POST":
         if "skip" in request.form:
             return go("start.question", person_id=person_id)
         values = request.form
         form = Form(request.form)
-        rows = []
+        rows, status = [], 400
         for index in row_indexes(request.form, "med"):
             prefix = f"med-{index}-"
             names = ("name", "strength", "morning", "afternoon", "night", "other")
             if any(clean(request.form.get(prefix + name)) for name in names):
-                rows.append(medicines.read_medicine(form, prefix))
+                rows.append((prefix, medicines.read_medicine(form, prefix)))
         if not rows and not form.errors:
             form.fail("med-0-name", "start.error.no_medicine")
         if not form.errors:
-            with g.store.tx():
-                if g.store.use_form(form_key(request.form)):
-                    for row in rows:
-                        medicines.add(g.store, person_id, {**row, "stock_milli": None, "stock_date": None},
-                                      by=g.user["display_name"])
-            return go("start.question", person_id=person_id)
-        errors = form.errors
-    return page("start_medicines.html", 400 if errors else 200, person=record, values=values, errors=errors,
+            try:
+                with g.store.tx():
+                    if g.store.use_form(form_key(request.form)):
+                        medicines.check_duplicates(g.store, person_id, [
+                            (prefix, row["name"], request.form.get(prefix + "dup")) for prefix, row in rows])
+                        for _, row in rows:
+                            medicines.add(g.store, person_id, {**row, "stock_milli": None, "stock_date": None},
+                                          by=g.user["display_name"])
+                return go("start.question", person_id=person_id)
+            except FormError as error:
+                errors, status = error.errors, 409
+        else:
+            errors = form.errors
+    return page("start_medicines.html", status if errors else 200, person=record, values=values, errors=errors,
                 form_key=new_form_key())
 
 

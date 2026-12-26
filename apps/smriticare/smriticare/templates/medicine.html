@@ -4,6 +4,7 @@
 {% block back %}{{ m.back(url_for('medicines.index', person_id=person['id']), t('medicine.back')) }}{% endblock %}
 {% block content %}
 {{ m.errors_summary(errors) }}
+{{ m.conflict(conflict) }}
 <div class="slip">
   <p class="sub">{{ person['name'] }}</p>
   <h1>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</h1>
@@ -30,7 +31,7 @@
   {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct')) }}
 </div>
 <form method="post" action="{{ url_for('medicines.stock_post', medicine_id=medicine['id']) }}" class="slip" id="count">
-  {{ m.csrf() }}
+  {{ m.csrf() }}{{ m.version(base) }}
   <h2>{{ t('medicine.count_again') }}</h2>
   {{ m.field('stock', t('medicine.stock'), values, errors, required=true, mode='decimal', maxlength=9) }}
   {{ m.field('stock_date', t('medicine.stock_date'), values, errors, type='date', value=values.get('stock_date', today)) }}
