@@ -6,7 +6,7 @@
 {% set who = who_line(brief) %}
 {% set since = since_line(brief) %}
 {% block title %}{{ t('brief.title', name=person['name'], date=visit['visit_date']|day) }}{% endblock %}
-{% block wide %} wrap-brief{% endblock %}
+{% set wrap_class = 'wrap wrap-brief' %}
 {% block back %}
 {% if sample %}{{ m.back(url_for('public.welcome'), t('common.back')) }}
 {% else %}{{ m.back(url_for('visits.show', visit_id=visit['id']), t('visit.back')) }}{% endif %}
@@ -107,7 +107,7 @@
   {% endif %}
 
   <p class="foot">{{ t('brief.footer', when=brief['prepared']|moment) }}<br>
-    {{ t('brief.made_with_short') }} <a href="{{ url_for('public.sample') }}">{{ config['PUBLIC_URL'].split('://')[-1] }}/sample</a></p>
+    {{ t('brief.made_with_short') }} <a href="{{ url_for('public.sample') }}">{{ config['PUBLIC_URL'].split('://')[-1] ~ '/sample' }}</a></p>
 </article>
 <div class="tear" aria-hidden="true"></div>
 

@@ -1,0 +1,21 @@
+[Unit]
+Description=SmritiCare
+After=network.target
+
+[Service]
+User=smriticare
+Group=smriticare
+WorkingDirectory=/opt/smriticare
+EnvironmentFile=/etc/smriticare/env
+ExecStartPre=/opt/smriticare/venv/bin/flask --app smriticare init
+ExecStart=/opt/smriticare/venv/bin/gunicorn -c gunicorn.conf.py "smriticare:create_app()"
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/smriticare
+
+[Install]
+WantedBy=multi-user.target

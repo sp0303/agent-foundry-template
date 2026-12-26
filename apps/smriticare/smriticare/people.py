@@ -1,7 +1,7 @@
 """The people being cared for."""
 import logging
 
-from flask import Blueprint, abort, current_app, g, request
+from flask import Blueprint, current_app, g, request
 
 from . import clock, files
 from .auth import CONSENT_VERSION
@@ -23,6 +23,14 @@ def plan_limits(store) -> dict:
     if plan not in plans:
         log.warning("family %s has an unknown plan; using 'free'", store.family_id)
     return plans.get(plan, plans["free"])
+
+
+class PlanFull(Exception):
+    """The family's plan has no room for another person (HTTP 409)."""
+
+    def __init__(self, limit: int):
+        super().__init__("plan limit")
+        self.limit = limit
 
 
 def person_count(store) -> int:
@@ -57,7 +65,7 @@ def add_person(store, values: dict, by: str) -> int:
     """Inside a transaction, so the plan limit cannot be passed by two adds at once."""
     limit = plan_limits(store)["people"]
     if person_count(store) >= limit:
-        abort(409)
+        raise PlanFull(limit)
     now = clock.now()
     return store.insert("persons", **values, consent_by=by, consent_version=CONSENT_VERSION,
                         consent_at=now, created_at=now)
@@ -93,7 +101,8 @@ def index():
 @bp.route("/people/new", methods=["GET", "POST"])
 def new():
     limit = plan_limits(g.store)["people"]
-    full = person_count(g.store) >= limit
+    if request.method == "GET" and person_count(g.store) >= limit:
+        return page("people_full.html", 409, limit=limit)
     values, errors = {}, {}
     if request.method == "POST":
         values = request.form
@@ -106,8 +115,6 @@ def new():
                 person_id = add_person(g.store, person, g.user["display_name"])
             return saved("flash.person_saved", "people.show", person_id=person_id)
         errors = form.errors
-    if full:
-        return page("people_full.html", 409, limit=limit)
     return page("person_form.html", 400 if errors else 200, person=None, values=values, errors=errors,
                 form_key=new_form_key(), sexes=SEXES, blood_groups=BLOOD_GROUPS)
 

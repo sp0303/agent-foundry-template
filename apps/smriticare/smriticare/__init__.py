@@ -111,6 +111,8 @@ def _register(app: Flask) -> None:
     app.teardown_request(_teardown)
     app.register_error_handler(HTTPException, _http_error)
     app.register_error_handler(Stale, lambda error: _error_page(409))
+    app.register_error_handler(people.PlanFull,
+                               lambda full: (render_template("people_full.html", limit=full.limit), 409))
     app.register_error_handler(Exception, _server_error)
 
 

@@ -1,0 +1,7 @@
+# Caddy gets the certificate itself and writes no access log unless told to.
+smriticare.example {
+    request_body {
+        max_size 26MB
+    }
+    reverse_proxy 127.0.0.1:8000
+}
