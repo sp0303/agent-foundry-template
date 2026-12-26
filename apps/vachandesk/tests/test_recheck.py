@@ -1,5 +1,4 @@
 """Second check: stale presses, money shown with no way to act on it, and layout guards."""
-import os
 import re
 from pathlib import Path
 
