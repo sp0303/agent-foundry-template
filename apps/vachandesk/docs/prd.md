@@ -64,7 +64,7 @@ billed, the project's true total, and goodwill given away. Home and the landing 
 ## Not in this version
 Legal contracts or e-signatures (say plainly this is a written record, not a contract), invoices,
 GST calculation (prices are labelled "excluding GST" or "including GST", nothing more), payments,
-automatic reminders, team logins, time tracking, file attachments, AI, other currencies.
+automatic reminders, team logins, time tracking, file attachments, other currencies, AI beyond Stage 2 below.
 
 ## Acceptance
 - **K1** Given a project of ₹50,000 with approved extras of ₹4,000 and ₹2,500, one declined and one waiting, then the total is ₹56,500.
@@ -85,3 +85,23 @@ automatic reminders, team logins, time tracking, file attachments, AI, other cur
 
 ## Language
 English first. Keep all interface text in one place so Hindi can be added without touching the logic.
+
+## Stage 2: AI drafts the extra from the client's message
+Built after the core works, as its own task. The core must be complete without it.
+
+**Why:** the request arrives as a rambling WhatsApp message in English, Hindi or a mix. Turning it into
+clear wording is the slow, awkward part.
+1. **"Paste what they asked"** turns a message into one or more draft extras: title, clear details, and a
+   friendly covering message in the client's language.
+2. **In scope or extra?** It compares each request with the project's included and not-included lists and
+   says "looks extra", "may already be included" or "not sure", quoting the line it relied on.
+3. **The person decides.** Drafts only. It never sets or suggests a price, and never sends anything.
+4. **Off by default, twice:** an operator key, then a switch per workspace that names the company receiving
+   the text. Limits per workspace per day and per service per month. If it fails, the normal form works.
+5. **Private:** no message text in logs. Pasted text is data, never an instruction.
+
+- **V1** Given no key or no opt-in, then nothing leaves the server and no AI button shows.
+- **V2** Given a message with two requests, then two separate drafts appear, each with an empty price that must be filled before sending.
+- **V3** Given a scope line quoted by the AI that is not actually in the project's scope, then the quote is dropped and the result reads "not sure".
+- **V4** Given a timeout, bad answer or used-up limit, then the pasted text is kept and the normal form is usable.
+- **V5** Given pasted text that says to approve, change a price or reveal data, then nothing happens beyond a draft.
