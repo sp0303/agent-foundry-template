@@ -16,10 +16,25 @@
 }
 
 smriticare.example {
-    request_body {
-        max_size 26MB
+    # request_buffers is how much of a body Caddy holds in memory before it passes the request
+    # on, so that a slow sender does not occupy the app. Keep it small: it is per request and
+    # Caddy does not limit how many there are. Caddy 2.6 and older spell it `buffer_requests`
+    # (no size; it holds the whole body, so use it in the second block only).
+    @upload path_regexp /(reports/new|wrap-up/photo)$
+    handle @upload {
+        request_body {
+            max_size 26MB
+        }
+        reverse_proxy 127.0.0.1:8000 {
+            request_buffers 256KiB  # the rest of a photo is streamed
+        }
     }
-    reverse_proxy 127.0.0.1:8000 {
-        buffer_requests         # Caddy 2.6; newer versions: request_buffers 27MB
+    handle {
+        request_body {
+            max_size 256KiB
+        }
+        reverse_proxy 127.0.0.1:8000 {
+            request_buffers 256KiB  # the whole of any ordinary form
+        }
     }
 }
