@@ -115,6 +115,9 @@ TEXT = {
     "welcome.free": "Free while we are new.",
 
     # consent and privacy
+    "error.records_full": "Your family file holds as many records of this kind as it can. Nothing was saved.",
+    "error.export_room": "We are short of space right now, so the download could not be made. Please try again later.",
+    "error.export_busy": "A download of your family file is already being made. Wait for it to finish, then try again.",
     "consent.title": "Before you start",
     "consent.store": f"{APP_NAME} will store the health details your family adds: medicines, allergies, conditions, reports and visit notes. We use them only to run this file for your family.",
     "consent.everyone": "Everyone in your family's file can see and change all of it.",

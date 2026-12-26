@@ -18,6 +18,12 @@ DAY = 86400
 def clean_up(data_dir: str, backup_days: int) -> None:
     """Expired sessions, attempts, form keys and backups, and files nothing points to."""
     now = clock.now()
+    old = time.time() - 3600
+    uploads = os.path.join(data_dir, "uploads")
+    # List before reading the database: whatever is listed and still has no row then is
+    # an orphan, except an upload in flight, which the age check protects.
+    found = [(int(folder.name), folder.path, list(os.scandir(folder.path)))
+             for folder in os.scandir(uploads) if folder.is_dir() and folder.name.isdigit()]
     conn = db.connect(data_dir)
     try:
         with db.tx(conn):
@@ -30,18 +36,15 @@ def clean_up(data_dir: str, backup_days: int) -> None:
     finally:
         conn.close()
 
-    old = time.time() - 3600
-    uploads = os.path.join(data_dir, "uploads")
-    for folder in os.scandir(uploads):
-        if not folder.is_dir() or not folder.name.isdigit():
-            continue
-        family_id = int(folder.name)
-        if family_id not in families:
-            shutil.rmtree(folder.path, ignore_errors=True)  # a deletion that was interrupted
-            continue
-        for entry in os.scandir(folder.path):
+    for family_id, path, entries in found:
+        for entry in entries:
             if (family_id, entry.name) not in stored and entry.stat().st_mtime < old:
                 os.unlink(entry.path)
+        if family_id not in families:  # a deletion that was interrupted
+            try:
+                os.rmdir(path)
+            except OSError:
+                pass  # something recent is still in it
     for entry in os.scandir(os.path.join(data_dir, "tmp")):
         if entry.is_file() and entry.stat().st_mtime < old:
             os.unlink(entry.path)
@@ -114,6 +117,19 @@ def register(app) -> None:
         target = make_backup(config["DATA_DIR"])
         clean_up(config["DATA_DIR"], config["BACKUP_DAYS"])
         click.echo(f"Backup written: {target}")
+
+    @app.cli.command("end-sessions")
+    def end_sessions():
+        """Log everybody out and withdraw open invites. Run after restoring a backup."""
+        conn = db.connect(current_app.config["DATA_DIR"])
+        try:
+            with db.tx(conn):
+                ended = conn.execute("DELETE FROM sessions").rowcount
+                invites = conn.execute("DELETE FROM invites WHERE used_at IS NULL").rowcount
+        finally:
+            conn.close()
+        click.echo(f"Ended {ended} sessions and withdrew {invites} open invites.")
+        click.echo("Passwords and members are as they were at the backup: repeat later removals and resets.")
 
     @app.cli.command("reset-owner")
     @click.argument("login")

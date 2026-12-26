@@ -10,10 +10,20 @@ from flask import abort
 from . import clock, db
 
 
+# Tables a family can keep adding to. MAX_RECORDS caps each one per family.
+LIMITED = {"doctors", "visits", "medicines", "medicine_events", "reports", "visit_reports", "questions",
+           "follow_ups", "invites"}
+
+
+class RecordsFull(Exception):
+    """The family already holds as many records of one kind as allowed (HTTP 409)."""
+
+
 class FamilyStore:
-    def __init__(self, conn: sqlite3.Connection, family_id: int):
+    def __init__(self, conn: sqlite3.Connection, family_id: int, max_records: int | None = None):
         self._conn = conn
         self.family_id = family_id
+        self.max_records = max_records
 
     def tx(self, mode: str = "IMMEDIATE"):
         return db.tx(self._conn, mode)
@@ -31,6 +41,11 @@ class FamilyStore:
         return row
 
     def insert(self, table: str, **values) -> int:
+        if table in LIMITED and self.max_records is not None:
+            held = self._conn.execute(f"SELECT COUNT(*) FROM {table} WHERE family_id=?",
+                                      (self.family_id,)).fetchone()[0]
+            if held >= self.max_records:
+                raise RecordsFull()
         values["family_id"] = self.family_id
         columns = ", ".join(values)
         marks = ", ".join("?" * len(values))

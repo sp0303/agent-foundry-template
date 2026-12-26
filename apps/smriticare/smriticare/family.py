@@ -1,5 +1,6 @@
 """Members, invites, the plan, the family's download and its deletion."""
 import csv
+import fcntl
 import io
 import json
 import logging
@@ -8,7 +9,7 @@ import secrets
 import shutil
 import zipfile
 
-from flask import Blueprint, abort, current_app, g, request, send_file, url_for
+from flask import Blueprint, abort, current_app, g, render_template, request, send_file, url_for
 
 from . import auth, clock, files
 from .forms import Form, clean
@@ -129,11 +130,20 @@ def _csv(columns: list, rows: list) -> str:
     return "﻿" + out.getvalue()
 
 
+class NoRoom(Exception):
+    """The export would take the free disk under MIN_FREE_MB."""
+
+
 def write_export(path: str) -> None:
     data_dir = current_app.config["DATA_DIR"]
     with g.store.tx("DEFERRED"):  # one consistent view of the database
         data = {table: _rows(table) for table in EXPORT_TABLES}
         columns = {table: list(rows[0]) if rows else [] for table, rows in data.items()}
+    # Rows appear twice (JSON and CSV); files hardly compress.
+    needed = (sum(r["size_bytes"] for r in data["reports"])
+              + 2 * len(json.dumps(data, ensure_ascii=False).encode("utf-8")))
+    if shutil.disk_usage(data_dir).free - needed < current_app.config["MIN_FREE_MB"] * 1024 * 1024:
+        raise NoRoom()
     names = {p["id"]: files.clean_name(p["name"]) for p in data["persons"]}
     missing = []
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -155,17 +165,43 @@ def write_export(path: str) -> None:
             archive.writestr("MISSING.txt", t("export.missing") + "\n" + "\n".join(missing) + "\n")
 
 
+def _lock_export():
+    """One export per family at a time, across workers. Returns the held file, or None."""
+    path = os.path.join(current_app.config["DATA_DIR"], "locks", f"export-{g.store.family_id}")
+    handle = open(path, "ab")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    return handle
+
+
 @bp.get("/family/export")
 def export():
+    lock = _lock_export()
+    if lock is None:
+        return render_template("error.html", message=t("error.export_busy"), status=429), 429
     path = os.path.join(current_app.config["DATA_DIR"], "tmp", f"export-{secrets.token_hex(16)}.zip")
     try:
-        write_export(path)
-        handle = open(path, "rb")
-    finally:
-        if os.path.exists(path):
-            os.unlink(path)  # the open handle keeps the content until it has been sent
-    name = f"smriticare-{clock.today().isoformat()}.zip"
-    return send_file(handle, mimetype="application/zip", as_attachment=True, download_name=name)
+        try:
+            write_export(path)
+            archive = open(path, "rb")
+        finally:
+            if os.path.exists(path):
+                os.unlink(path)  # the open handle keeps the content until it has been sent
+        name = f"smriticare-{clock.today().isoformat()}.zip"
+        response = send_file(archive, mimetype="application/zip", as_attachment=True, download_name=name)
+    except NoRoom:
+        lock.close()
+        return render_template("error.html", message=t("error.export_room"), status=507), 507
+    except BaseException:
+        lock.close()
+        raise
+    # Held until the last byte has gone, because the unlinked file uses disk until then.
+    response.direct_passthrough = False
+    response.call_on_close(lock.close)
+    return response
 
 
 # --- delete everything ------------------------------------------------------

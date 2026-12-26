@@ -17,13 +17,15 @@ from werkzeug.security import generate_password_hash
 
 from . import auth, clock, config as settings, db, fmt
 from .forms import Stale, new_form_key
-from .store import FamilyStore
+from .store import FamilyStore, RecordsFull
 from .text import APP_NAME, t
 
 __version__ = "1.0.0"
 PUBLIC = {"static", "healthz", "public.welcome", "public.sample", "public.privacy", "public.goodbye",
           "auth.signup", "auth.login", "auth.recover", "auth.join"}
 MAX_REQUEST = 25 * 1024 * 1024
+MAX_FORM = 1024 * 1024  # every route that takes no file
+UPLOAD_ROUTES = {"reports.new", "wrapup.part_photo"}
 PAGE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
             "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 log = logging.getLogger("smriticare")
@@ -114,6 +116,7 @@ def _register(app: Flask) -> None:
     app.register_error_handler(Stale, lambda error: _error_page(409))
     app.register_error_handler(people.PlanFull,
                                lambda full: (render_template("people_full.html", limit=full.limit), 409))
+    app.register_error_handler(RecordsFull, lambda full: _error_page(409, "error.records_full"))
     app.register_error_handler(Exception, _server_error)
 
 
@@ -125,6 +128,11 @@ def _before_request():
         return None
     g.db = db.connect(current_app.config["DATA_DIR"])
     auth.load_session()
+    if request.endpoint not in UPLOAD_ROUTES:
+        # Refused from the declared length, before any of the body is read.
+        request.max_content_length = MAX_FORM
+        if (request.content_length or 0) > MAX_FORM:
+            return _error_page(413)
 
     if g.user is None and request.endpoint not in PUBLIC:
         # Default deny: unknown paths look the same as private ones.
@@ -133,7 +141,7 @@ def _before_request():
         wanted = request.full_path.rstrip("?") if _can_get() else None
         return redirect(url_for("auth.login", next=wanted), 303)
     if g.user is not None:
-        g.store = FamilyStore(g.db, g.user["family_id"])
+        g.store = FamilyStore(g.db, g.user["family_id"], current_app.config["MAX_RECORDS"])
         if g.user["must_change_password"] and request.endpoint not in ("auth.password", "auth.logout"):
             return redirect(url_for("auth.password"), 303)
     if request.method == "POST" and request.endpoint is not None and not auth.csrf_ok():

@@ -1,5 +1,6 @@
 """The people being cared for."""
 import logging
+import re
 
 from flask import Blueprint, current_app, g, request
 
@@ -41,7 +42,7 @@ def read_person(form: Form, adding: bool) -> dict:
     adults = clock.today().year - 18
     birth_raw = (form.data.get("birth_year") or "").strip()
     birth = form.whole("birth_year", 1900, adults)
-    if "birth_year" in form.errors and birth_raw.isdigit() and adults < int(birth_raw) <= clock.today().year:
+    if "birth_year" in form.errors and re.fullmatch(r"[0-9]{4}", birth_raw) and adults < int(birth_raw) <= clock.today().year:
         form.errors["birth_year"] = t("person.error.adults_only")
     values = {
         "name": form.text("name", required=True),

@@ -7,7 +7,7 @@ from flask import Blueprint, abort, g, request
 from . import clock, files, medicines, questions
 from .brief import build_summary, summary_text
 from .fmt import day
-from .forms import (LONG, SAID, TELL, Form, FormError, Stale, clean, form_key, new_form_key, row_indexes)
+from .forms import (LONG, SAID, TELL, Form, FormError, Stale, clean, form_key, new_form_key, row_indexes, row_id)
 from .reports import store_upload
 from .text import t
 from .visits import add_visit, doctor_of
@@ -130,7 +130,7 @@ def _read_medicine_rows(visit):
             continue
         seen = request.form.get(prefix + "seen", "")
         row = {"id": medicine["id"], "action": action, "prefix": prefix,
-               "seen": int(seen) if seen.isdigit() and len(seen) < 19 else 0,
+               "seen": row_id(seen),
                "when": form.day(prefix + "date", latest=clock.today()) or visit["visit_date"],
                "reason": form.text(prefix + "reason", LONG)}
         if action == "changed":

@@ -52,7 +52,7 @@ def schema_version(data_dir: str) -> int:
 
 
 def make_dirs(data_dir: str) -> None:
-    for name in ("", "uploads", "tmp", "backups"):
+    for name in ("", "uploads", "tmp", "backups", "locks"):
         os.makedirs(os.path.join(data_dir, name), mode=0o700, exist_ok=True)
 
 

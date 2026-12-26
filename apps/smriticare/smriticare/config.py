@@ -22,6 +22,7 @@ DEFAULTS = {
     "OPERATOR_COUNTRY": "",
     "MIN_FREE_MB": "500",
     "BACKUP_DAYS": "7",
+    "MAX_RECORDS": "2000",
 }
 
 
@@ -94,6 +95,7 @@ def load(overrides: dict | None = None) -> dict:
         PLANS=_plans(raw["PLANS_JSON"]),
         MIN_FREE_MB=_number("MIN_FREE_MB", raw["MIN_FREE_MB"], 0, 10**8),
         BACKUP_DAYS=_number("BACKUP_DAYS", raw["BACKUP_DAYS"], 1, 3650),
+        MAX_RECORDS=_number("MAX_RECORDS", raw["MAX_RECORDS"], 1, 1_000_000),
         # Not an environment setting: tests pass a cheap method to stay fast.
         PASSWORD_METHOD="scrypt:32768:8:3",
     )

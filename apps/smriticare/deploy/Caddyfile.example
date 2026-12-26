@@ -1,7 +1,25 @@
 # Caddy gets the certificate itself and writes no access log unless told to.
+# Stock Caddy cannot limit connections per address: use the nginx example, or add a
+# limit in the firewall (see the README).
+{
+    servers {
+        timeouts {
+            read_header 10s
+            read_body 120s      # the whole body; a 10 MB photo on a slow phone needs time
+            write 120s
+            idle 30s
+        }
+    }
+    log default {
+        exclude http.log.error  # error entries quote the path, which can hold an invite token
+    }
+}
+
 smriticare.example {
     request_body {
         max_size 26MB
     }
-    reverse_proxy 127.0.0.1:8000
+    reverse_proxy 127.0.0.1:8000 {
+        buffer_requests         # Caddy 2.6; newer versions: request_buffers 27MB
+    }
 }

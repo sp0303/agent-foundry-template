@@ -3,6 +3,7 @@
 This module works before a family is known, so it uses the raw connection."""
 import hashlib
 import hmac
+import ipaddress
 import logging
 import re
 import secrets
@@ -122,9 +123,23 @@ def safe_next(target: str | None) -> str | None:
 
 # --- throttling -------------------------------------------------------------
 
-def _attempt(kind: str, value: str) -> tuple[int, int]:
+def client_ip() -> str:
+    """The address to throttle: an IPv6 caller usually holds a whole /64."""
+    raw = request.remote_addr or ""
+    try:
+        address = ipaddress.ip_address(raw.split("%")[0])
+    except ValueError:
+        return raw
+    if address.version == 6:
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network((address, 64), strict=False))
+    return str(address)
+
+
+def _attempt(kind: str, value: str, scope: str) -> tuple[int, int]:
     """Record an attempt and return (row id, how many are now inside the window)."""
-    key = digest(f"{kind}:{value}")
+    key = digest(f"{scope}{kind}:{value}")
     now = clock.now()
     row_id = g.db.execute("INSERT INTO attempts (key, at) VALUES (?,?)", (key, now)).lastrowid
     count = g.db.execute("SELECT COUNT(*) FROM attempts WHERE key=? AND at>?",
@@ -132,18 +147,21 @@ def _attempt(kind: str, value: str) -> tuple[int, int]:
     return row_id, count
 
 
-def throttle(*checks: tuple) -> list[int]:
+def throttle(*checks: tuple, scope: str = "") -> list[int]:
     """Count a try before checking it; 429 once any limit is passed."""
     with db.tx(g.db):
-        results = [(kind, *_attempt(kind, value)) for kind, value in checks]
+        results = [(kind, *_attempt(kind, value, scope)) for kind, value in checks]
     if any(count > LIMITS[kind][0] for kind, _, count in results):
         abort(429)
     return [row_id for _, row_id, _ in results]
 
 
-def throttle_password(name: str) -> list[int]:
-    ip = request.remote_addr or ""
-    return throttle(("pair", f"{name}|{ip}"), ("ip", ip), ("name", name))
+def throttle_password(name: str, scope: str = "") -> list[int]:
+    """The name is counted only for tries the address limits let through, so one address
+    cannot lock somebody out. Logging in, recovery and confirmation are counted apart."""
+    ip = client_ip()
+    tries = throttle(("pair", f"{name}|{ip}"), ("ip", ip), scope=scope)
+    return tries + throttle(("name", name), scope=scope)
 
 
 def forgive(row_ids: list[int]) -> None:
@@ -152,9 +170,16 @@ def forgive(row_ids: list[int]) -> None:
         g.db.executemany("DELETE FROM attempts WHERE rowid=?", [(row_id,) for row_id in row_ids])
 
 
+def still_holds(user_id: int, password_hash: str) -> bool:
+    """Inside a transaction: is the password that was just checked still the stored one?
+    Another request may have changed or reset it while we were hashing."""
+    return g.db.execute("SELECT 1 FROM users WHERE id=? AND password_hash=?",
+                        (user_id, password_hash)).fetchone() is not None
+
+
 def confirm_password(password: str) -> bool:
     """Re-check the logged-in user's password, throttled like a login."""
-    tries = throttle_password(g.user["login_name"])
+    tries = throttle_password(g.user["login_name"], "confirm-")
     if not check_password_hash(g.user["password_hash"], password):
         return False
     forgive(tries)
@@ -224,7 +249,7 @@ def signup():
         return go("home.home")
     values, errors = {"code": request.args.get("code", "")[:40]}, {}
     if request.method == "POST":
-        throttle(("signup", request.remote_addr or ""))
+        throttle(("signup", client_ip()))
         values = request.form
         form = Form(request.form)
         member = read_new_member(form)
@@ -262,10 +287,14 @@ def login():
         tries = throttle_password(name)
         user = g.db.execute("SELECT * FROM users WHERE login_name=?", (name,)).fetchone()
         stored = user["password_hash"] if user else current_app.config["DUMMY_HASH"]
-        if check_password_hash(stored, password) and user:
-            forgive(tries)
+        ok = check_password_hash(stored, password) and user is not None
+        if ok:
             with db.tx(g.db):
-                start_session(user["id"])
+                ok = still_holds(user["id"], stored)
+                if ok:
+                    start_session(user["id"])
+        if ok:
+            forgive(tries)
             target = safe_next(request.form.get("next"))
             return redirect(request.script_root + target, 303) if target else go("home.home")
         errors = {"login_name": t("auth.error.login")}
@@ -289,7 +318,7 @@ def recover():
     if request.method == "POST":
         values = request.form
         name = (clean(request.form.get("login_name")) or "").lower()[:30]
-        tries = throttle_password(name)
+        tries = throttle_password(name, "recover-")
         sent = recovery_digest(request.form.get("code", "")[:64])
         user = g.db.execute("SELECT * FROM users WHERE login_name=? AND role='owner'", (name,)).fetchone()
         matches = hmac.compare_digest(user["recovery_hash"] if user else digest(""), sent)
@@ -397,6 +426,8 @@ def password():
         if not form.errors:
             password_hash = hash_password(new_password)
             with db.tx(g.db):
+                if not still_holds(g.user["id"], g.user["password_hash"]):
+                    return go("auth.login")
                 g.db.execute("UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?",
                              (password_hash, g.user["id"]))
                 g.db.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?",
@@ -415,6 +446,8 @@ def recovery_code():
                     errors={"code_password": t("auth.error.current_password")})
     code = new_recovery_code()
     with db.tx(g.db):
+        if not still_holds(g.user["id"], g.user["password_hash"]):
+            return go("auth.login")
         g.db.execute("UPDATE users SET recovery_hash=? WHERE id=?", (recovery_digest(code), g.user["id"]))
     return page("recovery_code.html", code=code, next_url=url_for("auth.account"))
 

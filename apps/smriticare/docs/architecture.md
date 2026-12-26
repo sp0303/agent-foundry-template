@@ -30,6 +30,7 @@ DATA_DIR/smriticare.db (+ -wal, -shm)
 DATA_DIR/uploads/<family_id>/<32 hex>.<pdf|jpg|png>    files are never overwritten
 DATA_DIR/tmp/                                          uploads and exports in progress
 DATA_DIR/backups/
+DATA_DIR/locks/                                        one export lock per family
 ```
 
 ## 3. Data
@@ -515,6 +516,9 @@ cross-family link impossible. Related records named in a form must also match th
 
 ### 5.11 Export and deletion
 
+- **Export limits:** one export per family at a time (a file lock held until the last byte is sent; a second request gets 429).
+  It is refused with 507 if writing it would leave less than `MIN_FREE_MB` free. Each family may hold `MAX_RECORDS` rows per
+  table (409 when full).
 - **Export:** in one read transaction, write a ZIP to `tmp/`, open it, unlink it, stream it. It holds `data.json` (every row of `families`,
   `users` and each table with a `family_id`), the same as `csv/<table>.csv` (UTF-8 with BOM; cells starting with `= + - @` or tab get a leading
   `'`), and `reports/<person>-<id>/<date>-<title>-<id>.<ext>`, with `/ \ : * ? " < > |` and control characters replaced and names cut to 60
@@ -532,8 +536,9 @@ cross-family link impossible. Related records named in a form must also match th
 | Throttle records | Hashed keys | A day after the last attempt, at the next backup or `init` |
 | Files relatives downloaded, printed or shared | Whatever they took | Outside our control |
 
-After a restore the operator must delete again any family deleted since that backup; the logs show its number (`/family/delete`, 303). The
-2027 rules may require keeping some data longer: get legal advice before strangers sign up. It may change this table.
+A restore brings back old sessions, invites, members and passwords. The operator runs `end-sessions` (deletes all sessions and
+unused invites) and repeats later removals, resets and deletions; the logs show their route and family number. The 2027 rules may
+require keeping some data longer: get legal advice before strangers sign up. It may change this table.
 
 ## 6. Time and language
 
@@ -573,8 +578,14 @@ Files are served only through the app after `g.store.get`, with the stored MIME 
 - **CSRF:** logged in, a hidden field must equal `sessions.csrf_token`. Logged out, it must equal a random `smriticare_anon` cookie
   with the same attributes. Constant-time compare.
 - **No `SECRET_KEY`:** Flask's signed session is unused.
-- **Throttle:** failures in `attempts` under hashed keys, inserted before checking and deleted on success. Name + IP 8 per 15 min, IP 60 per
-  15 min, name 50 per hour, shared by login, recovery and password confirmations. Sign-up 10 posts per IP per hour. Then 429.
+- **Throttle:** failures in `attempts` under hashed keys, inserted before checking and deleted on success. Name + IP 8 per 15 min and
+  IP 60 per 15 min are checked first; only tries they let through count towards name 50 per hour, so one address cannot lock a login.
+  Login, recovery and password confirmation are counted separately. IPv6 addresses are grouped by /64. Sign-up 10 posts per IP per
+  hour. Then 429.
+- **Races:** a session is started, or a password or recovery code changed, only if inside the write transaction the stored password
+  hash is still the one that was checked.
+- **Slow and large bodies:** a buffering proxy with read timeouts and per-IP connection limits is required; gunicorn is never exposed.
+  The app refuses bodies over 1 MiB on routes that take no file.
 - **CSP on pages:** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`.
   So no inline script, `style=` or `on…=`.
 - **Other headers:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`
@@ -601,6 +612,7 @@ Files are served only through the app after `g.store.get`, with the stored MIME 
 | `OPERATOR_NAME`, `OPERATOR_CONTACT`, `OPERATOR_COUNTRY` | empty | Fill the consent and privacy text, including the complaints contact; `init` warns when empty |
 | `MIN_FREE_MB` | `500` | Disk floor for uploads |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
+| `MAX_RECORDS` | `2000` | Most rows of one kind per family |
 
 Invalid values stop start-up with a one-line reason. A small WSGI wrapper sets `SCRIPT_NAME` to the prefix and removes it from `PATH_INFO` if
 present, so it works whether or not the proxy strips it. All links use `url_for`. With `PROXY_HOPS=0` behind a proxy, all users share one IP
@@ -618,7 +630,7 @@ and one throttle: the README must say so.
   `uploads/`, then does the same clean-up as `init`. Safe while running. Links take almost no space but share the disk, so copy the folder,
   encrypted, to another machine in India.
 - **Restore:** stop the app, set the old `DATA_DIR` aside, **copy** (not move or link) the backup's `smriticare.db` and `uploads/` into a new one, run
-  `init`, start, repeat later deletions.
+  `init` and `end-sessions`, start, repeat later removals, resets and deletions.
 
 ## 11. Decisions
 

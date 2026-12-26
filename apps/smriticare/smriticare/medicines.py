@@ -9,7 +9,7 @@ from flask import Blueprint, abort, g, request
 
 from . import clock
 from .brief import describe, person_history, timeline
-from .forms import LONG, Form, FormError, Stale, clean, form_key, new_form_key, parse_milli
+from .forms import LONG, Form, FormError, Stale, clean, form_key, new_form_key, parse_milli, row_id
 from .fmt import milli
 from .text import t
 from .web import go, page, person_of, saved
@@ -323,7 +323,7 @@ def _action(medicine_id: int, action: str, statuses: tuple):
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
-        seen = int(request.form.get("seen", "0")) if request.form.get("seen", "").isdigit() else 0
+        seen = row_id(request.form.get("seen"))
         by = g.user["display_name"]
         if action == "change":
             data = read_dose(form)

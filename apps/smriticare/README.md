@@ -40,6 +40,7 @@ All are environment variables. An invalid value stops start-up with one line say
 | `OPERATOR_NAME`, `OPERATOR_CONTACT`, `OPERATOR_COUNTRY` | empty | Shown in the consent text and on the privacy page, including for complaints. Fill them in before anyone else signs up |
 | `MIN_FREE_MB` | `500` | Uploads stop before free disk falls under this |
 | `BACKUP_DAYS` | `7` | Backups older than this are deleted |
+| `MAX_RECORDS` | `2000` | Most records of one kind a family can hold (visits, medicines, history entries, questions, reports and so on) |
 
 ## Deploy
 
@@ -70,12 +71,40 @@ docker run -d --name smriticare --restart unless-stopped \
   smriticare
 ```
 
-### HTTPS proxy
+### HTTPS proxy (required)
 
-Use `deploy/Caddyfile.example` or `deploy/nginx.conf.example`. Both allow 26 MB request
-bodies and keep the proxy's access log off, because a path can hold an invite token. A
-prefix works whether or not the proxy strips it. `/healthz` answers 200 when the database
-and data directory are usable.
+**Never expose gunicorn to the internet, or to any network you do not control.** A few dozen
+clients that send a request body very slowly occupy all its threads, without an account, and
+the service stops answering. Keep `BIND` on `127.0.0.1` (with Docker, publish
+`-p 127.0.0.1:8000:8000` as above) and put a buffering proxy in front.
+
+Use `deploy/nginx.conf.example`. Before starting it:
+
+```bash
+sudo install -d -o www-data -g www-data -m 700 /var/lib/smriticare-proxy
+```
+
+Buffered request and response bodies are written there and contain health data, so it must be
+on the same encrypted disk as `DATA_DIR`. The example reads each body in full before the app
+sees it, drops a body that stops for 15 seconds, allows 20 connections at once from one
+address, allows 1 MB on forms and 26 MB on the two upload paths, and logs nothing about
+invite links.
+
+`deploy/Caddyfile.example` also buffers bodies and has read timeouts (a whole body in 120 s),
+but stock Caddy **cannot limit connections per address**. With Caddy, add that limit in the
+firewall, for example:
+
+```bash
+sudo iptables -A INPUT -p tcp --syn --dport 443 -m connlimit --connlimit-above 20 --connlimit-mask 32 -j REJECT
+```
+
+What the app does by itself: it refuses a form body over 1 MB from its declared length, caps
+uploads at 25 MB, and throttles log-ins. It cannot stop slow connections; that depends on the
+proxy. The limits are per address, so someone using very many addresses can still use up the
+proxy's connections.
+
+A URL prefix works whether or not the proxy strips it. `/healthz` answers 200 when the
+database and data directory are usable.
 
 ### Logs
 
@@ -121,18 +150,28 @@ Keep the private key off both servers.
 2. Move the old `DATA_DIR` aside.
 3. Make a new `DATA_DIR` and **copy** (do not move or link) the backup's `smriticare.db`
    and `uploads/` into it. Give it to the service user.
-4. Run `flask --app smriticare init`, then start the app.
-5. **Delete again any family that was deleted after that backup.** The logs show each one:
-   a `POST /family/delete` line with status 303 and its family number. The quickest way is
-   to ask the owner to do it again, or to remove that family with SQLite
-   (`PRAGMA foreign_keys=ON; DELETE FROM persons WHERE family_id=N; DELETE FROM families WHERE id=N;`)
-   and then run `init`, which removes its files.
+4. Run `flask --app smriticare init`.
+5. Run `flask --app smriticare end-sessions`. It logs everybody out and withdraws open
+   invites, so that an old session or link cannot come back to life. Then start the app.
+6. **The backup also brings back old members, passwords and recovery codes.** Repeat
+   everything done since the backup that took access or data away:
+   - member removals and password resets by an owner,
+   - `reset-owner`, and owners' password or recovery-code changes (ask them to change them again),
+   - deletions of families, people and reports.
+
+   The request logs show when these happened and for which family number: look for status 303
+   on `/family/members/<int:user_id>/remove`, `.../reset-password`, `/family/delete`,
+   `/people/<int:person_id>/delete`, `/account/password`, and status 200 on `/recover`. The
+   logs do not say which member was removed: ask the family's owner. To delete a whole family
+   yourself, with SQLite: `PRAGMA foreign_keys=ON; DELETE FROM persons WHERE family_id=N;
+   DELETE FROM families WHERE id=N;` and then run `init`, which removes its files.
 
 ## Operator commands
 
 ```bash
 flask --app smriticare init                  # create or upgrade the database, tidy up
 flask --app smriticare backup
+flask --app smriticare end-sessions         # after a restore
 flask --app smriticare reset-owner <login>   # owner lost both password and recovery code
 flask --app smriticare report [--signed-up-before 2027-01-31]
 ```

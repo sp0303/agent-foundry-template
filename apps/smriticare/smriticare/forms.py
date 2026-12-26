@@ -44,6 +44,11 @@ def parse_date(value: str | None) -> date | None:
     return day if 1900 <= day.year <= 2199 else None
 
 
+def row_id(value: str | None) -> int:
+    """A record number from a form, or 0. Only plain digits that fit the database."""
+    return int(value) if value and re.fullmatch(r"[0-9]{1,18}", value) else 0
+
+
 def parse_milli(value: str) -> int | None:
     """'0.5' -> 500. At most three decimals."""
     if not re.fullmatch(r"(\d{1,6}(\.\d{0,3})?|\.\d{1,3})", value):
