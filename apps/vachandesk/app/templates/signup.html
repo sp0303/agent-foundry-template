@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% block bar %}
+<header class="bar">
+  <div class="bar-in"><span class="wordmark">{{ app_name }}</span></div>
+</header>
+{% endblock %}
 {% block content %}
 {{ m.back(url_for('public.welcome'), app_name) }}
 <h1>{{ t('signup.title') }}</h1>
@@ -16,6 +21,6 @@
   {% endif %}
   <button class="btn btn--primary">{{ t('signup.submit') }}</button>
 </form>
-<p><a href="{{ url_for('public.login') }}">{{ t('signup.have') }}</a></p>
-<p class="quiet"><a href="{{ url_for('public.privacy') }}">{{ t('privacy.title') }}</a></p>
+<p><a class="more-link" href="{{ url_for('public.login') }}">{{ t('signup.have') }}</a></p>
+<p class="quiet"><a class="more-link" href="{{ url_for('public.privacy') }}">{{ t('privacy.title') }}</a></p>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "owner.html" %}
-{% block width %}page statement{% endblock %}
+{% block width %}page{% endblock %}
 {% block page %}
 <div class="no-print">
   {{ m.back(url_for('projects.view', project_id=project.id), project.title) }}
@@ -15,7 +15,7 @@
   </header>
 
   {% if wording.included or wording.not_included %}
-  <section class="sheet-scope">
+  <section aria-label="{{ t('project.scope') }}">
     {% if wording.included %}<h2 class="small-head">{{ t('scope.included') }}</h2><p class="pre">{{ wording.included }}</p>{% endif %}
     {% if wording.not_included %}<h2 class="small-head">{{ t('scope.not_included') }}</h2><p class="pre">{{ wording.not_included }}</p>{% endif %}
   </section>
@@ -30,7 +30,7 @@
       <tr>
         <td data-th="{{ t('statement.extra') }}">{{ r.title }}</td>
         <td data-th="{{ t('statement.by') }}">{{ r.name }}</td>
-        <td data-th="{{ t('statement.when') }}" class="when">{{ moment(r.at) }}</td>
+        <td data-th="{{ t('statement.when') }}">{{ moment(r.at) }}</td>
         <td data-th="{{ t('statement.days') }}" class="num">{{ r.extra_days }}</td>
         <td data-th="{{ t('statement.amount') }}" class="num">{% if r.no_charge %}<span class="words">{{ t('statement.no_charge', value=rupees(r.value_paise)) }}</span>{% else %}{{ rupees(r.price_paise) }}{% endif %}</td>
       </tr>
@@ -50,7 +50,7 @@
       <tr>
         <td data-th="{{ t('statement.extra') }}">{{ r.title }}</td>
         <td data-th="{{ t('statement.status') }}">{{ t('noted.words_public', business=g.workspace.business_name) }}</td>
-        <td data-th="{{ t('statement.agreed_on') }}" class="when">{{ date_text(r.agreed_on) }}</td>
+        <td data-th="{{ t('statement.agreed_on') }}">{{ date_text(r.agreed_on) }}</td>
         <td data-th="{{ t('statement.days') }}" class="num">{{ r.extra_days }}</td>
         <td data-th="{{ t('statement.amount') }}" class="num">{{ rupees(r.price_paise) }}</td>
       </tr>
@@ -70,8 +70,8 @@
   <p>{{ t('statement.gst.' ~ project.gst_mode) }}</p>
   <p class="quiet">{{ t('honest') }}</p>
   {% if set_aside %}
-  <section>
-    <h2 class="small-head">{{ t('statement.set_aside_head', business=g.workspace.business_name) }}</h2>
+  <section aria-labelledby="set-aside-head">
+    <h2 id="set-aside-head" class="small-head">{{ t('statement.set_aside_head', business=g.workspace.business_name) }}</h2>
     <p>{{ t('statement.set_aside_line', business=g.workspace.business_name) }}</p>
     <table>
       <thead><tr><th scope="col">{{ t('statement.extra') }}</th><th scope="col">{{ t('statement.answer') }}</th><th scope="col" class="num">{{ t('statement.amount') }}</th><th scope="col">{{ t('statement.answered') }}</th><th scope="col">{{ t('statement.set_aside') }}</th></tr></thead>
@@ -81,8 +81,8 @@
           <td data-th="{{ t('statement.extra') }}">{{ t('item.scope_name', project=project.title) if r.kind == 'scope' else r.title }}</td>
           <td data-th="{{ t('statement.answer') }}">{{ t('statement.said.' ~ r.answer) }}</td>
           <td data-th="{{ t('statement.amount') }}" class="num">{{ t('client.no_charge') if r.no_charge else rupees(r.price_paise) }}</td>
-          <td data-th="{{ t('statement.answered') }}" class="when">{{ day_of(r.closed_at) }}</td>
-          <td data-th="{{ t('statement.set_aside') }}" class="when">{{ day_of(r.set_aside_at) }}</td>
+          <td data-th="{{ t('statement.answered') }}">{{ day_of(r.closed_at) }}</td>
+          <td data-th="{{ t('statement.set_aside') }}">{{ day_of(r.set_aside_at) }}</td>
         </tr>
       {% endfor %}
       </tbody>

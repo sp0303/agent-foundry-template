@@ -1,121 +1,137 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% block body_class %}{{ 'client' }}{% endblock %}
 {% block title %}{{ t('client.page_title', title=offer.title, business=offer.business) }}{% endblock %}
 {% block content %}
-<p class="from">
-  <strong>{{ offer.business }}</strong>
-  {{ t('client.sent_you.scope' if offer.kind == 'scope' else 'client.sent_you') }}
-  {% if offer.phone %}<a class="phone" href="tel:+{{ offer.phone }}">{{ phone_display(offer.phone) }}</a>{% endif %}
-</p>
-{% if own %}<p class="banner banner--wait">{{ t('client.own') }}</p>{% endif %}
-{% if notice %}<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(notice) }}</p>{% endif %}
-{% if errors and 'name' not in errors %}{{ m.summary(errors) }}{% endif %}
+<div class="paper">
+  {% set words = (offer.business or '').split() %}
+  <p class="from">
+    <span class="monogram" aria-hidden="true">{{ ((words[0][:1] ~ words[1][:1]) if words|length > 1 else (words[0][:2] if words else ''))|upper }}</span>
+    <strong>{{ offer.business }}</strong>
+    <span>{{ t('client.sent_you.scope' if offer.kind == 'scope' else 'client.sent_you') }}</span>
+    {% if offer.phone %}<a class="phone" href="tel:+{{ offer.phone }}">{{ m.icon('phone') }}{{ phone_display(offer.phone) }}</a>{% endif %}
+  </p>
+  {% if own %}<div class="banner" role="status">{{ m.icon('clock') }}<p>{{ t('client.own') }}</p></div>{% endif %}
+  {% if notice %}<div class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ m.icon('triangle-alert') }}<p>{{ t(notice) }}</p></div>{% endif %}
+  {% if errors and 'name' not in errors %}{{ m.summary(errors) }}{% endif %}
 
-{% if state == 'open' %}
-<p class="status status--open status--line">{{ t('client.needs_by', date=date_text(offer.valid_until, year=year_needed(offer.valid_until))) }}</p>
-{% endif %}
-
-<article class="chit chit--{{ state }}">
-  {% if state == 'approved' %}
+  {% if state == 'open' %}
+  <p><span class="status status--line">{{ m.icon('clock') }}{{ t('client.needs_by', date=date_text(offer.valid_until, year=year_needed(offer.valid_until))) }}</span></p>
+  {% elif state == 'approved' %}
+  <div class="result result--yes" role="status">
+    {{ m.icon('circle-check') }}
+    <h2 tabindex="-1"{% if done %} autofocus{% endif %}>{{ t('client.done' if done else 'client.already_confirmed') }}</h2>
+    <p>{{ t('client.approved_by') }} <strong>{{ approval.name }}</strong> {{ t('client.on', when=moment(approval.at)) }}</p>
     {{ m.stamp('approved') }}
-    <div class="result" role="status">
-      <h2 tabindex="-1"{% if done %} autofocus{% endif %}>{{ t('client.done' if done else 'client.already_confirmed') }}</h2>
-      <p>{{ t('client.approved_by') }} <strong>{{ approval.name }}</strong> {{ t('client.on', when=moment(approval.at)) }}</p>
-    </div>
+  </div>
   {% elif state == 'declined' %}
+  <div class="result" role="status">
+    {{ m.icon('circle-x') }}
+    <h2 tabindex="-1"{% if done %} autofocus{% endif %}>{{ t('client.declined' if done else 'client.already_answered') }}</h2>
+    {% if not done %}<p>{{ t('client.declined') }}</p>{% endif %}
+    {% if decline_reason %}<blockquote class="pre">{{ decline_reason }}</blockquote>{% endif %}
+    <p>{{ t('client.changed_mind', business=offer.business) }}</p>
     {{ m.stamp('declined') }}
-    <div class="result" role="status">
-      <h2 tabindex="-1"{% if done %} autofocus{% endif %}>{{ t('client.declined' if done else 'client.already_answered') }}</h2>
-      {% if not done %}<p>{{ t('client.declined') }}</p>{% endif %}
-      {% if decline_reason %}<blockquote class="pre">{{ decline_reason }}</blockquote>{% endif %}
-      <p>{{ t('client.changed_mind', business=offer.business) }}</p>
-    </div>
+  </div>
   {% elif state == 'expired' %}
+  <div class="result">
+    {{ m.icon('clock') }}
+    <h2>{{ t('client.expired') }}</h2>
+    <p>{{ t('client.expired_detail', date=date_text(offer.valid_until), business=offer.business) }}</p>
     {{ m.stamp('expired') }}
-    <div class="result">
-      <h2>{{ t('client.expired') }}</h2>
-      <p>{{ t('client.expired_detail', date=date_text(offer.valid_until), business=offer.business) }}</p>
-    </div>
+  </div>
   {% elif state == 'updating' %}
-    <div class="result"><h2>{{ t('client.updating', business=offer.business) }}</h2></div>
+  <div class="result">
+    {{ m.icon('rotate-ccw') }}
+    <h2>{{ t('client.updating', business=offer.business) }}</h2>
+  </div>
   {% elif state == 'replaced' %}
+  <div class="result">
+    {{ m.icon('refresh-cw') }}
+    <h2>{{ t('client.replaced') }}</h2>
+    {% if newer_url %}<a class="btn btn--primary" href="{{ newer_url }}">{{ t('client.see_newer') }}</a>
+    {% else %}<p>{{ t('client.ask_new_link', business=offer.business) }}</p>{% endif %}
     {{ m.stamp('replaced') }}
-    <div class="result">
-      <h2>{{ t('client.replaced') }}</h2>
-      {% if newer_url %}<a class="btn btn--primary" href="{{ newer_url }}">{{ t('client.see_newer') }}</a>
-      {% else %}<p>{{ t('client.ask_new_link', business=offer.business) }}</p>{% endif %}
-    </div>
+  </div>
   {% elif state == 'withdrawn' %}
+  <div class="result">
+    {{ m.icon('rotate-ccw') }}
+    <h2>{{ t('client.withdrawn', business=offer.business) }}</h2>
     {{ m.stamp('withdrawn') }}
-    <div class="result"><h2>{{ t('client.withdrawn', business=offer.business) }}</h2></div>
+  </div>
   {% endif %}
 
-  {{ m.offer_body(offer, level=1, old=state == 'replaced', when=state) }}
+  <article class="offer">
+    {{ m.offer_body(offer, level=1, old=state == 'replaced', when=state) }}
+  </article>
 
   {% if state == 'approved' %}
     {% if offer.total_before is defined %}<p class="quiet">{{ t('client.as_of', when=moment(approval.at)) }}</p>{% endif %}
     <p class="quiet">{{ t('client.keep', business=offer.business) }}</p>
-    <button type="button" class="btn btn--quiet no-print" data-print hidden>{{ t('action.print_save') }}</button>
+    <button type="button" class="btn no-print" data-print hidden>{{ t('action.print_save') }}</button>
   {% endif %}
-</article>
 
-{% if offer.thread %}
-<section class="thread" aria-labelledby="thread-head">
-  <h2 id="thread-head">{{ t('thread.head') }}</h2>
-  <ul>
-  {% for q in offer.thread %}
-    <li class="said">
-      <p class="who">{{ t('thread.you_asked') }}</p>
-      <p class="pre">{{ q.text }}</p>
-      {% if q.reply %}
-      <div class="reply"><p class="who">{{ t('thread.replied', business=offer.business) }}</p><p class="pre">{{ q.reply }}</p></div>
-      {% elif state == 'open' %}
-      <p class="status status--open">{{ t('thread.waiting') }}</p>
-      {% endif %}
-    </li>
-  {% endfor %}
-  </ul>
-</section>
-{% endif %}
+  {% if offer.thread %}
+  <section class="thread" aria-labelledby="thread-head">
+    <h2 id="thread-head">{{ t('thread.head') }}</h2>
+    <ul>
+    {% for q in offer.thread %}
+      <li class="said">
+        <p class="who">{{ t('thread.you_asked') }}</p>
+        <p class="pre">{{ q.text }}</p>
+        {% if q.reply %}
+        <div class="reply"><p class="who">{{ t('thread.replied', business=offer.business) }}</p><p class="pre">{{ q.reply }}</p></div>
+        {% elif state == 'open' %}
+        <p class="status status--open">{{ t('thread.waiting') }}</p>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
-{% if offer.set_aside %}
-{# Once this one is answered the notice is history: quiet, past tense, nothing to do. #}
-{% set past = state in ('approved', 'declined') %}
-<div class="{{ 'earlier quiet' if past else 'banner banner--wait earlier' }}" role="note">
-  <p><strong>{{ t('client.earlier.head') }}</strong></p>
-  {% for a in offer.set_aside %}
-  <p>{% if past and a.no_charge %}{{ t('client.before_free.' ~ a.answer, date=day_of(a.at)) }}{% elif past %}{{ t('client.before.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% elif a.no_charge %}{{ t('client.earlier_free.' ~ a.answer, date=day_of(a.at)) }}{% else %}{{ t('client.earlier.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% endif %}</p>
-  {% endfor %}
-  <p>{% if past %}{{ t('client.before.tail', business=offer.business) }}{% else %}{{ t('client.earlier.tail', business=offer.business) }}{% endif %}</p>
+  {% if offer.set_aside %}
+  {# Once this one is answered the notice is history: quiet, past tense, nothing to do. #}
+  {% set past = state in ('approved', 'declined') %}
+  <div class="{{ 'earlier quiet' if past else 'banner earlier' }}" role="note">
+    {% if not past %}{{ m.icon('triangle-alert') }}{% endif %}
+    <p><strong>{{ t('client.earlier.head') }}</strong></p>
+    {% for a in offer.set_aside %}
+    <p>{% if past and a.no_charge %}{{ t('client.before_free.' ~ a.answer, date=day_of(a.at)) }}{% elif past %}{{ t('client.before.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% elif a.no_charge %}{{ t('client.earlier_free.' ~ a.answer, date=day_of(a.at)) }}{% else %}{{ t('client.earlier.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% endif %}</p>
+    {% endfor %}
+    <p>{% if past %}{{ t('client.before.tail', business=offer.business) }}{% else %}{{ t('client.earlier.tail', business=offer.business) }}{% endif %}</p>
+  </div>
+  {% endif %}
+
+  {% if state == 'open' and not own %}
+  <form method="post" action="{{ url_for('client.approve', token=token) }}" class="yes-form">
+    <input type="hidden" name="shown" value="{{ fingerprint }}">
+    {{ m.field('name', 'client.your_name', values, errors, hint='client.name_hint', attrs={'autocomplete': 'name', 'maxlength': '80', 'required': 'required'} if not errors.get('name') else {'autocomplete': 'name', 'maxlength': '80', 'autofocus': 'autofocus'}) }}
+    <button class="btn btn--primary btn--yes">{{ t('client.yes') }}</button>
+    <p class="under quiet">{{ offer.sentence }}</p>
+  </form>
+
+  <div class="others">
+    <details class="other"{% if errors.get('text') %} open{% endif %}>
+      <summary>{{ m.icon('message-circle') }}{{ t('client.ask') }}</summary>
+      <form method="post" action="{{ url_for('client.question', token=token) }}">
+        {{ m.field('text', 'client.your_question', values, errors, rows=3, attrs={'maxlength': '1000', 'required': 'required'}) }}
+        <button class="btn">{{ t('client.send_question') }}</button>
+      </form>
+    </details>
+    <details class="other"{% if errors.get('reason') %} open{% endif %}>
+      <summary>{{ m.icon('x') }}{{ t('client.no') }}</summary>
+      <form method="post" action="{{ url_for('client.decline', token=token) }}">
+        {{ m.field('reason', 'client.why', values, errors, rows=2, attrs={'maxlength': '500'}) }}
+        <button class="btn">{{ t('client.send_no') }}</button>
+      </form>
+    </details>
+  </div>
+  {% endif %}
+
+  <footer class="small-print">
+    <p>{{ t('honest') }}</p>
+    <p>{{ t('client.footer') }}</p>
+  </footer>
 </div>
-{% endif %}
-
-{% if state == 'open' and not own %}
-<form method="post" action="{{ url_for('client.approve', token=token) }}" class="yes-form">
-  <input type="hidden" name="shown" value="{{ fingerprint }}">
-  {{ m.field('name', 'client.your_name', values, errors, hint='client.name_hint', attrs={'autocomplete': 'name', 'maxlength': '80', 'required': 'required'} if not errors.get('name') else {'autocomplete': 'name', 'maxlength': '80', 'autofocus': 'autofocus'}) }}
-  <button class="btn btn--primary btn--yes">{{ t('client.yes') }}</button>
-  <p class="under quiet">{{ offer.sentence }}</p>
-</form>
-
-<details class="other"{% if errors.get('text') %} open{% endif %}>
-  <summary>{{ t('client.ask') }}</summary>
-  <form method="post" action="{{ url_for('client.question', token=token) }}">
-    {{ m.field('text', 'client.your_question', values, errors, rows=3, attrs={'maxlength': '1000', 'required': 'required'}) }}
-    <button class="btn btn--quiet">{{ t('client.send_question') }}</button>
-  </form>
-</details>
-<details class="other"{% if errors.get('reason') %} open{% endif %}>
-  <summary>{{ t('client.no') }}</summary>
-  <form method="post" action="{{ url_for('client.decline', token=token) }}">
-    {{ m.field('reason', 'client.why', values, errors, rows=2, attrs={'maxlength': '500'}) }}
-    <button class="btn btn--quiet">{{ t('client.send_no') }}</button>
-  </form>
-</details>
-{% endif %}
-
-<footer class="small-print">
-  <p>{{ t('honest') }}</p>
-  <p>{{ t('client.footer') }}</p>
-</footer>
 {% endblock %}

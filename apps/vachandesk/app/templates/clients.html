@@ -1,6 +1,10 @@
 {% extends "owner.html" %}
 {% block page %}
-<h1>{{ t('clients.title') }}</h1>
+<div class="page-head">
+  <h1>{{ t('clients.title') }}</h1>
+  <p class="quiet">{{ t('clients.count.one' if rows|length == 1 else 'clients.count.other', count=rows|length, gst=t('gst.' ~ g.workspace.gst_mode)) }}</p>
+</div>
+<a class="btn btn--primary" href="{{ url_for('clients.new') }}">{{ t('clients.add') }}</a>
 {% if rows %}
 <ul class="rows">
 {% for r in rows %}
@@ -8,13 +12,12 @@
     <a class="row-title" href="{{ url_for('clients.view', client_id=r.client.id) }}">{{ r.client.name }}</a>
     <span class="quiet">{{ r.client.contact }}</span>
     <span class="quiet">{{ tn('clients.projects', r.projects) }}</span>
-    {% if r.unbilled %}<span class="money">{{ t('clients.to_bill', amount=rupees(r.unbilled)) }}</span>{% endif %}
+    {% if r.unbilled %}<span class="row-end"><b class="money">{{ t('clients.to_bill', amount=rupees(r.unbilled)) }}</b></span>{% endif %}
   </li>
 {% endfor %}
 </ul>
 {% else %}
-<article class="chit"><p>{{ t('clients.empty') }}</p></article>
+<div class="empty"><p>{{ t('clients.empty') }}</p></div>
 {% endif %}
-<a class="btn btn--primary" href="{{ url_for('clients.new') }}">{{ t('clients.add') }}</a>
-<p><a href="{{ url_for('extras.noted') }}">{{ t('noted.link') }}</a></p>
+<p><a class="more-link" href="{{ url_for('extras.noted') }}">{{ t('noted.link') }}</a></p>
 {% endblock %}

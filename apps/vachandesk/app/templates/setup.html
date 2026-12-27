@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% block bar %}
+<header class="bar">
+  <div class="bar-in"><span class="wordmark">{{ app_name }}</span></div>
+</header>
+{% endblock %}
 {% block content %}
 <h1>{{ t('setup.title') }}</h1>
 <p class="quiet">{{ t('setup.why') }}</p>
@@ -9,5 +14,8 @@
   {% include "_business.html" %}
   <button class="btn btn--primary">{{ t('setup.submit') }}</button>
 </form>
-{{ m.post(url_for('settings.logout'), 'action.sign_out') }}
+<form method="post" action="{{ url_for('settings.logout') }}" class="one-button">
+  {{ m.csrf() }}
+  <button class="btn">{{ t('action.sign_out') }}</button>
+</form>
 {% endblock %}

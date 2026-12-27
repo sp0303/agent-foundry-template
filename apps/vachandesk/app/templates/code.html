@@ -1,11 +1,14 @@
 {% extends "base.html" %}
+{% block bar %}
+<header class="bar">
+  <div class="bar-in"><span class="wordmark">{{ app_name }}</span></div>
+</header>
+{% endblock %}
 {% block content %}
 <h1>{{ t('code.title') }}</h1>
-<article class="chit">
-  <p>{{ t('code.why') }}</p>
-  <p class="recovery" id="recovery-code">{{ code }}</p>
-  <button type="button" class="btn btn--quiet" data-copy-text="{{ code }}" data-copied="{{ t('action.copied') }}" hidden>{{ t('code.copy') }}</button>
-</article>
+<p>{{ t('code.why') }}</p>
+<p class="recovery" id="recovery-code">{{ code }}</p>
+<button type="button" class="btn" data-copy-text="{{ code }}" data-copied="{{ t('action.copied') }}" hidden>{{ t('code.copy') }}</button>
 <form method="get" action="{{ then }}">
   <label class="check"><input type="checkbox" required> <span>{{ t('code.saved') }}</span></label>
   <button class="btn btn--primary">{{ t('code.continue') }}</button>

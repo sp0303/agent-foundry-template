@@ -1,21 +1,32 @@
 {% extends "owner.html" %}
+{% block width %}page{% endblock %}
 {% block page %}
 {{ m.back(url_for('clients.index'), t('nav.clients')) }}
 <h1>{{ client.name }}</h1>
-<p>{{ client.contact }}{% if client.phone %} · <a class="phone" href="tel:+{{ client.phone }}">{{ phone_display(client.phone) }}</a>{% endif %}{% if client.email %}<br>{{ client.email }}{% endif %}</p>
-<p><a href="{{ url_for('clients.edit', client_id=client.id) }}">{{ t('action.edit') }}</a></p>
+<p>{{ client.contact }}{% if client.phone %}<br><a class="phone" href="tel:+{{ client.phone }}">{{ m.icon('phone') }}{{ phone_display(client.phone) }}</a>{% endif %}{% if client.email %}<br>{{ client.email }}{% endif %}</p>
+<p><a class="more-link" href="{{ url_for('clients.edit', client_id=client.id) }}">{{ t('action.edit') }}</a></p>
 <h2>{{ t('client_view.projects') }}</h2>
 {% if projects %}
-<ul class="rows">
+<ul class="jobs" role="list">
 {% for p in projects %}
-  <li class="row">
-    <a class="row-title" href="{{ url_for('projects.view', project_id=p.id) }}">{{ p.title }}</a>
-    <span class="figures"><span>{{ t('home.agreed', amount=rupees(p.agreed_paise)) }}</span><span>{{ t('home.now') }} <b>{{ rupees(p.figures.total) }}</b></span></span>
+  <li class="job">
+    <div class="job-head">
+      <h3 class="job-name"><a href="{{ url_for('projects.view', project_id=p.id) }}">{{ p.title }}</a></h3>
+      <p class="job-who">{{ client.name }}</p>
+      <p class="job-now">{{ t('home.now') }} <b class="figure">{{ rupees(p.figures.total) }}</b></p>
+      <p class="job-more"><span class="job-agreed">{{ t('home.agreed', amount=rupees(p.agreed_paise)) }}</span></p>
+    </div>
+    <ul class="tower">
+      <li class="block block--base {{ step(p.agreed_paise) }}">
+        <p class="block-title"><span>{{ t('project.agreed') }}</span></p>
+        <b class="money">{{ rupees(p.agreed_paise) }}</b>
+      </li>
+    </ul>
   </li>
 {% endfor %}
 </ul>
 {% else %}
-<article class="chit"><p>{{ t('client_view.empty') }}</p></article>
+<div class="empty"><p>{{ t('client_view.empty') }}</p></div>
 {% endif %}
 <a class="btn btn--primary" href="{{ url_for('clients.project_new', client_id=client.id) }}">{{ t('project.new') }}</a>
 {% endblock %}

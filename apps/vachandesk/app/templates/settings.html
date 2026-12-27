@@ -2,46 +2,52 @@
 {% block page %}
 <h1>{{ t('settings.title') }}</h1>
 {{ m.summary(errors) }}
-<section>
-  <h2>{{ t('settings.business') }}</h2>
-  <form method="post" action="{{ url_for('settings.index') }}">
-    {{ m.csrf() }}
-    {% include "_business.html" %}
-    <button class="btn btn--primary">{{ t('settings.save') }}</button>
-  </form>
-</section>
-<section>
-  <h2>{{ t('settings.plan', plan=plan|capitalize) }}</h2>
-  <p>{{ t('settings.clients_used', used=used.clients, limit=limits.clients) }}<br>{{ t('settings.projects_used', used=used.projects, limit=limits.projects) }}<br>{{ t('settings.extras_used', used=used.extras, limit=limits.extras) }}</p>
-</section>
-<section>
-  <h2>{{ t('settings.data') }}</h2>
-  <p class="quiet">{{ t('settings.data_hint') }}</p>
-  <a class="btn btn--quiet" href="{{ url_for('settings.download') }}">{{ t('settings.download') }}</a>
-</section>
-<section>
-  <h2>{{ t('settings.signin') }}</h2>
-  <p class="quiet">{{ t('settings.signed_in_as', name=login_name) }}</p>
-  <a class="btn btn--quiet" href="{{ url_for('settings.password') }}">{{ t('password.title') }}</a>
-  <details class="confirm"{% if errors.get('code_password') %} open{% endif %}>
-    <summary class="btn btn--quiet">{{ t('settings.new_code') }}</summary>
-    <form method="post" action="{{ url_for('settings.recovery_code') }}">
+<div class="settings">
+  <section aria-labelledby="business-head">
+    <h2 id="business-head">{{ t('settings.business') }}</h2>
+    <form method="post" action="{{ url_for('settings.index') }}">
       {{ m.csrf() }}
-      <p>{{ t('settings.new_code_hint') }}</p>
-      <div class="field">
-        <label for="f-code_password">{{ t('field.password') }}</label>
-        <input id="f-code_password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-        {% if errors.get('code_password') %}<p class="field-error">{{ t(errors.code_password) }}</p>{% endif %}
-      </div>
-      <button class="btn btn--primary">{{ t('settings.new_code') }}</button>
+      {% include "_business.html" %}
+      <button class="btn btn--primary">{{ t('settings.save') }}</button>
     </form>
-  </details>
-  {{ m.post(url_for('settings.logout'), 'action.sign_out') }}
-</section>
-<section>
-  <h2>{{ t('delete.title') }}</h2>
-  <p>{{ t('delete.warning') }}</p>
-  <a class="btn btn--danger" href="{{ url_for('settings.delete') }}">{{ t('delete.title') }}</a>
-</section>
-<p class="quiet"><a href="{{ url_for('public.privacy') }}">{{ t('privacy.title') }}</a></p>
+  </section>
+  <section aria-labelledby="plan-head">
+    <h2 id="plan-head">{{ t('settings.plan', plan=plan|capitalize) }}</h2>
+    <div class="meter"><span>{{ t('settings.clients_used', used=used.clients, limit=limits.clients) }}</span><progress max="{{ limits.clients }}" value="{{ used.clients }}" aria-label="{{ t('settings.clients_used', used=used.clients, limit=limits.clients) }}">{{ t('settings.used_of', used=used.clients, limit=limits.clients) }}</progress></div>
+    <div class="meter"><span>{{ t('settings.projects_used', used=used.projects, limit=limits.projects) }}</span><progress max="{{ limits.projects }}" value="{{ used.projects }}" aria-label="{{ t('settings.projects_used', used=used.projects, limit=limits.projects) }}">{{ t('settings.used_of', used=used.projects, limit=limits.projects) }}</progress></div>
+    <div class="meter"><span>{{ t('settings.extras_used', used=used.extras, limit=limits.extras) }}</span><progress max="{{ limits.extras }}" value="{{ used.extras }}" aria-label="{{ t('settings.extras_used', used=used.extras, limit=limits.extras) }}">{{ t('settings.used_of', used=used.extras, limit=limits.extras) }}</progress></div>
+  </section>
+  <section aria-labelledby="data-head">
+    <h2 id="data-head">{{ t('settings.data') }}</h2>
+    <p class="quiet">{{ t('settings.data_hint') }}</p>
+    <a class="btn" href="{{ url_for('settings.download') }}">{{ t('settings.download') }}</a>
+  </section>
+  <section aria-labelledby="signin-head">
+    <h2 id="signin-head">{{ t('settings.signin') }}</h2>
+    <p class="quiet">{{ t('settings.signed_in_as', name=login_name) }}</p>
+    <a class="btn" href="{{ url_for('settings.password') }}">{{ t('password.title') }}</a>
+    <div class="choices">
+      <details class="confirm"{% if errors.get('code_password') %} open{% endif %}>
+        <summary>{{ t('settings.new_code') }}{{ m.icon('chevron-down', 'turn') }}</summary>
+        <form method="post" action="{{ url_for('settings.recovery_code') }}">
+          {{ m.csrf() }}
+          <p>{{ t('settings.new_code_hint') }}</p>
+          <div class="field">
+            <label for="f-code_password">{{ t('field.password') }}</label>
+            <input id="f-code_password" name="password" type="password" autocomplete="current-password" maxlength="128"{% if errors.get('code_password') %} aria-invalid="true"{% endif %} required>
+            {% if errors.get('code_password') %}<p class="field-error">{{ t(errors.code_password) }}</p>{% endif %}
+          </div>
+          <button class="btn btn--primary">{{ t('settings.new_code') }}</button>
+        </form>
+      </details>
+    </div>
+    {{ m.post(url_for('settings.logout'), 'action.sign_out') }}
+  </section>
+  <section aria-labelledby="delete-head">
+    <h2 id="delete-head">{{ t('delete.title') }}</h2>
+    <p>{{ t('delete.warning') }}</p>
+    <a class="btn btn--danger" href="{{ url_for('settings.delete') }}">{{ t('delete.title') }}</a>
+  </section>
+</div>
+<p class="quiet"><a class="more-link" href="{{ url_for('public.privacy') }}">{{ t('privacy.title') }}</a></p>
 {% endblock %}

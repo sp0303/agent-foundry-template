@@ -7,7 +7,7 @@
   {{ m.csrf() }}
   {{ m.field('title', 'field.project_title', values, errors, attrs={'maxlength': '120', 'required': 'required'}) }}
   {% if locked %}
-    <p class="banner banner--wait">{{ t('project.locked') }}</p>
+    <div class="banner" role="status">{{ m.icon('lock') }}<p>{{ t('project.locked') }}</p></div>
   {% else %}
     {{ m.field('included', 'field.included', values, errors, rows=4, attrs={'maxlength': '3000'}) }}
     {{ m.field('not_included', 'field.not_included', values, errors, rows=3, attrs={'maxlength': '3000'}) }}

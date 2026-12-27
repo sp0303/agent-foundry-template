@@ -1,5 +1,5 @@
 <details class="more"{% if errors.get('details') or errors.get('extra_days') or errors.get('valid_until') or values.get('details') or values.get('no_charge') %} open{% endif %}>
-  <summary>{{ t('extra.more') }}</summary>
+  <summary>{{ t('extra.more') }}{{ m.icon('chevron-down', 'turn') }}</summary>
   {{ m.field('details', 'field.details', values, errors, hint='field.details.hint', rows=4, attrs={'maxlength': '3000'}) }}
   {{ m.field('extra_days', 'field.extra_days', values, errors, attrs={'inputmode': 'numeric', 'maxlength': '3'}) }}
   {{ m.field('valid_until', 'field.valid_until', values, errors, type='date', hint='field.valid_until.hint') }}

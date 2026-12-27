@@ -1,9 +1,13 @@
 {% extends "owner.html" %}
 {% block page %}
 {{ m.back(url_for('extras.view', item_id=item.id), item.title) }}
-<h1>{{ t('extra.edit_version' if item.version > 1 else 'extra.edit') }}</h1>
-<p class="quiet">{{ project.title }}</p>
-{% if item.version > 1 %}<p class="banner banner--wait">{{ t('extra.old_link') }}</p>{% endif %}
+<div class="page-head">
+  <h1>{{ t('extra.edit_version' if item.version > 1 else 'extra.edit') }}</h1>
+  <p class="quiet">{{ project.title }}</p>
+</div>
+{% if item.version > 1 %}
+<div class="banner" role="status">{{ m.icon('clock') }}<p>{{ t('extra.old_link') }}</p></div>
+{% endif %}
 {{ m.summary(errors) }}
 <form method="post" class="extra-form" novalidate>
   {{ m.csrf() }}
@@ -11,6 +15,6 @@
   {% include "_price.html" %}
   <button class="btn btn--primary" name="do" value="send">{{ t('extra.send_version' if item.version > 1 else 'extra.send') }}</button>
   {% include "_more.html" %}
-  <button class="btn btn--quiet" name="do" value="draft">{{ t('extra.save_draft') }}</button>
+  <button class="btn" name="do" value="draft">{{ t('extra.save_draft') }}</button>
 </form>
 {% endblock %}

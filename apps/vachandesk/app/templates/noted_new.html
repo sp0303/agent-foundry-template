@@ -15,14 +15,14 @@
   {{ m.field('agreed_on', 'field.agreed_on', values, errors, type='date', attrs={'max': today, 'required': 'required'}) }}
   {{ m.field('note', 'field.note', values, errors, hint='field.note.hint', rows=2, attrs={'maxlength': '500'}) }}
   <details class="more"{% if errors.get('details') or errors.get('extra_days') %} open{% endif %}>
-    <summary>{{ t('extra.more') }}</summary>
+    <summary>{{ t('extra.more') }}{{ m.icon('chevron-down', 'turn') }}</summary>
     {{ m.field('details', 'field.details', values, errors, rows=3, attrs={'maxlength': '3000'}) }}
     {{ m.field('extra_days', 'field.extra_days', values, errors, attrs={'inputmode': 'numeric', 'maxlength': '3'}) }}
   </details>
   <button class="btn btn--primary">{{ t('noted.save') }}</button>
 </form>
 {% else %}
-<article class="chit"><p>{{ t('noted.no_project') }}</p></article>
+<div class="empty"><p>{{ t('noted.no_project') }}</p></div>
 <a class="btn btn--primary" href="{{ url_for('clients.index') }}">{{ t('nav.clients') }}</a>
 {% endif %}
 {% endblock %}

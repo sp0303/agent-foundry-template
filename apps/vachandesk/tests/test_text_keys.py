@@ -42,6 +42,7 @@ def test_every_key_built_from_a_variable_exists():
     values = {
         "item.link_cut.": allowed("reason") + ["capped"],
         "gst.": allowed("gst_mode"),
+        "gst_start.": allowed("gst_mode"),
         "statement.gst.": allowed("gst_mode"),
         "noted.client_said.": tally.ANSWERED,
         # items.view_state, and "billed" for a page that shows it

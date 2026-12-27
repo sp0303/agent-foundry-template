@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% block bar %}
+<header class="bar">
+  <div class="bar-in"><span class="wordmark">{{ app_name }}</span></div>
+</header>
+{% endblock %}
 {% block content %}
 {{ m.back(url_for('public.login'), t('login.title')) }}
 <h1>{{ t('recover.title') }}</h1>

@@ -2,96 +2,253 @@
 {% block width %}page{% endblock %}
 {% block new_extra %}{{ url_for('extras.new', project=project.id) }}{% endblock %}
 {% block page %}
+{% set waiting = extras | selectattr('state', 'equalto', 'open') | list %}
+{% set counted = extras | selectattr('counted') | list %}
+{% set closed = [] %}
+{% for e in extras %}
+  {% if not e.counted and e.state != 'open' %}
+    {% set _ = closed.append(e) %}
+  {% endif %}
+{% endfor %}
+
 {{ m.back(url_for('clients.view', client_id=client.id), client.name) }}
-<h1>{{ project.title }}</h1>
-<p class="quiet">{{ client.name }}</p>
+<div class="page-head">
+  <h1>{{ project.title }}</h1>
+  <p class="quiet">{{ client.name }}. {{ t('gst_start.' ~ project.gst_mode) }}</p>
+</div>
 
-<div class="split split--reverse">
-<div class="split-tally">
-<section class="chit" aria-label="{{ t('project.tally') }}">
-  <dl class="tally tally--big">
-    <div><dt>{{ t('project.agreed') }}</dt>{{ m.figure(figures.agreed) }}</div>
-    <div><dt>{{ t('project.approved', count=figures.approved_count) }}</dt>{{ m.figure(figures.approved, '+ ') }}</div>
-    {% if figures.noted_count %}
-    <div class="noted-mark"><dt>{{ t('project.noted', count=figures.noted_count) }}</dt>{{ m.figure(figures.noted, '+ ') }}</div>
+<div class="split split--tower">
+  <div>
+    <section aria-label="{{ t('project.tally') }}">
+      <p class="headline"><span class="quiet">{{ t('project.total') }}</span><b{% if rupees(figures.total)|length > 9 %} class="long"{% endif %}>{{ rupees(figures.total) }}</b></p>
+      <dl class="sums">
+        <div><dt>{{ t('project.agreed') }}</dt>{{ m.figure(figures.agreed) }}</div>
+        <div><dt>{{ t('project.approved', count=figures.approved_count) }}</dt>{{ m.figure(figures.approved, '+ ') }}</div>
+        {% if figures.noted_count %}
+        <div class="noted-mark"><dt>{{ t('project.noted', count=figures.noted_count) }}</dt>{{ m.figure(figures.noted, '+ ') }}</div>
+        {% endif %}
+      </dl>
+    </section>
+    <div class="notes">
+      <p class="marked">{{ t('project.unbilled', amount=rupees(figures.unbilled)) }}</p>
+      {% if figures.unbilled_noted %}<p class="noted-mark">{{ t('home.noted_part', amount=rupees(figures.unbilled_noted)) }}</p>{% endif %}
+      {% if figures.goodwill %}<p class="date">{{ m.icon('gift') }}<span>{{ t('project.goodwill', amount=rupees(figures.goodwill)) }}</span></p>{% endif %}
+      {% if figures.delivery %}
+      {% set yr = year_needed(figures.delivery, project.delivery_date) %}
+      <p class="date">{{ m.icon('calendar') }}<span>{{ t('project.delivery', date=date_text(figures.delivery, year=yr)) }}{% if figures.delivery != project.delivery_date %} {{ t('project.was', date=date_text(project.delivery_date, year=yr)) }}{% endif %}</span></p>
+      {% endif %}
+    </div>
+    <div class="actions actions--pair">
+      <a class="btn btn--primary" href="{{ url_for('extras.new', project=project.id) }}">{{ m.icon('plus') }}{{ t('nav.new_extra') }}</a>
+      <a class="btn" href="{{ url_for('projects.statement', project_id=project.id) }}">{{ m.icon('file-text') }}{{ t('project.statement') }}</a>
+      <a class="more-link" href="{{ url_for('extras.noted', project=project.id) }}">{{ t('noted.link') }}</a>
+    </div>
+  </div>
+
+  <section class="tower-side" aria-labelledby="extras-head">
+    <h2 id="extras-head" class="vh">{{ t('project.extras') }}</h2>
+    {% if not extras %}
+    <div class="empty">
+      <p>{{ t('project.empty') }}</p>
+    </div>
     {% endif %}
-    <div class="total"><dt>{{ t('project.total') }}</dt>{{ m.figure(figures.total) }}</div>
-  </dl>
-  <p class="quiet">{{ t('gst.' ~ project.gst_mode) }}</p>
-  <p><span class="marked">{{ t('project.unbilled', amount=rupees(figures.unbilled)) }}</span></p>
-  {% if figures.unbilled_noted %}<p class="noted-mark">{{ t('home.noted_part', amount=rupees(figures.unbilled_noted)) }}</p>{% endif %}
-  {% if figures.goodwill %}<p>{{ t('project.goodwill', amount=rupees(figures.goodwill)) }}</p>{% endif %}
-  {% if figures.delivery %}
-  {% set yr = year_needed(figures.delivery, project.delivery_date) %}
-  <p class="date">{{ t('project.delivery', date=date_text(figures.delivery, year=yr)) }}{% if figures.delivery != project.delivery_date %} {{ t('project.was', date=date_text(project.delivery_date, year=yr)) }}{% endif %}</p>
-  {% endif %}
-</section>
-<div class="actions">
-  <a class="btn btn--primary only-wide" href="{{ url_for('extras.new', project=project.id) }}">{{ t('nav.new_extra') }}</a>
-  <a class="btn btn--quiet" href="{{ url_for('projects.statement', project_id=project.id) }}">{{ t('project.statement') }}</a>
-  <a class="btn btn--quiet" href="{{ url_for('extras.noted', project=project.id) }}">{{ t('noted.link') }}</a>
-</div>
-</div>
+    <ul class="tower">
+      {% for e in waiting %}
+      <li class="block block--wait {{ step(0 if e.item.no_charge else e.item.price_paise) }}">
+        <p class="block-title"><a href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ e.item.title }}</a></p>
+        <p class="block-note">
+          {% if e.item.version > 1 %}{{ t('item.version', number=e.item.version) }} · {% endif %}
+          {% if e.item.sent_at is not none %}
+            {% set ago = days_ago(e.item.sent_at) %}
+            {% if ago <= 0 %}{{ t('home.sent_today') }}{% else %}{{ tn('home.sent_ago', ago) }}{% endif %}{% if e.item.valid_until %} · {% endif %}
+          {% endif %}
+          {% if e.item.valid_until %}
+            {% set left = days_left(e.item.valid_until) %}
+            {% if left <= 0 %}{{ t('home.expires_today') }}{% else %}{{ tn('home.expires_in', left) }}{% endif %}
+          {% endif %}
+          {% if e.item.no_charge and e.item.value_paise %} · {{ t('client.usually', value=rupees(e.item.value_paise)) }}{% endif %}
+          {% if e.item.extra_days %} · {{ tn('client.adds', e.item.extra_days) }}{% endif %}
+        </p>
+        {% if e.item.no_charge %}
+        <b class="money words">{{ t('client.no_charge') }}</b>
+        {% elif e.item.price_paise is none %}
+        <b class="money words">{{ t('client.no_price') }}</b>
+        {% else %}
+        <b class="money{% if rupees(e.item.price_paise)|length > 9 %} long{% endif %}">{{ rupees(e.item.price_paise) }}</b>
+        {% endif %}
+      </li>
+      {% endfor %}
 
-<div class="split-actions">
-<section aria-labelledby="extras-head">
-  <h2 id="extras-head">{{ t('project.extras') }}</h2>
-  {% if extras %}
-  <ul class="rows">
-  {% for e in extras %}
-    <li class="row">
-      <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ e.item.title }}</a>
-      {% if e.item.version > 1 %}<span class="quiet">{{ t('item.version', number=e.item.version) }}</span>{% endif %}
-      <span class="money">{% if e.item.no_charge %}{{ t('client.no_charge') }}{% elif e.item.price_paise is none %}{{ t('client.no_price') }}{% else %}{{ rupees(e.item.price_paise) }}{% endif %}</span>
-      {% if e.item.kind == 'noted' %}
-        {{ m.noted_words() }}
-        {% if e.answered %}<span class="quiet">{{ t('noted.answered') }}</span>{% endif %}
-        {% if e.billed and e.counted %}{{ m.status('noted', billed=true) }}{% endif %}
+      {% if waiting %}
+      <li class="counts-from">{{ t('project.counts_from') }}</li>
+      {% endif %}
+
+      {% set foldable_billed = [] %}
+      {% for e in counted %}
+        {% set has_warning = e.already and e.item.price_paise is not none and (e.already > e.item.price_paise or not e.billed) %}
+        {% if e.billed and not e.item.no_charge and e.item.price_paise is not none and not has_warning %}
+          {% set _ = foldable_billed.append(e) %}
+        {% endif %}
+      {% endfor %}
+      {% set fold_billed = foldable_billed | length > 2 %}
+      {% set billed_ns = namespace(sum=0, placed=false) %}
+      {% if fold_billed %}
+        {% for e in foldable_billed %}
+          {% set billed_ns.sum = billed_ns.sum + e.item.price_paise %}
+        {% endfor %}
+      {% endif %}
+
+      {% for e in counted %}
+      {% if fold_billed and e in foldable_billed %}
+        {% if not billed_ns.placed %}
+          {% set billed_ns.placed = true %}
+      <li class="block block--billed block--fold">
+        <details>
+          <summary class="{{ step(billed_ns.sum) }}">
+            <span class="block-title"><span>{{ tn('block.billed_group', foldable_billed | length) }}</span></span>
+            <b class="money{% if rupees(billed_ns.sum)|length > 9 %} long{% endif %}">{{ rupees(billed_ns.sum) }}</b>
+            {{ m.icon('chevron-down', 'turn') }}
+          </summary>
+          <ul class="fold-rows">
+            {% for b in foldable_billed %}
+            <li>
+              <a class="row-title" href="{{ url_for('extras.view', item_id=b.item.id) }}">{{ b.item.title }}</a>
+              <p class="block-note">
+                {% if b.item.version > 1 %}{{ t('item.version', number=b.item.version) }} · {% endif %}
+                {% if b.item.kind == 'noted' %}
+                  {{ m.noted_words() }}
+                {% elif b.item.closed_at is not none %}
+                  {{ day_of(b.item.closed_at) }}
+                {% endif %}
+                {% if b.item.extra_days %} · {{ tn('client.adds', b.item.extra_days) }}{% endif %}
+                {% if b.billed %} · {{ t('status.billed') }}{% endif %}
+              </p>
+              <b class="money{% if rupees(b.item.price_paise)|length > 9 %} long{% endif %}">{{ rupees(b.item.price_paise) }}</b>
+              {% if b.undo and (b.counted or b.refused or b.set_aside_billed) %}
+              <form method="post" action="{{ url_for('extras.unbilled', item_id=b.item.id) }}" class="block-do one-button">
+                {{ m.csrf() }}
+                <input type="hidden" name="from" value="project">
+                <input type="hidden" name="billing" value="{{ b.undo }}">
+                <button class="link-btn">{{ t('action.undo_billed') }}</button>
+              </form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+      </li>
+        {% endif %}
       {% else %}
-        {{ m.status(e.state, billed=e.billed and e.state != 'set_aside') }}
+      {% set bclass = 'block--free' if e.item.no_charge else ('block--billed' if e.billed else 'block--yes') %}
+      <li class="block {{ bclass }} {{ step(0 if e.item.no_charge else e.item.price_paise) }}">
+        <p class="block-title"><a href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ e.item.title }}</a></p>
+        <p class="block-note">
+          {% if e.item.version > 1 %}{{ t('item.version', number=e.item.version) }} · {% endif %}
+          {% if e.item.kind == 'noted' %}
+            {{ m.noted_words() }}
+          {% elif e.item.no_charge and e.item.value_paise %}
+            {{ t('client.usually', value=rupees(e.item.value_paise)) }}
+          {% elif e.item.closed_at is not none %}
+            {{ day_of(e.item.closed_at) }}
+          {% endif %}
+          {% if e.item.extra_days %} · {{ tn('client.adds', e.item.extra_days) }}{% endif %}
+          {% if e.billed %} · {{ t('status.billed') }}{% endif %}
+          {% if e.already %} {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}{% endif %}
+        </p>
+        {% if e.item.no_charge %}
+        <b class="money words">{{ t('client.no_charge') }}</b>
+        {% elif e.item.price_paise is none %}
+        <b class="money words">{{ t('client.no_price') }}</b>
+        {% else %}
+        <b class="money{% if rupees(e.item.price_paise)|length > 9 %} long{% endif %}">{{ rupees(e.item.price_paise) }}</b>
+        {% endif %}
+        {% if e.counted and not e.item.no_charge and not e.billed and not e.held and e.item.price_paise > e.already %}
+        <form method="post" action="{{ url_for('extras.billed', item_id=e.item.id) }}" class="block-do one-button">
+          {{ m.csrf() }}
+          <input type="hidden" name="from" value="project">
+          <input type="hidden" name="owed" value="{{ e.item.price_paise - e.already }}">
+          <button class="btn btn--small">{{ t('action.mark_billed') }}</button>
+        </form>
+        {% elif e.undo and (e.counted or e.refused or e.set_aside_billed) %}
+        <form method="post" action="{{ url_for('extras.unbilled', item_id=e.item.id) }}" class="block-do one-button">
+          {{ m.csrf() }}
+          <input type="hidden" name="from" value="project">
+          <input type="hidden" name="billing" value="{{ e.undo }}">
+          <button class="link-btn">{{ t('action.undo_billed') }}</button>
+        </form>
+        {% elif e.billed %}
+        <span class="block-do block-done">{{ m.icon('check') }}{{ t('status.billed') }}</span>
+        {% endif %}
+      </li>
       {% endif %}
-      {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}
-      {% if e.refused %}
-        <span class="billing-note">{{ t('billing.refused', amount=rupees(e.refused)) }}</span>
-      {% endif %}
-      {% if e.set_aside_billed %}
-        <span class="billing-note">{{ t('billing.set_aside', amount=rupees(e.set_aside_billed)) }}</span>
-      {% endif %}
-      {% if e.counted and not e.item.no_charge and not e.billed and not e.held and e.item.price_paise > e.already %}
-        {{ m.post(url_for('extras.billed', item_id=e.item.id), 'action.mark_billed', fields={'from': 'project', 'owed': e.item.price_paise - e.already}) }}
-      {% endif %}
-      {% if e.undo and (e.counted or e.refused or e.set_aside_billed) %}
-        {{ m.post(url_for('extras.unbilled', item_id=e.item.id), 'action.undo_billed', fields={'from': 'project', 'billing': e.undo}) }}
-      {% endif %}
-    </li>
-  {% endfor %}
-  </ul>
-  {% else %}
-  <article class="chit"><p>{{ t('project.empty') }}</p></article>
-  {% endif %}
-</section>
+      {% endfor %}
 
-<section aria-labelledby="scope-head">
-  <h2 id="scope-head">{{ t('project.scope') }}</h2>
-  <h3 class="small-head">{{ t('scope.included') }}</h3>
-  <p class="pre">{{ project.included or t('scope.nothing') }}</p>
-  <h3 class="small-head">{{ t('scope.not_included') }}</h3>
-  <p class="pre">{{ project.not_included or t('scope.nothing') }}</p>
-  {% if scope %}
-  <p>{{ m.status(scope.state) }} <a href="{{ url_for('extras.view', item_id=scope.item.id) }}">{{ t('project.scope_open') }}</a></p>
-  {% endif %}
-  {% if not scope or scope.state not in ('open', 'approved') %}
-  {{ m.post(url_for('projects.scope', project_id=project.id), 'project.scope_send') }}
-  <p class="quiet">{{ t('project.scope_optional') }}</p>
-  {% endif %}
-  {% if locked %}<p class="quiet">{{ t('project.locked') }}</p>{% endif %}
-  <p><a href="{{ url_for('projects.edit', project_id=project.id) }}">{{ t('project.edit') }}</a></p>
-</section>
+      <li class="block block--base {{ step(figures.agreed) }}">
+        <p class="block-title"><span>{{ t('project.agreed') }}</span></p>
+        <p class="block-note">{{ t('block.added_on', date=day_of(project.created_at)) }}</p>
+        <b class="money{% if rupees(figures.agreed)|length > 9 %} long{% endif %}">{{ rupees(figures.agreed) }}</b>
+      </li>
+    </ul>
+  </section>
 
-<section aria-labelledby="timeline-head">
-  <h2 id="timeline-head">{{ t('project.timeline') }}</h2>
-  {{ m.timeline(events) }}
-</section>
-</div>
+  <div>
+    {% if closed %}
+    <section aria-labelledby="closed-head">
+      <h2 id="closed-head">{{ t('project.not_in_total') }}</h2>
+      <ul class="rows">
+      {% for e in closed %}
+        <li class="row">
+          <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ e.item.title }}</a>
+          <span class="quiet">
+            {% if e.item.version > 1 %}{{ t('item.version', number=e.item.version) }} · {% endif %}
+            <span class="money">{% if e.item.no_charge %}{{ t('client.no_charge') }}{% elif e.item.price_paise is none %}{{ t('client.no_price') }}{% else %}{{ rupees(e.item.price_paise) }}{% endif %}</span>{% if e.state == 'declined' and e.item.closed_at is not none %}, {{ t('project.no_on', date=day_of(e.item.closed_at)) }}{% endif %}
+          </span>
+          {% if e.item.kind == 'noted' %}
+            {{ m.noted_words() }}
+            {% if e.answered %}<span class="quiet">{{ t('noted.answered') }}</span>{% endif %}
+          {% endif %}
+          {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}
+          {% if e.refused %}
+            <span class="billing-note">{{ m.icon('triangle-alert') }}<span>{{ t('billing.refused', amount=rupees(e.refused)) }}</span></span>
+          {% endif %}
+          {% if e.set_aside_billed %}
+            <span class="billing-note">{{ m.icon('triangle-alert') }}<span>{{ t('billing.set_aside', amount=rupees(e.set_aside_billed)) }}</span></span>
+          {% endif %}
+          {% if e.item.kind != 'noted' %}
+            <span class="row-end">{{ m.status(e.state, billed=e.billed and e.state != 'set_aside') }}</span>
+          {% elif e.billed and e.counted %}
+            <span class="row-end">{{ m.status('noted', billed=true) }}</span>
+          {% endif %}
+          {% if e.undo and (e.counted or e.refused or e.set_aside_billed) %}
+            {{ m.post(url_for('extras.unbilled', item_id=e.item.id), 'action.undo_billed', fields={'from': 'project', 'billing': e.undo}) }}
+          {% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="scope-head">
+      <h2 id="scope-head">{{ t('project.scope') }}</h2>
+      <h3>{{ t('scope.included') }}</h3>
+      <p class="pre">{{ project.included or t('scope.nothing') }}</p>
+      <h3>{{ t('scope.not_included') }}</h3>
+      <p class="pre">{{ project.not_included or t('scope.nothing') }}</p>
+      {% if scope %}
+      <p>{{ m.status(scope.state) }} <a href="{{ url_for('extras.view', item_id=scope.item.id) }}">{{ t('project.scope_open') }}</a></p>
+      {% endif %}
+      {% if not scope or scope.state not in ('open', 'approved') %}
+      {{ m.post(url_for('projects.scope', project_id=project.id), 'project.scope_send') }}
+      <p class="quiet">{{ t('project.scope_optional') }}</p>
+      {% endif %}
+      {% if locked %}<p class="quiet">{{ t('project.locked') }}</p>{% endif %}
+      <p><a class="more-link" href="{{ url_for('projects.edit', project_id=project.id) }}">{{ t('project.edit') }}</a></p>
+    </section>
+
+    <section aria-labelledby="timeline-head">
+      <h2 id="timeline-head">{{ t('project.timeline') }}</h2>
+      {{ m.timeline(events) }}
+    </section>
+  </div>
 </div>
 {% endblock %}

@@ -129,6 +129,7 @@ form .btn--danger:not(.one-button *) { background: var(--no); color: var(--on-no
 }
 .block-title { grid-area: title; font-size: var(--text-m); font-weight: var(--weight-strong); margin: 0; min-width: 0; padding-top: 0.2rem; }
 .block-title a, .block-title span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-decoration: none; }
+.block-title a { border-top: 0.75rem solid transparent; border-bottom: 0.875rem solid transparent; margin-top: -0.75rem; margin-bottom: -0.875rem; }
 .block-title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-block); }
 .block-title a:hover { text-decoration: underline; }
 .block-title a:focus-visible { outline: none; }
@@ -245,6 +246,7 @@ summary::-webkit-details-marker { display: none; }
 .rows { border-top: var(--line) solid var(--rule); container-type: inline-size; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: center; padding: var(--space-3) 0; border-bottom: var(--line) solid var(--rule); }
 .row > * { grid-column: 1; margin: 0; }
+.row > .status { justify-self: start; }
 .row > .row-end { grid-column: 2; grid-row: 1 / span 3; justify-self: end; text-align: right; }
 .row > .row-end .btn { width: auto; }
 @container (max-width: 14rem) { .row { grid-template-columns: minmax(0, 1fr); } .row > .row-end { grid-column: 1; grid-row: auto; justify-self: start; text-align: left; margin-top: var(--space-2); } }
@@ -332,12 +334,14 @@ input[type=radio], input[type=checkbox] { width: 1.5rem; height: 1.5rem; flex: n
 .offer .pre { margin-top: var(--space-2); }
 .tally { display: grid; gap: var(--space-1); container-type: inline-size; }
 .tally .block { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-height: calc(var(--height) * 0.75); padding: var(--space-3) var(--space-4); }
+.tally .this { order: 1; }
+.tally .block--base { order: 2; }
 .tally dt { font-weight: var(--weight-strong); overflow-wrap: normal; }
 .tally dt small { display: block; font-size: var(--text-s); font-weight: var(--weight-normal); margin-top: 2px; }
 .tally dd { font-weight: var(--weight-heavy); font-size: var(--text-xl); line-height: var(--leading-tight); white-space: nowrap; }
 .tally .this dd { font-size: var(--text-figure); line-height: 1; }
 .tally dd.long, .tally .this dd.long { font-size: var(--text-l); }
-.tally .total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4) 0 0; margin-top: var(--space-2); border-top: var(--line-strong) solid var(--ink); }
+.tally .total { order: 3; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4) 0 0; margin-top: var(--space-2); border-top: var(--line-strong) solid var(--ink); }
 .tally .was dd { text-decoration: line-through; text-decoration-thickness: var(--line-strong); }
 @container (max-width: 19rem) { .tally .block { min-height: var(--height); } }
 @container (max-width: 12rem) {
@@ -494,7 +498,7 @@ body.client main { max-width: 35rem; padding: 0; }
   .other > summary { font-size: var(--text-m); }
   .btn:not(.btn--small), .actions form { width: auto; min-width: 12rem; justify-self: start; }
   .row .btn:not(.btn--small) { min-width: 0; }
-  .paper .btn, .actions--pair .btn { width: 100%; }
+  .paper .btn, .actions--pair .btn, .actions--pair form { width: 100%; min-width: 0; }
   .job-agreed { display: none; }
   .job:has(.job-agreed) .block--base { display: grid; }
   .jobs { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-6) 0; }

@@ -106,15 +106,19 @@
 {% endmacro %}
 
 {# What a client is agreeing to. Fed only by the offer dict. #}
-{% macro offer_body(o, level=1, old=false, when='open', tally_head=none) %}
+{% macro offer_body(o, level=1, old=false, when='open', tally_head=none, owner=false) %}
+{% if not owner %}
 <p class="for">{{ t('client.for', project=o.project) }}</p>
 <h{{ level }} class="offer-title">{{ t('client.scope_title') if o.kind == 'scope' else o.title }}</h{{ level }}>
+{% endif %}
 {% if o.kind == 'scope' %}
   {% if o.included %}<h{{ level + 1 }} class="small-head">{{ t('scope.included') }}</h{{ level + 1 }}><p class="pre">{{ o.included }}</p>{% endif %}
   {% if o.not_included %}<h{{ level + 1 }} class="small-head">{{ t('scope.not_included') }}</h{{ level + 1 }}><p class="pre">{{ o.not_included }}</p>{% endif %}
 {% elif o.details %}
   <p class="pre">{{ o.details }}</p>
 {% endif %}
+{% set inline_price = o.total_before is defined and not tally_head and not old and not o.no_charge and o.price_paise is not none %}
+{% if not inline_price %}
 <div class="price{% if old %} price--old{% endif %}">
   {% if old %}<span class="old-word">{{ t('client.old') }}</span>{% endif %}
   {% if o.no_charge %}
@@ -130,6 +134,7 @@
     {% if o.kind != 'scope' and o.extra_days %}{{ tn('client.adds', o.extra_days) }}{% endif %}
   </span>
 </div>
+{% endif %}
 {% if o.kind == 'scope' and o.delivery_date %}
 <p class="date">{{ icon('calendar') }}<span>{{ t('client.delivery_by', date=date_text(o.delivery_date)) }}</span></p>
 {% endif %}
@@ -137,8 +142,8 @@
 {% if tally_head %}<h{{ level + 1 }} class="small-head">{{ t(tally_head) }}</h{{ level + 1 }}>{% endif %}
 <dl class="tally">
   <div class="block block--base {{ step(o.total_before) }}"><dt>{{ t('tally.before' if when == 'approved' else 'tally.so_far') }}</dt>{{ figure(o.total_before) }}</div>
-  <div class="block {{ 'block--off' if old else 'block--yes' }} {{ step(0 if o.no_charge else o.price_paise) }} this"><dt>{{ t('tally.this') }}</dt>{{ figure(o.price_paise or 0, '+ ') }}</div>
-  <div class="total"><dt>{{ t('tally.stays' if o.no_charge else ('tally.new_done' if when == 'approved' else 'tally.new')) }}</dt>{{ figure(o.total_after) }}</div>
+  <div class="block {{ 'block--off' if old else ('block--wait' if owner and when == 'open' else 'block--yes') }} {{ step(0 if o.no_charge else o.price_paise) }} this"><dt>{{ t('tally.this') }}{% if inline_price %}<small>{% if o.kind != 'scope' and o.extra_days %}{{ tn('client.adds', o.extra_days) }}{{ ' ' }}{% endif %}{{ t('gst_start.' ~ o.gst_mode) }}.</small>{% endif %}</dt>{{ figure(o.price_paise or 0, '+ ') }}</div>
+  <div class="total"><dt>{{ t('tally.stays' if o.no_charge else ('tally.new_done' if when == 'approved' else ('tally.new_owner' if owner else 'tally.new'))) }}</dt>{{ figure(o.total_after) }}</div>
 </dl>
 {% if o.noted_in_total %}
 <p class="quiet noted-line">{{ icon('triangle-alert') }}<span>{{ t('client.noted_inside', amount=rupees(o.noted_in_total), business=o.business) }}</span></p>
