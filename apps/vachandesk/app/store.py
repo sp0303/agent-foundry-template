@@ -2,11 +2,11 @@
 from flask import abort
 
 TABLES = {"clients", "projects", "items", "approvals", "questions", "billings", "dead_links",
-          "fresh_links", "set_asides", "sessions"}
+          "fresh_links", "set_asides", "sessions", "ai_consents", "ai_pastes", "ai_drafts"}
 # Items are read through a view in which a set-aside answer is neither a yes nor a no.
 READ_AS = {"items": "items_now"}
 KEYS = {"set_asides": "item_id", "approvals": "item_id", "billings": "item_id", "dead_links": "link_hash",
-        "fresh_links": "link_hash", "sessions": "token_hash"}
+        "fresh_links": "link_hash", "sessions": "token_hash", "ai_drafts": "item_id"}
 
 
 class WorkspaceStore:
@@ -79,6 +79,35 @@ class WorkspaceStore:
     def one(self, sql, params=None):
         rows = self.query(sql, params)
         return rows[0] if rows else None
+
+    # AI pastes. Two of their limits are for the whole service, so they are counted here.
+    def reserve_paste(self, values, *, day, month, daily, monthly, running_since):
+        """Take one place and count it: (paste id, None), or (None, which limit is full). Call
+        inside the write transaction, which is what makes the last place go only once."""
+        running = self.conn.execute(
+            "SELECT COUNT(*) FROM ai_pastes WHERE status='running' AND started_at > ?",
+            (running_since,)).fetchone()[0]
+        if running >= 2:
+            return None, "busy"
+        used = self.conn.execute("SELECT pastes FROM ai_workspace_days WHERE workspace_id=? AND day=?",
+                                 (self.workspace_id, day)).fetchone()
+        if used and used[0] >= daily:
+            return None, "daily"
+        used = self.conn.execute("SELECT pastes FROM ai_months WHERE month=?", (month,)).fetchone()
+        if used and used[0] >= monthly:
+            return None, "monthly"
+        paste_id = self.insert("ai_pastes", values)
+        self.conn.execute(
+            "INSERT INTO ai_workspace_days(workspace_id, day, pastes) VALUES (?,?,1) "
+            "ON CONFLICT(workspace_id, day) DO UPDATE SET pastes = pastes + 1",
+            (self.workspace_id, day))
+        self.conn.execute("INSERT INTO ai_months(month, pastes) VALUES (?,1) "
+                          "ON CONFLICT(month) DO UPDATE SET pastes = pastes + 1", (month,))
+        return paste_id, None
+
+    def delete_pastes(self):
+        """Every paste of this workspace. Drafts stay and lose only their link to it."""
+        self.conn.execute("DELETE FROM ai_pastes WHERE workspace_id=?", (self.workspace_id,))
 
     # The workspace row itself has no workspace_id column.
     def workspace(self):
