@@ -292,6 +292,65 @@ def test_a_drip_over_tls_meets_the_deadline(tmp_path, monkeypatch):
     assert time.monotonic() - began < 2
 
 
+def hanging_addresses(count):
+    """Listeners whose backlog is full, so a connection to them hangs."""
+    listeners, keep = [], []
+    for n in range(count):
+        listener = socket.socket()
+        listener.bind((f"127.0.0.{n + 2}", listeners[0].getsockname()[1] if listeners else 0))
+        listener.listen(0)
+        listeners.append(listener)
+        for _ in range(3):
+            waiting = socket.socket()
+            waiting.setblocking(False)
+            waiting.connect_ex(listener.getsockname())
+            keep.append(waiting)
+    time.sleep(0.2)
+    return listeners, keep
+
+
+def test_one_deadline_covers_every_address(monkeypatch):
+    listeners, keep = hanging_addresses(3)
+    port = listeners[0].getsockname()[1]
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", (s.getsockname()[0], port)) for s in listeners])
+    began = time.monotonic()
+    with pytest.raises(SlipError) as error:
+        post_json("x", "/", {}, {}, deadline=began + 1, port=port, connection=http.client.HTTPConnection)
+    assert error.value.kind == "timeout" and time.monotonic() - began < 1.5
+    for each in [*listeners, *keep]:
+        each.close()
+
+
+def test_a_later_address_is_still_tried(monkeypatch):
+    listeners, keep = hanging_addresses(1)
+    server = Server(reply(b'{"ok": 1}'))
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", listeners[0].getsockname()),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", server.port))])
+    assert post(server, seconds=1) == {"ok": 1}
+    for each in [*listeners, *keep]:
+        each.close()
+
+
+def test_a_dripping_tls_handshake_meets_the_deadline():
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def serve():
+        conn, _ = listener.accept()
+        try:
+            drip(b"\x16\x03\x03\x40\x00")(conn)
+        except OSError:
+            pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    began = time.monotonic()
+    with pytest.raises(SlipError) as error:
+        post_json("127.0.0.1", "/", {}, {}, deadline=began + 0.5, port=listener.getsockname()[1])
+    assert error.value.kind == "timeout" and time.monotonic() - began < 2
+    listener.close()
+
+
 # --- the Claude adapter -----------------------------------------------------
 
 def claude(monkeypatch, message, model="claude-opus-5-6"):

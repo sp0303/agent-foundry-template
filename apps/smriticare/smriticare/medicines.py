@@ -85,6 +85,19 @@ def pattern_from_steps(values: list) -> str | None:
     return "-".join(milli(value or 0) for value in values)
 
 
+def timing(pattern):
+    """A pattern as something to compare, for reading a slip: None when there is none (all zeros
+    say nothing either), numbers as numbers, anything else as its letters. Never interpreted."""
+    flat = "".join((pattern or "").split()).casefold()
+    if not flat:
+        return None
+    if NUMERIC_PATTERN.fullmatch(flat):
+        parts = tuple(parse_milli(part) for part in flat.split("-"))
+        if None not in parts:
+            return parts if any(parts) else None
+    return flat
+
+
 def slots(pattern: str | None) -> dict:
     """Split a three-part pattern back into the steppers; anything else is 'other'."""
     if pattern and NUMERIC_PATTERN.fullmatch(pattern) and pattern.count("-") == 2:
