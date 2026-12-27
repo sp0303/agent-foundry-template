@@ -82,6 +82,7 @@ automatic reminders, team logins, time tracking, file attachments, other currenc
 - **K13** Given a restart, all data survives. Given the workspace is deleted, its data is gone and its client links answer not found.
 - **K14** Given an extra noted as agreed on WhatsApp, then it counts in the total, shows as not confirmed by the client everywhere including the statement, and can never look like a client approval.
 - **K15** Given a CSV cell that starts with =, +, - or @, then it cannot run as a formula in a spreadsheet.
+- **K16** Given an answer the owner says was not from their client, when they set it aside with a reason, then it counts in no total and stays on record unchanged; the client's next page, and the statement until a later answer stands, show that an earlier answer was set aside, never the name typed or the reason. It cannot be undone, and the extra or scope can be sent again as a new version.
 
 ## Language
 English first. Keep all interface text in one place so Hindi can be added without touching the logic.
