@@ -22,8 +22,15 @@ client's browser --+                                           Flask package "ap
 operator / cron --> flask --app app init | backup | reset-owner | report
 ```
 
-One host, one `DATA_DIR`: `data.db` (+ `-wal`, `-shm`), `link.key`, `backups/`. The server makes no outside calls: it builds WhatsApp and
-email links that the owner's own device opens.
+One host, one `DATA_DIR`: `data.db` (+ `-wal`, `-shm`), `link.key`, `backups/`. The server makes no outside calls unless AI is on: it builds
+WhatsApp and email links that the owner's own device opens.
+
+**Drafting with AI** (`docs/task-ai.md`, off by default): `pastes.py` (routes) -> `drafting.py` (consent,
+reserve, call, check, save) -> `ai/` (`checks.py` pure validation; one file per provider, each one
+`ask()` function). A paste is reserved and counted in one write transaction, the call runs with no
+transaction open and one total deadline, and the answer is checked and saved in a second transaction
+that still needs the paste to be running and the owner opted in. Drafts are ordinary draft items with no
+price; `migrations/003_ai_drafts.sql` holds what AI added beside them.
 
 **Name:** `app/brand.py` holds `NAME = "VachanDesk"`, the only place it appears in code; text uses `{app}`. The package, cookies and data
 files have neutral names, so a rename is one line plus the docs and the folder.
@@ -687,6 +694,10 @@ and export column names stay in English.
 | `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits; optional `clients` (200), `versions` (50) |
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | empty | On `/privacy`; `init` warns when empty |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
+| `AI_PROVIDER` | empty | Empty, `anthropic` or `fake` (loopback set-ups only) |
+| `AI_MODEL`, `AI_API_KEY`, `AI_COMPANY`, `AI_COUNTRY`, `AI_RETENTION` | empty | Required with a real provider; drafting stays off until all are set |
+| `AI_WORKSPACE_DAILY`, `AI_MONTHLY_BUDGET_INR`, `AI_MAX_COST_INR` | `10`, `500`, `5` | Daily per workspace; monthly for the service |
+| `AI_TIMEOUT_S` | `40` | 5 to 50 |
 
 Invalid values stop start-up with a one-line reason. A small WSGI wrapper sets `SCRIPT_NAME` to the prefix and removes it from `PATH_INFO` if present, so
 it works whether or not the proxy strips it. All links use `url_for`.

@@ -3,7 +3,8 @@
 Get a clear yes before doing extra work. A small Flask app: each extra gets a price, the client
 says yes from a private link, and the running tally shows what has been agreed and not billed.
 
-Python 3.11+, SQLite, one Linux server. No outside calls, no CDN, no build step.
+Python 3.11+, SQLite, one Linux server. No CDN, no build step, and no outside calls unless AI drafting
+is turned on.
 
 ## Run it locally
 
@@ -37,6 +38,48 @@ All are environment variables. A bad value stops start-up with a one-line reason
 | `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits per plan; must contain `free`. `extras` counts every version and noted item. Optional `clients` (200) and `versions` of one extra or scope (50) |
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | empty | Shown on `/privacy`; `init` warns when empty |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
+| `AI_PROVIDER` | empty | Drafting from client messages: empty = none, `anthropic`, or `fake` for trying out. See below |
+| `AI_MODEL`, `AI_API_KEY` | empty | Required with `anthropic`. The key comes from the environment only and is never printed |
+| `AI_COMPANY`, `AI_COUNTRY`, `AI_RETENTION` | empty | Required with `anthropic`: who gets the text, where, and one plain sentence on how long they keep it. Shown to each owner before they turn it on |
+| `AI_WORKSPACE_DAILY` | `10` | Messages one workspace may send in an Indian day |
+| `AI_MONTHLY_BUDGET_INR`, `AI_MAX_COST_INR` | `500`, `5` | Messages a month for the whole service = the first divided by the second, rounded down |
+| `AI_TIMEOUT_S` | `40` | One deadline for the whole call, 5 to 50 |
+
+## Drafting from client messages
+
+Off unless you set it up, and then off for each owner until they read what is sent and turn it on.
+An owner pastes their client's message; the whole message and that project's included and
+not-included lists go to the provider, which drafts extras. It never sets a price and never sends
+anything: every draft has no price until a person types one.
+
+To set it up, give `AI_PROVIDER=anthropic`, `AI_MODEL`, `AI_API_KEY`, `AI_COMPANY`, `AI_COUNTRY` and
+`AI_RETENTION`, and keep `WEB_THREADS` at 4 or more. If something is missing, drafting stays off and
+`init` names it. Take the country and retention sentence from the provider's current terms, and have
+the notice and the privacy page reviewed before real client messages are sent. **Set a spending limit
+with the provider too**: the app's counter is not a bill.
+
+**Worst cost of one message**, tested request shape, `claude-haiku-5-5` at US$0.10 per million input
+tokens and US$0.50 per million output tokens (provider's price list, 27 December 2026), at most 40,000
+input and 4,000 output tokens, ₹95 to the dollar: **₹0.57** before tax. The defaults allow 100 messages
+a month against ₹500, so at most about ₹57 is spent. Check the prices again when you change the model:
+`AI_MAX_COST_INR` must be at or above its worst cost.
+
+**Behind nginx**, a call may take longer than the usual limits: `deploy/nginx.conf` sets
+`proxy_read_timeout 75s` for owner pages. `gunicorn.conf.py` lets a restart finish a call. At most two
+calls run at once in the whole service.
+
+**Trying it out** with no key and nothing leaving the computer:
+
+    AI_PROVIDER=fake flask --app app init
+    AI_PROVIDER=fake gunicorn -c gunicorn.conf.py 'app:create_app()'
+
+Each line of the message becomes a made-up draft. It starts only with `PUBLIC_URL` as http on
+`localhost`, `127.0.0.1` or `[::1]`, a loopback `BIND`, `PROXY_HOPS=0` and no `AI_API_KEY`, so it does
+not run in Docker.
+
+**Turning it off**: an owner does it in Settings, which also deletes their pasted messages. For the
+whole service, empty `AI_PROVIDER` and restart; drafts already made stay, and `backup` still deletes
+pasted text after 7 days.
 
 ## Deploy with systemd
 
