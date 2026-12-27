@@ -1,10 +1,18 @@
 """Settings from the environment, checked at start-up. An invalid value stops the
 app with one line saying why."""
+import ipaddress
 import json
 import os
 import re
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+
+from .ai import PROVIDERS
+
+# Of the notice wording. Change it with the wording: every family is then asked again.
+NOTICE_VERSION = "1"
+FAKE_FACT = "Test mode, nobody"
+NOTICE_FACTS = ("AI_COMPANY", "AI_COUNTRY", "AI_RETENTION")
 
 DEFAULTS = {
     "DATA_DIR": "./data",
@@ -23,6 +31,16 @@ DEFAULTS = {
     "MIN_FREE_MB": "500",
     "BACKUP_DAYS": "7",
     "MAX_RECORDS": "2000",
+    "AI_PROVIDER": "",
+    "AI_MODEL": "",
+    "AI_API_KEY": "",
+    "AI_COMPANY": "",
+    "AI_COUNTRY": "",
+    "AI_RETENTION": "",
+    "AI_FAMILY_DAILY": "5",
+    "AI_MONTHLY_BUDGET_INR": "500",
+    "AI_MAX_COST_INR": "5",
+    "AI_TIMEOUT_S": "40",
 }
 
 
@@ -71,6 +89,49 @@ def _plans(value: str) -> dict:
     return plans
 
 
+def _loopback(host: str) -> bool:
+    try:
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _ai(config: dict) -> dict:
+    """The photo-reading settings. AI_NOTICE is None while the feature is off."""
+    provider = config["AI_PROVIDER"]
+    values = {
+        "AI_FAMILY_DAILY": _number("AI_FAMILY_DAILY", config["AI_FAMILY_DAILY"], 0, 10**6),
+        "AI_TIMEOUT_S": _number("AI_TIMEOUT_S", config["AI_TIMEOUT_S"], 5, 50),
+        "AI_NOTICE": None, "AI_MONTHLY_READS": 0,
+    }
+    budget = _number("AI_MONTHLY_BUDGET_INR", config["AI_MONTHLY_BUDGET_INR"], 0, 10**8)
+    cost = _number("AI_MAX_COST_INR", config["AI_MAX_COST_INR"], 1, 10**6)
+    model_and_key = (config["AI_MODEL"], config["AI_API_KEY"])
+    if not provider and not any(model_and_key):
+        return values
+    facts = [config[name].strip() for name in NOTICE_FACTS]
+    if provider == "fake":
+        url = urlsplit(config["PUBLIC_URL"])
+        bind = config["BIND"].rsplit(":", 1)[0].strip("[]")
+        if not (url.scheme == "http" and _loopback(url.hostname or "") and _loopback(bind)
+                and config["PROXY_HOPS"] == 0 and not any(model_and_key) and not any(facts)):
+            raise ConfigError("AI_PROVIDER=fake is only for your own computer: PUBLIC_URL http on localhost, "
+                              "a loopback BIND, PROXY_HOPS=0 and no other AI_MODEL, AI_API_KEY or notice settings")
+        facts = [FAKE_FACT] * 3
+    elif provider not in PROVIDERS or not all(model_and_key):
+        raise ConfigError("set all of AI_PROVIDER, AI_MODEL and AI_API_KEY, or none; AI_PROVIDER must be "
+                          "one of: " + ", ".join(PROVIDERS))
+    if config["WEB_THREADS"] < 4:
+        raise ConfigError("WEB_THREADS must be at least 4 while AI is on")
+    values["AI_MONTHLY_READS"] = budget // cost
+    if values["AI_MONTHLY_READS"] < 1:
+        raise ConfigError("AI_MONTHLY_BUDGET_INR must cover at least one read at AI_MAX_COST_INR")
+    if all(facts):
+        values["AI_NOTICE"] = {"company": facts[0], "country": facts[1], "retention": facts[2],
+                               "version": NOTICE_VERSION}
+    return values
+
+
 def load(overrides: dict | None = None) -> dict:
     raw = {name: os.environ.get(name, default) for name, default in DEFAULTS.items()}
     overrides = dict(overrides or {})
@@ -99,5 +160,6 @@ def load(overrides: dict | None = None) -> dict:
         # Not an environment setting: tests pass a cheap method to stay fast.
         PASSWORD_METHOD="scrypt:32768:8:3",
     )
+    config.update(_ai(config))
     config.update(overrides)
     return config

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -16,8 +17,17 @@ from smriticare import clock, create_app, db  # noqa: E402
 IST = ZoneInfo("Asia/Kolkata")
 PASSWORD = "a long test password"
 PDF = b"%PDF-1.4\n% made-up test file\n"
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
-JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+def picture(kind: str, size=(64, 48), colour="white", **options) -> bytes:
+    """A real, small image of a blank slip."""
+    out = io.BytesIO()
+    Image.new("RGB", size, colour).save(out, kind, **options)
+    return out.getvalue()
+
+
+PNG = picture("PNG")
+JPG = picture("JPEG")
 
 
 class Clock:
@@ -48,7 +58,8 @@ def now(monkeypatch):
 @pytest.fixture
 def make_app(tmp_path, now, monkeypatch):
     for name in list(os.environ):
-        if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ"):
+        if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ") \
+                or name.startswith("AI_"):
             monkeypatch.delenv(name)
 
     def build(**config):

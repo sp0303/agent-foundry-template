@@ -96,3 +96,41 @@ def test_a_draft_lasts_seven_days(owner, store, now):
     with store.tx():
         assert not store.take_draft(report, read)
     assert store.reserve_read(report, NOTICE, 5, 10)[0] == "run"
+
+
+# --- settings ---------------------------------------------------------------
+
+REAL = {"AI_PROVIDER": "anthropic", "AI_MODEL": "a-model", "AI_API_KEY": "zz-secret-key",
+        "AI_COMPANY": "A company", "AI_COUNTRY": "A country", "AI_RETENTION": "Kept 30 days."}
+
+
+@pytest.mark.parametrize("broken", [
+    {"PUBLIC_URL": "https://localhost:8000"}, {"PUBLIC_URL": "http://example.in"}, {"BIND": "0.0.0.0:8000"},
+    {"PROXY_HOPS": "1"}, {"AI_MODEL": "m"}, {"AI_API_KEY": "k"}, {"AI_COMPANY": "c"}, {"AI_COUNTRY": "c"},
+    {"AI_RETENTION": "r"}, {"WEB_THREADS": "3"}])
+def test_the_fake_starts_only_on_your_own_computer(make_app, broken):
+    with pytest.raises(SystemExit):
+        make_app(AI_PROVIDER="fake", **broken)
+
+
+@pytest.mark.parametrize("url,bind", [("http://127.0.0.1:8000", "127.0.0.1:8000"), ("http://[::1]:8000", "[::1]:8000")])
+def test_the_fake_starts_on_loopback(make_app, url, bind):
+    assert make_app(AI_PROVIDER="fake", PUBLIC_URL=url, BIND=bind).config["AI_NOTICE"]["company"] \
+        == "Test mode, nobody"
+
+
+@pytest.mark.parametrize("broken", [
+    {"AI_PROVIDER": ""}, {"AI_MODEL": ""}, {"AI_API_KEY": ""}, {"AI_PROVIDER": "someone"},
+    {"AI_MONTHLY_BUDGET_INR": "4"}, {"AI_TIMEOUT_S": "4"}, {"AI_TIMEOUT_S": "51"}, {"WEB_THREADS": "2"}])
+def test_a_partial_or_impossible_setting_stops_start_up_without_the_key(make_app, broken):
+    with pytest.raises(SystemExit) as stopped:
+        make_app(**{**REAL, **broken})
+    assert "zz-secret-key" not in str(stopped.value)
+
+
+def test_a_missing_notice_fact_keeps_ai_off(make_app):
+    for name in ("AI_COMPANY", "AI_COUNTRY", "AI_RETENTION"):
+        assert make_app(**{**REAL, name: ""}).config["AI_NOTICE"] is None, name
+    app = make_app(**REAL, AI_MONTHLY_BUDGET_INR="500", AI_MAX_COST_INR="7")
+    assert app.config["AI_NOTICE"] and app.config["AI_MONTHLY_READS"] == 71
+    assert make_app().config["AI_NOTICE"] is None
