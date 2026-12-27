@@ -60,7 +60,7 @@ Order: back link; h1 **Check against the slip**; "A computer read this photo and
 |Part the computer could not read|Empty field, "Check the slip". All three dose boxes and Other empty: one message for the group|
 |Blank name|"Type the name to tick this." Script disables the box until typed; otherwise the server refuses|
 |New, linked|"Starts {visit date}"|
-|New, unlinked|Started on (optional)|
+|New, unlinked|Started on (optional). On a line that differs from the list, its hint is "Only if it is new, taken as well."|
 |Same as list|"Already on the list." Text only, no tick. "Slip says something else? *Change it on the medicine's page* (new tab)."|
 |Stopped before|"Stopped on {date}. Ticking adds it again as new."|
 
