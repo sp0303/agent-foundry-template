@@ -15,7 +15,7 @@ AI model names and versions are left out of this file (orchestrator's request, 2
 | VachanDesk (was Pakka): core app | team (developer: Claude agent) | approved by Tara and Kara on 26 Dec; draft, not merged, not deployed; 410 tests; GitHub checks pass; based on PR 3, so PR 3 merges first. 27 Dec: Tara found a new problem; fix paused (see fix row below) | PR 5, https://github.com/sp0303/agent-foundry-template/pull/5 (commit 4e6813a) |
 | Agent roles and idea documents | team | done; draft, not merged | PR 3, https://github.com/sp0303/agent-foundry-template/pull/3 |
 | Skills and agent tools (27 Dec): 11 skills in .claude/skills, loaded by the agents at start; designer can take and view screenshots; scripts/check-foundry.py; Claude developer agent file for Claude-only projects | team | done (27 Dec); not checked for effect on the look | commit 14c4c22, PR 3, https://github.com/sp0303/agent-foundry-template/pull/3 |
-| Visual directions, both apps: three looks for each app (Sparsha, UX/UI) | Sparsha | running; not finished | branches feat/smriticare-new-look and feat/vachandesk-new-look; no PR |
+| Visual directions, both apps: three looks for each app (Sparsha, UX/UI) | Sparsha | stopped; drafts only, never viewed; see handover.md | branches feat/smriticare-new-look and feat/vachandesk-new-look; no PR |
 | Fix: VachanDesk money hidden after undoing a billing (found by Tara, 27 Dec) | not recorded | paused; not finished | PR 6, https://github.com/sp0303/agent-foundry-template/pull/6 |
 | Fix: SmritiCare unreadable strength shown as "already on the list" (found by Tara, 27 Dec) | not recorded | paused; not finished | PR 7, https://github.com/sp0303/agent-foundry-template/pull/7 |
 | Security review, SmritiCare (Kara), with a decision on a known hole in the Pillow image library (27 Dec) | Kara | paused; not finished; no fix for the hole yet; GitHub checks red for that item only | not recorded |
@@ -101,6 +101,7 @@ Newest first. "Sponsor" means the sponsor made the decision. "Team" means the te
 
 Newest first.
 
+- **2026-12-27** - Sponsor asked to stop everything and move to a local session. All unfinished work was saved on `wip/` and `new-look` branches; steps are in [handover.md](handover.md). The first draft looks were made without a browser and are not fit to show.
 - **2026-12-27** - Sponsor said the look of both apps is "not at all nice" (compared to the early 2000s or a college project) and the skills are "too basic". Sponsor told the team to stop everything and strengthen all skills using two repos: davila7/claude-code-templates and GoogleChrome/modern-web-guidance-src. Everything was stopped; the sponsor then said "Start skills work".
 - **2026-12-27** - Team finding: earlier checks only confirmed that screens fit a phone and are readable, not that they look modern. The designer had no browser and never saw her own work. No agent had any skills loaded.
 - **2026-12-27** - Done: 11 skills in .claude/skills, loaded by the agents at start; designer can take and view screenshots; scripts/check-foundry.py; a Claude developer agent file for Claude-only projects. Commit 14c4c22, draft PR 3: https://github.com/sp0303/agent-foundry-template/pull/3
