@@ -61,10 +61,11 @@ Order: back link; h1 **Check against the slip**; "A computer read this photo and
 |Blank name|"Type the name to tick this." Script disables the box until typed; otherwise the server refuses|
 |New, linked|"Starts {visit date}"|
 |New, unlinked|Started on (optional). On a line that differs from the list, its hint is "Only if it is new, taken as well."|
-|Same as list|"Already on the list." Text only, no tick. "Slip says something else? *Change it on the medicine's page* (new tab)."|
+|On the list, a part not read|Heading "Could not read the strength", "Could not read when it is taken" or "Could not read the strength or when it is taken". "Your list:" as a Dose strip, then the editable fields and the choices below. "Look at the slip. If it is the same as your list, leave this unticked."|
+|Same as list, strength and dose both read|"Already on the list." Text only, no tick. "Slip says something else? *Change it on the medicine's page* (new tab)."|
 |Stopped before|"Stopped on {date}. Ticking adds it again as new."|
 
-**On the list, but different.** Heading "Dose differs from your list" (or "Strength differs from your list"). "Your list:" and "Read from slip:" as Dose strips or text. Legend "Which is it?", radios, none selected:
+**On the list, but different.** Heading "Dose differs from your list" (or "Strength differs from your list"). If only the way it is written differs, as BD against 1-0-1: "Written differently from your list". Under any of these: "Same dose? Leave this unticked." "Your list:" and "Read from slip:" as Dose strips or text. Legend "Which is it?", radios, none selected:
 - "Change this one: {name} {strength}, {dose}" (one radio for **each** matching medicine)
 - "It is new, taken as well"
 
@@ -81,7 +82,7 @@ Two lines with one name ask "Which is it?" too: "Another line on this slip has t
 - Date unclear, past, not after this visit, or a visit with this doctor already planned then: show what was read, "Add as a follow-up", By when (required if ticked).
 - "{test}", By when (required if ticked).
 
-Above the buttons: "Only ticked lines are saved." **Save ticked** (primary) | *Delete this draft* (quiet; Confirm page "Delete this draft? Reading again uses another read.", danger **Delete draft**).
+Above the buttons: "The computer found {n} medicines. Count them on the slip. If one is missing, add it by hand on the medicines list." ("1 medicine" for one; medicines list is a link, new tab.) Then "Only ticked lines are saved." **Save ticked** (primary) | *Delete this draft* (quiet; Confirm page "Delete this draft? Reading again uses another read.", danger **Delete draft**).
 
 ## When Save does not go through
 
