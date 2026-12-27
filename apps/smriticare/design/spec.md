@@ -22,7 +22,7 @@ Scope: `docs/prd.md`. Look: `screens/`, `components.html`, `app.css`. Values: `t
 - **Files**: one row per person. **Person's file** is a contents page of large rows with live lines ("8 taking now, 1 to buy soon"): Visits, Medicines, Questions, Reports, Details. No tabs; they do not fit 360px with large text.
 - **Family**: members, follow-ups, download, password, privacy, log out, delete.
 
-Inner screens have a named back link ("Back to Savitri's file"). Brief, wrap-up and First visit hide the bottom bar.
+Inner screens have a named back link ("Back to Savitri's file"). Brief, wrap-up and First visit hide the bottom bar. Every page ends with a quiet centred footer line ("A Sharat Patnayakuni product"), hidden in print.
 
 ## 3. Flows
 

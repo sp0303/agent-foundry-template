@@ -405,7 +405,7 @@ def test_late_wrapup_dates_changes_by_the_visit_and_links_new_medicines(owner, n
     now.advance(days=4)
     owner.wrap(visit, "medicines", {"changed_any": "yes", **choose(owner, medicine, "stopped"),
                                     "new-0-name": "Fresh", "new-0-night": "1"})
-    rows = owner.sql("SELECT kind, event_date, visit_id FROM medicine_events WHERE id>1 ORDER BY id")
+    rows = owner.sql("SELECT kind, event_date, visit_id FROM medicine_events WHERE id>(SELECT MIN(id) FROM medicine_events) ORDER BY id")
     assert [tuple(r) for r in rows] == [("stopped", visit_day, visit), ("started", visit_day, visit)]
 
 

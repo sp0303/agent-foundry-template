@@ -40,7 +40,7 @@ def test_download_has_everything_and_no_hashes(owner, app, now):
 
     schema = [r[0] for r in owner.sql("SELECT name FROM sqlite_master WHERE type='table'")]
     with_family = {t for t in schema if any(c["name"] == "family_id" for c in owner.sql(f"PRAGMA table_info({t})"))}
-    expected = (with_family - {"invites", "used_forms"}) | {"families"}
+    expected = (with_family - {"invites", "used_forms", "sessions"}) | {"families"}
     assert set(data) == expected
     for table in expected:
         assert len(data[table]) == owner.value(f"SELECT COUNT(*) FROM {table}"), table
@@ -138,10 +138,9 @@ def test_plan_limit_on_people(make_app, now):
 
 
 def test_unknown_plan_falls_back_to_free(owner, caplog):
-    from smriticare import db
-    conn = db.connect(owner.app.config["DATA_DIR"])
-    conn.execute("UPDATE families SET plan='gold'")
-    conn.close()
+    from conftest import whole
+    with whole(owner.app, write=True) as conn:
+        conn.execute("UPDATE families SET plan='gold'")
     assert "People: 0 of 5." in owner.page("/family")
     assert "unknown plan" in caplog.text
 

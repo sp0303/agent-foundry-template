@@ -844,3 +844,6 @@ body.brief-page .cover { background: transparent; }
 @container (max-width: 16rem) { .other-when { max-width: 100%; text-align: left; } .person { border-radius: var(--radius-control); } }
 /* A dose number is always dark on white, wherever the boxes stand. */
 .dose-entry .step .step-row input:not([type=checkbox]):not([type=radio]) { background: var(--counter); color: var(--on-counter); }
+
+.maker { text-align: center; font-size: var(--text-s); color: var(--ink-2); padding: var(--space-5) var(--space-4) var(--space-6); }
+@media print { .maker { display: none; } }

@@ -15,8 +15,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from conftest import FAKE, JPG, PDF, PNG, Browser, picture, text
-from smriticare import db
+from conftest import FAKE, JPG, PDF, PNG, Browser, picture, text, whole
 from smriticare.ai import SlipError, fake
 
 
@@ -597,11 +596,10 @@ def test_a_report_deleted_while_it_is_read(owner, app, now, monkeypatch):
 
 def test_a_request_that_died_is_forgotten_after_ninety_seconds(owner, now):
     slip = Slip(owner, now, read=False)
-    conn = db.connect(owner.app.config["DATA_DIR"])
-    conn.execute("INSERT INTO slip_reads (family_id, report_id, status, started_at) VALUES (1,?, 'running',?)",
-                 (slip.report, now.at))
-    conn.commit()
-    conn.close()
+    fid = owner.value("SELECT id FROM families")
+    with whole(owner.app, write=True) as conn:
+        conn.execute("INSERT INTO slip_reads (family_id, report_id, status, started_at) VALUES (?,?, 'running',?)",
+                     (fid, slip.report, now.at))
     page = slip.page()
     assert "Still reading this slip." in page and "Read this slip for me" not in page
     assert owner.read_slip(slip.report) and reads(owner) == 0
@@ -1023,10 +1021,8 @@ def test_a_start_date_on_a_line_that_changes_is_refused(owner, now):
 
 def test_the_next_visit_keeps_the_specialty_and_place(owner, now):
     slip = Slip(owner, now)
-    conn = db.connect(owner.app.config["DATA_DIR"])
-    conn.execute("UPDATE visits SET specialty='Heart', place='Made-up clinic' WHERE id=?", (slip.visit,))
-    conn.commit()
-    conn.close()
+    with whole(owner.app, write=True) as conn:
+        conn.execute("UPDATE visits SET specialty='Heart', place='Made-up clinic' WHERE id=?", (slip.visit,))
     slip.save({"fu-tick": "1"})
     assert tuple(owner.sql("SELECT specialty, place FROM visits WHERE visit_date='2030-01-15'")[0]) == \
         ("Heart", "Made-up clinic")

@@ -77,7 +77,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     # The command line (init, backup, ...) must work before the database is up to date.
     if click.get_current_context(silent=True) is None:
-        if db.schema_version(values["DATA_DIR"]) != db.code_version():
+        if db.version(db.mongo(values)) != db.latest_version():
             raise SystemExit("smriticare: the database is not ready; run: flask --app smriticare init")
         db.make_dirs(values["DATA_DIR"])
 
@@ -139,7 +139,6 @@ def _before_request():
     g.started = time.perf_counter()
     if request.endpoint in ("static", "healthz"):
         return None
-    g.db = db.connect(current_app.config["DATA_DIR"])
     auth.load_session()
     if request.endpoint not in UPLOAD_ROUTES:
         # Refused from the declared length, before any of the body is read.
@@ -154,7 +153,7 @@ def _before_request():
         wanted = request.full_path.rstrip("?") if _can_get() else None
         return redirect(url_for("auth.login", next=wanted), 303)
     if g.user is not None:
-        g.store = FamilyStore(g.db, g.user["family_id"], current_app.config["MAX_RECORDS"])
+        g.store = FamilyStore(g.user["family_id"], current_app.config["MAX_RECORDS"])
         if g.user["must_change_password"] and request.endpoint not in ("auth.password", "auth.logout"):
             return redirect(url_for("auth.password"), 303)
     if request.method == "POST" and request.endpoint is not None and not auth.csrf_ok():
@@ -208,9 +207,7 @@ def _log_request(status: int) -> None:
 
 
 def _teardown(_error):
-    connection = g.pop("db", None)
-    if connection is not None:
-        connection.close()
+    db.close()
 
 
 # --- errors -----------------------------------------------------------------

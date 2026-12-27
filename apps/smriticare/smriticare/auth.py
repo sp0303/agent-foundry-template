@@ -1,6 +1,6 @@
 """Sessions, CSRF, throttling and the account pages (architecture.md 5.9, 8).
 
-This module works before a family is known, so it uses the raw connection."""
+Sessions and throttling live in MongoDB; family and user rows live in the family DB."""
 import hashlib
 import hmac
 import ipaddress
@@ -11,6 +11,8 @@ import sqlite3
 from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, current_app, g, redirect, request, url_for
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import clock, db
@@ -49,39 +51,73 @@ def cookie_settings() -> dict:
 
 
 def load_session() -> None:
-    """Join the session to its user on every request, so removal takes effect at once."""
+    """Join the session in MongoDB to its user on every request, so removal takes effect at once."""
     g.user = None
     g.session = None
     g.dead_session = False
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return
-    row = g.db.execute(
-        "SELECT s.token_hash, s.csrf_token, s.flash, s.created_at AS session_created, s.last_seen_at, "
-        "u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?", (digest(token),)).fetchone()
+    sessions = db.mongo()["sessions"]
+    session_doc = sessions.find_one({"_id": digest(token)})
     now = clock.now()
-    if row is None or now - row["last_seen_at"] >= IDLE or now - row["session_created"] >= LIFETIME:
+    if (session_doc is None or now - session_doc["last_seen_at"] >= IDLE
+            or now - session_doc["created_at"] >= LIFETIME):
         g.dead_session = True
         return
-    g.user = row
-    g.session = row
-    if now - row["last_seen_at"] >= 3600:
-        with db.tx(g.db):
-            g.db.execute("UPDATE sessions SET last_seen_at=? WHERE token_hash=?", (now, row["token_hash"]))
+    conn = db.open(session_doc["family_id"])
+    if conn is None:
+        g.dead_session = True
+        return
+    user = conn.execute(
+        "SELECT * FROM users WHERE id=? AND family_id=?",
+        (session_doc["user_id"], session_doc["family_id"]),
+    ).fetchone()
+    if user is None:
+        db.close()
+        g.dead_session = True
+        return
+    merged = dict(user)
+    merged.update(
+        token_hash=session_doc["_id"],
+        csrf_token=session_doc["csrf_token"],
+        flash=session_doc.get("flash"),
+        session_created=session_doc["created_at"],
+        last_seen_at=session_doc["last_seen_at"],
+    )
+    g.user = merged
+    g.session = merged
+    if now - session_doc["last_seen_at"] >= 3600:
+        sessions.update_one({"_id": session_doc["_id"]}, {"$set": {"last_seen_at": now}})
 
 
-def start_session(user_id: int, flash: str | None = None) -> None:
-    """Inside a transaction. The cookie is set after the response is built."""
+def start_session(user_id: int, flash: str | None = None, family_id: int | None = None) -> None:
+    """Create a session in MongoDB. The cookie is set after the response is built."""
     token = secrets.token_urlsafe(32)
     now = clock.now()
-    g.db.execute("INSERT INTO sessions (token_hash, user_id, csrf_token, flash, created_at, last_seen_at) "
-                 "VALUES (?,?,?,?,?,?)", (digest(token), user_id, secrets.token_urlsafe(32), flash, now, now))
+    if family_id is None:
+        family_id = g.user["family_id"] if g.get("user") else db.get().family_id
+    db.mongo()["sessions"].insert_one({
+        "_id": digest(token),
+        "user_id": user_id,
+        "family_id": family_id,
+        "csrf_token": secrets.token_urlsafe(32),
+        "flash": flash,
+        "created_at": now,
+        "last_seen_at": now,
+    })
     g.new_session_token = token
 
 
+def end_user_sessions(user_id: int, family_id: int) -> None:
+    db.mongo()["sessions"].delete_many({"user_id": user_id, "family_id": family_id})
+
+
 def set_flash(key: str) -> None:
-    with db.tx(g.db):
-        g.db.execute("UPDATE sessions SET flash=? WHERE token_hash=?", (key, g.session["token_hash"]))
+    db.mongo()["sessions"].update_one(
+        {"_id": g.session["token_hash"]},
+        {"$set": {"flash": key}},
+    )
 
 
 def pop_flash() -> str | None:
@@ -91,8 +127,10 @@ def pop_flash() -> str | None:
     key = g.session["flash"]
     g.flash_message = None
     if key:
-        with db.tx(g.db):
-            g.db.execute("UPDATE sessions SET flash=NULL WHERE token_hash=?", (g.session["token_hash"],))
+        db.mongo()["sessions"].update_one(
+            {"_id": g.session["token_hash"]},
+            {"$set": {"flash": None}},
+        )
         key, _, number = key.partition("|")  # "flash.key|3" carries a count
         g.flash_message = t(key, n=number)
     return g.flash_message
@@ -138,26 +176,59 @@ def client_ip() -> str:
     return str(address)
 
 
-def _attempt(kind: str, value: str, scope: str) -> tuple[int, int]:
-    """Record an attempt and return (row id, how many are now inside the window)."""
-    key = digest(f"{scope}{kind}:{value}")
+def _hit(key: str, window: int) -> tuple[str, int]:
+    """Record one attempt atomically in MongoDB and return (hit_id, count_in_window)."""
     now = clock.now()
-    row_id = g.db.execute("INSERT INTO attempts (key, at) VALUES (?,?)", (key, now)).lastrowid
-    count = g.db.execute("SELECT COUNT(*) FROM attempts WHERE key=? AND at>?",
-                         (key, now - LIMITS[kind][1])).fetchone()[0]
-    return row_id, count
+    cutoff = now - window
+    hit_id = secrets.token_hex(8)
+    doc = db.mongo()["throttle"].find_one_and_update(
+        {"_id": key},
+        [
+            {
+                "$set": {
+                    "hits": {
+                        "$concatArrays": [
+                            {
+                                "$filter": {
+                                    "input": {"$ifNull": ["$hits", []]},
+                                    "as": "h",
+                                    "cond": {"$gt": ["$$h.at", cutoff]},
+                                }
+                            },
+                            [{"id": hit_id, "at": now}],
+                        ]
+                    },
+                    "last": now,
+                }
+            }
+        ],
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    return hit_id, len(doc["hits"])
 
 
-def throttle(*checks: tuple, scope: str = "") -> list[int]:
+def _unhit(entries: list[tuple[str, str]]) -> None:
+    col = db.mongo()["throttle"]
+    for key, hit_id in entries:
+        col.update_one({"_id": key}, {"$pull": {"hits": {"id": hit_id}}})
+
+
+def throttle(*checks: tuple, scope: str = "") -> list[tuple[str, str]]:
     """Count a try before checking it; 429 once any limit is passed."""
-    with db.tx(g.db):
-        results = [(kind, *_attempt(kind, value, scope)) for kind, value in checks]
-    if any(count > LIMITS[kind][0] for kind, _, count in results):
-        abort(429)
-    return [row_id for _, row_id, _ in results]
+    recorded = []
+    for kind, value in checks:
+        limit, window = LIMITS[kind]
+        key = digest(f"{scope}{kind}:{value}")
+        hit_id, count = _hit(key, window)
+        recorded.append((key, hit_id))
+        if count > limit:
+            _unhit(recorded[:-1])
+            abort(429)
+    return recorded
 
 
-def throttle_password(name: str, scope: str = "") -> list[int]:
+def throttle_password(name: str, scope: str = "") -> list[tuple[str, str]]:
     """The name is counted only for tries the address limits let through, so one address
     cannot lock somebody out. Logging in, recovery and confirmation are counted apart."""
     ip = client_ip()
@@ -165,16 +236,15 @@ def throttle_password(name: str, scope: str = "") -> list[int]:
     return tries + throttle(("name", name), scope=scope)
 
 
-def forgive(row_ids: list[int]) -> None:
+def forgive(entries: list[tuple[str, str]]) -> None:
     """A successful try is not counted against anyone."""
-    with db.tx(g.db):
-        g.db.executemany("DELETE FROM attempts WHERE rowid=?", [(row_id,) for row_id in row_ids])
+    _unhit(entries)
 
 
-def still_holds(user_id: int, password_hash: str) -> bool:
+def still_holds(conn, user_id: int, password_hash: str) -> bool:
     """Inside a transaction: is the password that was just checked still the stored one?
     Another request may have changed or reset it while we were hashing."""
-    return g.db.execute("SELECT 1 FROM users WHERE id=? AND password_hash=?",
+    return conn.execute("SELECT 1 FROM users WHERE id=? AND password_hash=?",
                         (user_id, password_hash)).fetchone() is not None
 
 
@@ -222,10 +292,10 @@ def recovery_digest(code: str) -> str:
     return digest(re.sub(r"[\s-]", "", code).upper())
 
 
-def insert_user(family_id: int, member: dict, password_hash: str, role: str,
+def insert_user(conn, family_id: int, member: dict, password_hash: str, role: str,
                 recovery_hash: str | None = None) -> int:
     now = clock.now()
-    return g.db.execute(
+    return conn.execute(
         "INSERT INTO users (family_id, login_name, display_name, password_hash, role, recovery_hash, "
         "consent_version, consented_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
         (family_id, member["login_name"], member["display_name"], password_hash, role, recovery_hash,
@@ -261,16 +331,26 @@ def signup():
         if not form.errors:
             password_hash = hash_password(member["password"])
             code = new_recovery_code()
-            try:
-                with db.tx(g.db):
-                    family_id = g.db.execute(
-                        "INSERT INTO families (name, channel, created_at) VALUES (?,?,?)",
-                        (family_name, channel or "none", clock.now())).lastrowid
-                    user_id = insert_user(family_id, member, password_hash, "owner", recovery_digest(code))
-                    start_session(user_id)
-                return page("recovery_code.html", code=code, next_url=url_for("start.start"))
-            except sqlite3.IntegrityError:
+            now = clock.now()
+            created = db.create_family(
+                {"name": family_name, "channel": channel or "none", "created_at": now},
+                {
+                    "login_name": member["login_name"],
+                    "display_name": member["display_name"],
+                    "password_hash": password_hash,
+                    "role": "owner",
+                    "recovery_hash": recovery_digest(code),
+                    "consent_version": CONSENT_VERSION,
+                    "consented_at": now,
+                    "created_at": now,
+                },
+            )
+            if created is None:
                 form.fail("login_name", "auth.error.name_taken")
+            else:
+                family_id, user_id = created
+                start_session(user_id, family_id=family_id)
+                return page("recovery_code.html", code=code, next_url=url_for("start.start"))
         errors = form.errors
     return page("signup.html", 400 if errors else 200, values=values, errors=errors,
                 need_code=not current_app.config["OPEN_SIGNUP"])
@@ -286,14 +366,15 @@ def login():
         name = (clean(request.form.get("login_name")) or "").lower()[:30]
         password = request.form.get("password", "")[:128]
         tries = throttle_password(name)
-        user = g.db.execute("SELECT * FROM users WHERE login_name=?", (name,)).fetchone()
+        found = db.by_login(name)
+        family_id, user = found if found is not None else (None, None)
         stored = user["password_hash"] if user else current_app.config["DUMMY_HASH"]
         ok = check_password_hash(stored, password) and user is not None
         if ok:
-            with db.tx(g.db):
-                ok = still_holds(user["id"], stored)
+            with db.tx(family_id) as conn:
+                ok = still_holds(conn, user["id"], stored)
                 if ok:
-                    start_session(user["id"])
+                    start_session(user["id"], family_id=family_id)
         if ok:
             forgive(tries)
             target = safe_next(request.form.get("next"))
@@ -307,8 +388,7 @@ def login():
 
 @bp.post("/logout")
 def logout():
-    with db.tx(g.db):
-        g.db.execute("DELETE FROM sessions WHERE token_hash=?", (g.session["token_hash"],))
+    db.mongo()["sessions"].delete_one({"_id": g.session["token_hash"]})
     g.clear_session_cookie = True
     return go("public.welcome")
 
@@ -321,7 +401,10 @@ def recover():
         name = (clean(request.form.get("login_name")) or "").lower()[:30]
         tries = throttle_password(name, "recover-")
         sent = recovery_digest(request.form.get("code", "")[:64])
-        user = g.db.execute("SELECT * FROM users WHERE login_name=? AND role='owner'", (name,)).fetchone()
+        found = db.by_login(name)
+        family_id, user = found if found is not None else (None, None)
+        if user and user["role"] != "owner":
+            user = None
         matches = hmac.compare_digest(user["recovery_hash"] if user else digest(""), sent)
         if user and matches:
             form = Form(request.form)
@@ -331,14 +414,14 @@ def recover():
                 errors = form.errors
             else:
                 password_hash, code = hash_password(password), new_recovery_code()
-                with db.tx(g.db):
-                    changed = g.db.execute(
+                with db.tx(family_id) as conn:
+                    changed = conn.execute(
                         "UPDATE users SET password_hash=?, recovery_hash=?, must_change_password=0 "
                         "WHERE id=? AND recovery_hash=?",
                         (password_hash, recovery_digest(code), user["id"], sent)).rowcount
                     if changed:
-                        g.db.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],))
-                        start_session(user["id"])
+                        db.mongo()["sessions"].delete_many({"user_id": user["id"]})
+                        start_session(user["id"], family_id=family_id)
                 if changed:
                     forgive(tries)
                     return page("recovery_code.html", code=code, next_url=url_for("home.home"))
@@ -350,8 +433,8 @@ def recover():
 
 # --- joining with an invite -------------------------------------------------
 
-def _invite(token: str):
-    return g.db.execute(
+def _invite(conn, token: str):
+    return conn.execute(
         "SELECT i.family_id, f.name AS family_name, u.display_name AS owner_name FROM invites i "
         "JOIN families f ON f.id=i.family_id JOIN users u ON u.family_id=i.family_id AND u.role='owner' "
         "WHERE i.token_hash=? AND i.used_at IS NULL AND i.expires_at>?",
@@ -366,7 +449,13 @@ class _Gone(Exception):
 def join(token):
     if g.user:
         return page("join_logged_in.html")
-    invite = _invite(token)
+    family_id = db.by_invite(digest(token))
+    if family_id is None:
+        return page("join_unusable.html", 410)
+    conn = db.open(family_id)
+    if conn is None:
+        return page("join_unusable.html", 410)
+    invite = _invite(conn, token)
     if invite is None:
         return page("join_unusable.html", 410)
     values, errors = {}, {}
@@ -377,23 +466,23 @@ def join(token):
         if not form.errors:
             password_hash = hash_password(member["password"])
             try:
-                with db.tx(g.db):
+                with db.tx(family_id) as conn:
                     now = clock.now()
-                    used = g.db.execute(
+                    used = conn.execute(
                         "UPDATE invites SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?",
                         (now, digest(token), now)).rowcount
                     if used != 1:
                         raise _Gone()
-                    user_id = insert_user(invite["family_id"], member, password_hash, "member")
-                    g.db.execute(
+                    user_id = insert_user(conn, invite["family_id"], member, password_hash, "member")
+                    conn.execute(
                         "UPDATE families SET second_member_at=? WHERE id=? AND second_member_at IS NULL "
                         "AND (SELECT COUNT(*) FROM users WHERE family_id=families.id)=2",
                         (now, invite["family_id"]))
-                    start_session(user_id, flash="flash.joined")
+                start_session(user_id, flash="flash.joined", family_id=family_id)
                 return go("home.home")
             except _Gone:
                 return page("join_unusable.html", 410)
-            except sqlite3.IntegrityError:
+            except (sqlite3.IntegrityError, DuplicateKeyError):
                 form.fail("login_name", "auth.error.name_taken")
         errors = form.errors
     return page("join.html", 400 if errors else 200, invite=invite, values=values, errors=errors)
@@ -409,8 +498,8 @@ def account():
         form = Form(request.form)
         display_name = form.text("display_name", required=True)
         if not form.errors:
-            with db.tx(g.db):
-                g.db.execute("UPDATE users SET display_name=? WHERE id=?", (display_name, g.user["id"]))
+            with db.tx(g.user["family_id"]) as conn:
+                conn.execute("UPDATE users SET display_name=? WHERE id=?", (display_name, g.user["id"]))
             return saved("flash.saved", "auth.account")
         errors = form.errors
     return page("account.html", 400 if errors else 200, values=values, errors=errors)
@@ -426,13 +515,15 @@ def password():
             form.fail("current", "auth.error.current_password")
         if not form.errors:
             password_hash = hash_password(new_password)
-            with db.tx(g.db):
-                if not still_holds(g.user["id"], g.user["password_hash"]):
+            with db.tx(g.user["family_id"]) as conn:
+                if not still_holds(conn, g.user["id"], g.user["password_hash"]):
                     return go("auth.login")
-                g.db.execute("UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?",
+                conn.execute("UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?",
                              (password_hash, g.user["id"]))
-                g.db.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?",
-                             (g.user["id"], g.session["token_hash"]))
+                db.mongo()["sessions"].delete_many({
+                    "user_id": g.user["id"],
+                    "_id": {"$ne": g.session["token_hash"]},
+                })
             return saved("flash.password_changed", "home.home")
         errors = form.errors
     return page("password.html", 400 if errors else 200, errors=errors,
@@ -446,10 +537,10 @@ def recovery_code():
         return page("account.html", 400, values={"display_name": g.user["display_name"]},
                     errors={"code_password": t("auth.error.current_password")})
     code = new_recovery_code()
-    with db.tx(g.db):
-        if not still_holds(g.user["id"], g.user["password_hash"]):
+    with db.tx(g.user["family_id"]) as conn:
+        if not still_holds(conn, g.user["id"], g.user["password_hash"]):
             return go("auth.login")
-        g.db.execute("UPDATE users SET recovery_hash=? WHERE id=?", (recovery_digest(code), g.user["id"]))
+        conn.execute("UPDATE users SET recovery_hash=? WHERE id=?", (recovery_digest(code), g.user["id"]))
     return page("recovery_code.html", code=code, next_url=url_for("auth.account"))
 
 
@@ -463,12 +554,12 @@ def apply_temporary(conn, user_id: int, password_hash: str) -> None:
     """Inside a transaction: it must be changed at next login, and all sessions end."""
     conn.execute("UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?",
                  (password_hash, user_id))
-    conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+    db.mongo()["sessions"].delete_many({"user_id": user_id})
 
 
 def set_temporary_password(user_id: int) -> str:
     """For the owner resetting a member; the caller has checked the family."""
     temporary, password_hash = temporary_password()
-    with db.tx(g.db):
-        apply_temporary(g.db, user_id, password_hash)
+    with db.tx(g.user["family_id"]) as conn:
+        apply_temporary(conn, user_id, password_hash)
     return temporary

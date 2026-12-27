@@ -32,10 +32,10 @@ def populate(owner, now, mark):
     owner.edit(f"/visits/{visit}/reports", {"report": str(report)}, f"/visits/{visit}")
     ids["question_id"] = owner.add_question(person, f"{mark}question")
     ids["follow_up_id"] = owner.add_follow_up(person, f"{mark}task", now.day())
-    ids["doctor_id"] = owner.value("SELECT MAX(id) FROM doctors")
+    ids["doctor_id"] = owner.newest("doctors")
     owner.invite()
-    ids["invite_id"] = owner.value("SELECT MAX(id) FROM invites")
-    ids["user_id"] = owner.value("SELECT MAX(id) FROM users")
+    ids["invite_id"] = owner.newest("invites")
+    ids["user_id"] = owner.newest("users")
     return ids
 
 
@@ -131,21 +131,32 @@ def test_records_of_another_person_in_the_same_family_are_refused(owner, now):
 
 
 def test_only_four_modules_use_a_raw_connection():
-    raw = re.compile(r"\bg\.db\b|\bdb\.connect\b|\bsqlite3\.connect\b|\._conn\b")
+    raw = re.compile(
+        r"\bg\.db\b|\bdb\.connect\b|\bdb\.mongo\b|\bdb\.load\b|\bdb\.open\b|\bdb\.get\b"
+        r"|\bsqlite3\.connect\b|\._conn\b"
+    )
+    forbidden_in_init = re.compile(r"\bg\.db\b|\bdb\.connect\b|\bdb\.mongo\b|\bdb\.load\b|\bsqlite3\.connect\b|\._conn\b")
     allowed = {"db.py", "store.py", "auth.py", "cli.py", "__init__.py"}
     for path in [*PACKAGE.glob("*.py"), *PACKAGE.glob("ai/*.py")]:
-        found = raw.findall(path.read_text(encoding="utf-8"))
+        content = path.read_text(encoding="utf-8")
         if path == PACKAGE / "__init__.py":
-            # opens and closes the request's connection and hands it to the store
-            assert sorted(found) == ["db.connect", "g.db", "g.db"], found
+            # closes the request's in-memory connection; never opens a raw one,
+            # except for the one check at start-up that the database is ready
+            check = "if db.version(db.mongo(values)) != db.latest_version():"
+            assert content.count(check) == 1
+            content = content.replace(check, "")
+            assert not forbidden_in_init.findall(content), forbidden_in_init.findall(content)
         elif path.parent != PACKAGE or path.name not in allowed:
+            found = raw.findall(content)
             assert not found, f"{path.name}: {found}"
 
 
 def test_the_store_refuses_a_query_without_the_family(app):
+    import sqlite3
     from smriticare.store import FamilyStore
-    from smriticare import db
-    conn = db.connect(app.config["DATA_DIR"])
-    with pytest.raises(ValueError):
-        FamilyStore(conn, 1).query("SELECT * FROM persons")
-    conn.close()
+    conn = sqlite3.connect(":memory:")
+    try:
+        with pytest.raises(ValueError):
+            FamilyStore(conn, 1).query("SELECT * FROM persons")
+    finally:
+        conn.close()

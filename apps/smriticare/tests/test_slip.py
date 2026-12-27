@@ -21,11 +21,23 @@ from smriticare.store import FamilyStore
 NOTICE = {"company": "A company", "country": "A country", "retention": "30 days", "version": "1"}
 
 
+class Reopening(FamilyStore):
+    """The browser's requests close the shared connection when they end, so open it again."""
+    _conn = property(lambda self: db.open(self.family_id))
+
+    def tx(self, write=True):
+        db.open(self.family_id)
+        return super().tx(write)
+
+
 @pytest.fixture
 def store(owner, app, now):
-    conn = db.connect(app.config["DATA_DIR"])
-    yield FamilyStore(conn, owner.value("SELECT id FROM families"), 2000)
-    conn.close()
+    fid = owner.value("SELECT id FROM families")
+    with app.app_context():
+        try:
+            yield Reopening(fid, 2000)
+        finally:
+            db.close()
 
 
 def a_report(owner):
@@ -33,25 +45,38 @@ def a_report(owner):
     return owner.value("SELECT MAX(id) FROM reports")
 
 
-def test_migration_from_filled_version_1_and_2(tmp_path, monkeypatch):
-    for upto in (1, 2):
+def test_migration_from_filled_version_1_and_2(tmp_path, monkeypatch, mongo_client):
+    import sqlite3
+    import uuid
+    from conftest import TEST_MONGO_URL
+    all_migrations = db.migrations()
+    for upto in (1, 2, 3):
         folder = tmp_path / f"m{upto}"
         folder.mkdir()
-        for number, path in db.migration_files()[:upto]:
+        for _number, path in all_migrations[:upto]:
             shutil.copy(path, folder / path.name)
-        data = str(tmp_path / f"d{upto}")
-        with monkeypatch.context() as patch:
-            patch.setattr(db, "MIGRATIONS", folder)
-            db.migrate(data)
-        conn = db.connect(data)
-        conn.execute("INSERT INTO families (name, channel, created_at) VALUES ('F', 'none', 1)")
-        conn.close()
-        db.migrate(data)
-        assert db.schema_version(data) == 3
-        conn = db.connect(data)
-        assert conn.execute("SELECT name FROM families").fetchone()[0] == "F"
-        conn.execute("SELECT * FROM slip_reads")
-        conn.close()
+        db_name = f"sc_t_mig_{upto}_{uuid.uuid4().hex[:10]}"
+        cfg = {"DATA_DIR": str(tmp_path / f"d{upto}"), "MONGO_URL": TEST_MONGO_URL, "MONGO_DB": db_name}
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(db, "MIGRATIONS", folder)
+                db.migrate(cfg)
+                mdb = db.mongo(cfg)
+                assert db.version(mdb) == upto
+            db.migrate(cfg)
+            mdb = db.mongo(cfg)
+            assert db.version(mdb) == db.latest_version()
+            conn = sqlite3.connect(":memory:")
+            try:
+                for _num, path in db.migrations():
+                    conn.executescript(path.read_text(encoding="utf-8"))
+                tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            finally:
+                conn.close()
+            assert "slip_reads" in tables
+            assert not ({"sessions", "attempts", "ai_months"} & tables)
+        finally:
+            mongo_client.drop_database(db_name)
 
 
 def test_consent_is_only_for_the_facts_it_named(owner, store):

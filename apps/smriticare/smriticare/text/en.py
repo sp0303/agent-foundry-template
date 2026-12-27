@@ -34,6 +34,7 @@ TEXT = {
     "nav.reports": "Reports",
     "nav.follow_ups": "Follow-ups",
     "nav.privacy": "Privacy",
+    "footer.maker": "A Sharat Patnayakuni product",
 
     # errors
     "error.summary": "Please check these",

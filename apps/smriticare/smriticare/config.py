@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from .ai import PROVIDERS
+from .text import APP_NAME
 
 # Of the notice wording. Change it with the wording: every family is then asked again.
 NOTICE_VERSION = "1"
@@ -16,6 +17,8 @@ NOTICE_FACTS = ("AI_COMPANY", "AI_COUNTRY", "AI_RETENTION")
 
 DEFAULTS = {
     "DATA_DIR": "./data",
+    "MONGO_URL": "mongodb://127.0.0.1:27017",
+    "MONGO_DB": APP_NAME.lower(),
     "PUBLIC_URL": "http://localhost:8000",
     "PROXY_HOPS": "0",
     "BIND": "127.0.0.1:8000",

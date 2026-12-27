@@ -28,6 +28,7 @@
   {% endif %}
   {% block content %}{% endblock %}
 </main>
+<footer class="maker">{{ t('footer.maker') }}</footer>
 {% if show_nav %}
 {% set area = request.blueprint %}
 {% set tab = 'home' if area == 'home' else ('files' if area in ('people', 'medicines', 'reports', 'questions', 'doctors', 'visits', 'wrapup', 'slip') and request.endpoint not in ('slip.consent', 'slip.off') else 'family') %}

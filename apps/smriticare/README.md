@@ -1,7 +1,7 @@
 # SmritiCare
 
 A family's doctor-visit file: medicines and their history, reports, questions, a one-page
-brief before a visit and a wrap-up after it. Python 3.11+, Flask, SQLite. One server.
+brief before a visit and a wrap-up after it. Python 3.11+, Flask, MongoDB. One server.
 It gives no medical advice. Optionally, AI copies a prescription photo into a draft that a
 person checks line by line.
 
@@ -40,7 +40,9 @@ All are environment variables. An invalid value stops start-up with one line say
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | `./data` (`/data` in Docker) | Database, uploads, backups |
+| `DATA_DIR` | `./data` (`/data` in Docker) | Uploads, temporary files, backups |
+| `MONGO_URL` | `mongodb://127.0.0.1:27017` | MongoDB connection URL (never logged or shown) |
+| `MONGO_DB` | `smriticare` | MongoDB database name |
 | `PUBLIC_URL` | `http://localhost:8000` | The exact address people open, for example `https://example.in/smriticare`. Its path is the URL prefix, `https` turns on secure cookies and HSTS, and invite links are built from it |
 | `PROXY_HOPS` | `0` | Reverse proxies in front (usually 1). **Set it behind a proxy**, or everyone appears to come from one address and shares one log-in throttle |
 | `BIND` | `127.0.0.1:8000` (`0.0.0.0:8000` in Docker) | gunicorn address |
@@ -184,9 +186,10 @@ Run nightly with cron, as the service user. It is safe while the app runs.
 Put it in the service user's crontab (`sudo crontab -u smriticare -e`). Docker:
 `docker exec smriticare flask --app smriticare backup`.
 
-Each backup is `DATA_DIR/backups/smriticare-<time>/`, with a copy of the database and hard
-links to the uploaded files. Links take little space **but share the disk**, so also copy
-the folder, encrypted, to another machine in India. One way, with
+Each backup is `DATA_DIR/backups/smriticare-<time>/`, with `families.jsonl.gz` (schema version,
+family documents without sessions, and the family ID counter) and hard links to the uploaded files.
+Links take little space **but share the disk**, so also copy the folder, encrypted, to another
+machine in India. One way, with
 [age](https://github.com/FiloSottile/age), keeping the same age limit on the other side:
 
 ```bash
@@ -201,9 +204,9 @@ Keep the private key off both servers.
 ### Restore
 
 1. Stop the app.
-2. Move the old `DATA_DIR` aside.
-3. Make a new `DATA_DIR` and **copy** (do not move or link) the backup's `smriticare.db`
-   and `uploads/` into it. Give it to the service user.
+2. Start against an empty MongoDB database and move the old `DATA_DIR` aside.
+3. Run `flask --app smriticare restore /path/to/smriticare-<time>` (or pass `families.jsonl.gz`
+   directly). It refuses to run if the database already contains families.
 4. Run `flask --app smriticare init`.
 5. Run `flask --app smriticare end-sessions`. It logs everybody out and withdraws open
    invites, so that an old session or link cannot come back to life. It also turns photo
@@ -218,15 +221,14 @@ Keep the private key off both servers.
    The request logs show when these happened and for which family number: look for status 303
    on `/family/members/<int:user_id>/remove`, `.../reset-password`, `/family/delete`,
    `/people/<int:person_id>/delete`, `/account/password`, and status 200 on `/recover`. The
-   logs do not say which member was removed: ask the family's owner. To delete a whole family
-   yourself, with SQLite: `PRAGMA foreign_keys=ON; DELETE FROM persons WHERE family_id=N;
-   DELETE FROM families WHERE id=N;` and then run `init`, which removes its files.
+   logs do not say which member was removed: ask the family's owner.
 
 ## Operator commands
 
 ```bash
 flask --app smriticare init                  # create or upgrade the database, tidy up
 flask --app smriticare backup
+flask --app smriticare restore <folder|file> # restore families.jsonl.gz (and uploads) into an empty DB
 flask --app smriticare end-sessions         # after a restore; also turns photo reading off for everyone
 flask --app smriticare check-slips <folder>  # accuracy check for photo reading
 flask --app smriticare reset-owner <login>   # owner lost both password and recovery code

@@ -15,7 +15,7 @@ bp = Blueprint("public", __name__)
 def healthz():
     try:
         data_dir = current_app.config["DATA_DIR"]
-        if db.schema_version(data_dir) != db.code_version():
+        if not db.healthy():
             raise OSError("database not ready")
         probe = os.path.join(data_dir, "tmp", f"health-{secrets.token_hex(8)}")
         with open(probe, "x"):

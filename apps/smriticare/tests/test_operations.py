@@ -1,4 +1,8 @@
 """Restart, init, backup and restore, the operator's report and reset (A11, A18)."""
+import pytest
+import sqlite3
+import gzip
+import json
 import os
 import re
 import shutil
@@ -60,12 +64,19 @@ def test_init_creates_private_directories_and_tidies(tmp_path, make_app, now):
 
 
 def test_backup_then_restore_and_old_backups_pruned(make_app, now, tmp_path):
+    import gzip
     app = make_app()
     owner, person = with_data(app, now)
     data = Path(app.config["DATA_DIR"])
     assert run(app, "backup").exit_code == 0
     first = next((data / "backups").iterdir())
-    assert (first / "smriticare.db").exists()
+    dump_file = first / "families.jsonl.gz"
+    assert dump_file.exists()
+    with gzip.open(dump_file, "rt", encoding="utf-8") as fh:
+        raw = fh.read()
+    lines = [line for line in raw.splitlines() if line.strip()]
+    assert len(lines) >= 2
+    assert "token_hash" not in raw and '"sessions"' not in raw
     linked = next((first / "uploads").rglob("*.pdf"))
     assert linked.read_bytes() == PDF and linked.stat().st_nlink == 2
     assert "smriticare-" in run(app, "backup").output  # a second in the same second gets its own folder
@@ -73,9 +84,10 @@ def test_backup_then_restore_and_old_backups_pruned(make_app, now, tmp_path):
 
     restored = tmp_path / "restored"
     restored.mkdir()
-    shutil.copy(first / "smriticare.db", restored / "smriticare.db")
     shutil.copytree(first / "uploads", restored / "uploads")
     fresh = make_app(DATA_DIR=restored)
+    assert run(fresh, "restore", str(first)).exit_code == 0
+    assert run(fresh, "restore", str(first)).exit_code != 0  # refused when families exist
     assert run(fresh, "init").exit_code == 0
     browser = Browser(fresh)
     browser.login("meera")
@@ -87,26 +99,32 @@ def test_backup_then_restore_and_old_backups_pruned(make_app, now, tmp_path):
     assert len(list((data / "backups").iterdir())) == 1
 
 
-def test_an_upgrade_copies_the_database_first(tmp_path, monkeypatch):
+@pytest.mark.parametrize("with_family", [True, False])
+def test_an_upgrade_copies_the_database_first_and_stops_on_bad_sql(make_app, now, tmp_path, monkeypatch, with_family):
     from smriticare import db
+    app = make_app()
+    if with_family:
+        Browser(app).signup()
     migrations = tmp_path / "migrations"
     shutil.copytree(db.MIGRATIONS, migrations)
     monkeypatch.setattr(db, "MIGRATIONS", migrations)
-    data = tmp_path / "data"
-    db.migrate(str(data))
-    (migrations / "004_more.sql").write_text("BEGIN; CREATE TABLE more (x); PRAGMA user_version = 4; COMMIT;")
-    db.migrate(str(data))
-    assert db.schema_version(str(data)) == 4
-    assert list((data / "backups").glob("pre-3-*.db"))
-    (migrations / "005_bad.sql").write_text("BEGIN; CREATE TABLE half (x); nonsense; COMMIT;")
-    import sqlite3
-    import pytest
+    monkeypatch.setattr(db, "_cached_template", None)
+    mdb = db.mongo(app.config)
+    start = db.version(mdb)
+    (migrations / f"{start + 1:03d}_more.sql").write_text(
+        f"BEGIN; CREATE TABLE more (x); PRAGMA user_version = {start + 1}; COMMIT;")
+    db.migrate(app.config)
+    assert db.version(mdb) == start + 1
+    backups = list((Path(app.config["DATA_DIR"]) / "backups").glob("before-migration-*.jsonl.gz"))
+    assert len(backups) == (1 if with_family else 0)
+    if with_family:
+        assert json.loads(gzip.open(backups[0], "rt").readline()) == {"schema": start}
+    before = list(mdb.families.find())
+    assert all(doc["schema"] == start + 1 and doc["tables"]["more"] == [] for doc in before)
+    (migrations / f"{start + 2:03d}_bad.sql").write_text("BEGIN; CREATE TABLE half (x); nonsense; COMMIT;")
     with pytest.raises(sqlite3.OperationalError):
-        db.migrate(str(data))
-    assert db.schema_version(str(data)) == 4
-    conn = db.connect(str(data))
-    assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='half'").fetchone()
-    conn.close()
+        db.migrate(app.config)
+    assert db.version(mdb) == start + 1 and list(mdb.families.find()) == before
 
 
 def test_reset_owner(make_app, now):

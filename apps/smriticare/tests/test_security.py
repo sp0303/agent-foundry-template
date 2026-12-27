@@ -100,7 +100,7 @@ def test_sessions_end_after_30_idle_days_and_90_in_total(owner, app, now):
 
 
 def test_page_headers(owner, anon):
-    for response in (owner.get("/"), anon.get("/welcome"), anon.get("/nothing-here")):
+    for response in (owner.get("/"), anon.get("/welcome"), owner.get("/nothing-here")):
         headers = response.headers
         assert headers["Cache-Control"] == "private, no-store"
         assert headers["X-Content-Type-Options"] == "nosniff"
@@ -211,15 +211,26 @@ def test_health_check(app, anon):
     assert anon.get("/healthz").get_json() == {"status": "ok"}
 
 
-def test_health_check_fails_without_the_database(app, anon, tmp_path):
-    for path in (tmp_path / "data").glob("smriticare.db*"):
-        path.unlink()
+def test_health_check_fails_without_the_database(app, anon, monkeypatch):
+    from pymongo.errors import PyMongoError
+    from smriticare import db
+
+    def down(*args, **kwargs):
+        raise PyMongoError("database down")
+
+    monkeypatch.setattr(db, "mongo", down)
     assert anon.get("/healthz").status_code == 503
 
 
-def test_app_refuses_to_start_without_init(tmp_path):
-    with pytest.raises(SystemExit, match="init"):
-        create_app({"DATA_DIR": str(tmp_path / "empty")})
+def test_app_refuses_to_start_without_init(tmp_path, mongo_client):
+    import uuid
+    from conftest import TEST_MONGO_URL
+    name = f"sc_t_noinit_{uuid.uuid4().hex[:12]}"
+    try:
+        with pytest.raises(SystemExit, match="init"):
+            create_app({"DATA_DIR": str(tmp_path / "empty"), "MONGO_URL": TEST_MONGO_URL, "MONGO_DB": name})
+    finally:
+        mongo_client.drop_database(name)
 
 
 @pytest.mark.parametrize("name, value", [
@@ -244,3 +255,9 @@ def test_typed_markup_is_shown_as_text(owner, now):
         assert response.status_code == 200, path
         assert "<script>alert" not in response.get_data(as_text=True), path
     assert "{braces}" in owner.page(f"/visits/{visit}/brief")
+
+
+def test_maker_footer_on_every_page_once(owner, anon):
+    line = "A Sharat Patnayakuni product"
+    for response in (anon.get("/welcome"), owner.get("/"), owner.get("/nothing-here")):
+        assert text(response).count(line) == 1

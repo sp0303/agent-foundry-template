@@ -2,9 +2,9 @@
 user's family; every read and write it offers is limited to that family.
 
 Table and column names always come from code, never from a request."""
-import sqlite3
-
 from flask import abort
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from . import clock, db
 from .forms import row_id as parse_id
@@ -22,21 +22,51 @@ class RecordsFull(Exception):
     """The family already holds as many records of one kind as allowed (HTTP 409)."""
 
 
-def count_month(conn: sqlite3.Connection, month: str, limit: int) -> bool:
-    """Inside a transaction: count one read against the service's month, if it has room."""
-    conn.execute("INSERT OR IGNORE INTO ai_months (month, reads) VALUES (?, 0)", (month,))
-    return conn.execute("UPDATE ai_months SET reads=reads+1 WHERE month=? AND reads<?",
-                        (month, limit)).rowcount == 1
+class _MonthFull(Exception):
+    pass
+
+
+def count_month(month: str, limit: int, database=None) -> bool:
+    """Count one read against the service's month atomically, only if below limit."""
+    if limit <= 0:
+        return False
+    database = database if database is not None else db.mongo()
+    col = database["ai_months"]
+    try:
+        doc = col.find_one_and_update(
+            {"_id": month, "reads": {"$lt": limit}},
+            {"$inc": {"reads": 1}},
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+        return doc is not None
+    except DuplicateKeyError:
+        return col.update_one(
+            {"_id": month, "reads": {"$lt": limit}},
+            {"$inc": {"reads": 1}},
+        ).matched_count == 1
+
+
+def refund_month(month: str, database=None) -> None:
+    """Give back one read against the service's month, never going below zero."""
+    database = database if database is not None else db.mongo()
+    database["ai_months"].update_one(
+        {"_id": month, "reads": {"$gt": 0}},
+        {"$inc": {"reads": -1}},
+    )
 
 
 class FamilyStore:
-    def __init__(self, conn: sqlite3.Connection, family_id: int, max_records: int | None = None):
-        self._conn = conn
+    def __init__(self, family_id: int, max_records: int | None = None):
         self.family_id = family_id
         self.max_records = max_records
 
-    def tx(self, mode: str = "IMMEDIATE"):
-        return db.tx(self._conn, mode)
+    @property
+    def _conn(self):
+        return db.get()
+
+    def tx(self, write: bool = True):
+        return db.tx(self.family_id, write=write)
 
     def find(self, table: str, row_id):
         if not parse_id(str(row_id)):
@@ -125,7 +155,7 @@ class FamilyStore:
         self._conn.execute("DELETE FROM families WHERE id=?", (self.family_id,))
 
     def checkpoint(self) -> None:
-        self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        pass
 
     # --- reading a prescription photo -------------------------------------
 
@@ -163,21 +193,30 @@ class FamilyStore:
         "family_limit" | "month_limit",)."""
         today = clock.today()
         day, month = today.isoformat(), today.strftime("%Y-%m")
-        with self.tx():
-            if not self.opted_in(notice):
-                return ("off",)
-            if self.slip_read(report_id) is not None:
-                return ("exists",)
-            used = self.one("SELECT reads FROM ai_family_days WHERE family_id=:fid AND day=:d", {"d": day})
-            if used and used["reads"] >= family_limit:
-                return ("family_limit",)
-            if not count_month(self._conn, month, month_limit):
-                return ("month_limit",)
-            self._conn.execute("INSERT INTO ai_family_days (family_id, day, reads) VALUES (?,?,1) "
-                               "ON CONFLICT (family_id, day) DO UPDATE SET reads=reads+1",
-                               (self.family_id, day))
-            self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND report_id=:r", {"r": report_id})
-            read_id = self.insert("slip_reads", report_id=report_id, status="running", started_at=clock.now())
+        counted = False
+        try:
+            with self.tx():
+                if not self.opted_in(notice):
+                    return ("off",)
+                if self.slip_read(report_id) is not None:
+                    return ("exists",)
+                used = self.one("SELECT reads FROM ai_family_days WHERE family_id=:fid AND day=:d", {"d": day})
+                if used and used["reads"] >= family_limit:
+                    return ("family_limit",)
+                self._conn.execute("INSERT INTO ai_family_days (family_id, day, reads) VALUES (?,?,1) "
+                                   "ON CONFLICT (family_id, day) DO UPDATE SET reads=reads+1",
+                                   (self.family_id, day))
+                self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND report_id=:r", {"r": report_id})
+                read_id = self.insert("slip_reads", report_id=report_id, status="running", started_at=clock.now())
+                if not count_month(month, month_limit):
+                    raise _MonthFull()
+                counted = True
+        except _MonthFull:
+            return ("month_limit",)
+        except BaseException:
+            if counted:
+                refund_month(month)
+            raise
         return ("run", read_id, day, month)
 
     def finish_read(self, read_id: int, draft: str) -> bool:
@@ -193,9 +232,12 @@ class FamilyStore:
             self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND id=:i AND status='running'",
                          {"i": read_id})
             if refund:
-                self._conn.execute("UPDATE ai_family_days SET reads=reads-1 WHERE family_id=? AND day=?",
-                                   (self.family_id, refund[0]))
-                self._conn.execute("UPDATE ai_months SET reads=reads-1 WHERE month=?", (refund[1],))
+                self._conn.execute(
+                    "UPDATE ai_family_days SET reads=reads-1 WHERE family_id=? AND day=? AND reads>0",
+                    (self.family_id, refund[0]),
+                )
+        if refund:
+            refund_month(refund[1])
 
     def take_draft(self, report_id: int, read_id: int) -> bool:
         """Inside a transaction: remove the draft a confirm form was made from."""

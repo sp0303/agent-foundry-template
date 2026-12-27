@@ -28,14 +28,14 @@ def run(app, *args):
 def test_clean_up_drops_old_drafts_dead_reads_and_old_counts(ai_app, now):
     owner = with_a_draft(ai_app)
     data_dir = ai_app.config["DATA_DIR"]
-    clean_up(data_dir, 30)
+    clean_up(ai_app.config, 30)
     assert owner.value("SELECT COUNT(*) FROM slip_reads") == 1
     now.advance(days=8)
-    clean_up(data_dir, 30)
+    clean_up(ai_app.config, 30)
     assert owner.value("SELECT COUNT(*) FROM slip_reads") == 0
     assert owner.value("SELECT COUNT(*) FROM ai_family_days") == 1
     now.advance(days=30)
-    clean_up(data_dir, 30)
+    clean_up(ai_app.config, 30)
     assert owner.value("SELECT COUNT(*) FROM ai_family_days") == 0
     assert owner.value("SELECT reads FROM ai_months") == 1
 

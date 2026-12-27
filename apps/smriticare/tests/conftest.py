@@ -1,14 +1,21 @@
-"""A temporary DATA_DIR, a controllable clock and a client that drives the app over HTTP.
-All data is made up."""
+"""A temporary DATA_DIR, a MongoDB database per data folder, a controllable clock and a
+client that drives the app over HTTP. All data is made up."""
+import hashlib
 import io
 import os
 import re
+import sqlite3
 import sys
+import uuid
+from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from PIL import Image
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -17,6 +24,30 @@ from smriticare import clock, create_app, db  # noqa: E402
 IST = ZoneInfo("Asia/Kolkata")
 PASSWORD = "a long test password"
 PDF = b"%PDF-1.4\n% made-up test file\n"
+TEST_MONGO_URL = os.environ.get("TEST_MONGO_URL", "mongodb://127.0.0.1:27117")
+_SHARED_CLIENT = None
+
+
+def mongo_client_shared():
+    global _SHARED_CLIENT
+    if _SHARED_CLIENT is None:
+        _SHARED_CLIENT = MongoClient(
+            TEST_MONGO_URL,
+            serverSelectionTimeoutMS=5000,
+            w=1,
+            journal=True,
+        )
+    return _SHARED_CLIENT
+
+
+@pytest.fixture(scope="session")
+def mongo_client():
+    client = mongo_client_shared()
+    try:
+        client.admin.command("ping")
+    except PyMongoError as exc:
+        pytest.fail(f"MongoDB did not answer at {TEST_MONGO_URL}: {exc}")
+    return client
 
 
 def picture(kind: str, size=(64, 48), colour="white", **options) -> bytes:
@@ -56,20 +87,38 @@ def now(monkeypatch):
 
 
 @pytest.fixture
-def make_app(tmp_path, now, monkeypatch):
+def make_app(tmp_path, now, monkeypatch, mongo_client):
     for name in list(os.environ):
         if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ") \
-                or name.startswith("AI_"):
+                or name.startswith(("AI_", "MONGO_")):
             monkeypatch.delenv(name)
+
+    run = uuid.uuid4().hex[:12]
+    used = set()
+
+    def db_name(data_dir):
+        digest = hashlib.sha256(os.path.abspath(data_dir).encode("utf-8")).hexdigest()[:12]
+        return f"sc_t_{run}_{digest}"[:63]
 
     def build(**config):
         data_dir = str(config.pop("DATA_DIR", tmp_path / "data"))
-        db.migrate(data_dir)
-        app = create_app({"DATA_DIR": data_dir, "PASSWORD_METHOD": "pbkdf2:sha256:1", "MIN_FREE_MB": 0,
-                          "TESTING": True, **config})
-        return app
+        name = config.pop("MONGO_DB", db_name(data_dir))
+        used.add(name)
+        cfg = {
+            "DATA_DIR": data_dir,
+            "MONGO_URL": TEST_MONGO_URL,
+            "MONGO_DB": name,
+            "PASSWORD_METHOD": "pbkdf2:sha256:1",
+            "MIN_FREE_MB": 0,
+            "TESTING": True,
+            **config,
+        }
+        db.migrate(cfg)
+        return create_app(cfg)
 
-    return build
+    yield build
+    for name in used:
+        mongo_client.drop_database(name)
 
 
 # The made-up adapter, on your own computer: for every test that reads a slip.
@@ -86,6 +135,200 @@ def ai_app(make_app):
     return make_app(**FAKE)
 
 
+def _build_schema_without_triggers(conn):
+    for _num, file in db.migrations():
+        conn.executescript(file.read_text(encoding="utf-8"))
+    triggers = [
+        (name, sql)
+        for name, sql in conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL"
+        ).fetchall()
+    ]
+    for name, _sql in triggers:
+        conn.execute(f"DROP TRIGGER IF EXISTS {name}")
+    # Plain helper tables standing in for MongoDB collections.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS sessions ("
+        "token_hash TEXT PRIMARY KEY, user_id INTEGER, family_id INTEGER, csrf_token TEXT, "
+        "flash TEXT, created_at INTEGER, last_seen_at INTEGER)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, at INTEGER NOT NULL)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS ai_months (month TEXT PRIMARY KEY, reads INTEGER NOT NULL)"
+    )
+    return [sql for _name, sql in triggers]
+
+
+@contextmanager
+def whole(app, write=False):
+    """One in-memory sqlite3 connection with the full schema, all families, sessions,
+    attempts and ai_months. With write=True, saves changes back to MongoDB."""
+    mdb = db.mongo(app.config)
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        triggers = _build_schema_without_triggers(conn)
+        conn.execute("PRAGMA foreign_keys=OFF")
+
+        orig_docs = {doc["_id"]: doc for doc in mdb.families.find({})}
+        family_tables = [
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' "
+                "AND name NOT IN ('sessions', 'attempts', 'ai_months')"
+            ).fetchall()
+        ]
+        auto_tables = [
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name != 'families' AND name NOT LIKE 'sqlite_%' "
+                "AND sql LIKE '%AUTOINCREMENT%'"
+            ).fetchall()
+        ]
+        max_seq = {}
+        for fid in sorted(orig_docs):
+            doc = orig_docs[fid]
+            tables = doc.get("tables", {})
+            for table in family_tables:
+                for row in tables.get(table, []):
+                    cols = list(row.keys())
+                    marks = ",".join("?" * len(cols))
+                    conn.execute(
+                        f"INSERT INTO {table}({','.join(cols)}) VALUES ({marks})",
+                        tuple(row[c] for c in cols),
+                    )
+            for name, val in doc.get("seq", {}).items():
+                if val > max_seq.get(name, 0):
+                    max_seq[name] = val
+
+        # Populate sqlite_sequence so AUTOINCREMENT matches MongoDB docs.
+        has_seq = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+        ).fetchone()
+        if has_seq and max_seq:
+            conn.execute("DELETE FROM sqlite_sequence")
+            for name, val in max_seq.items():
+                conn.execute("INSERT INTO sqlite_sequence(name, seq) VALUES (?, ?)", (name, val))
+
+        orig_sessions = {d["_id"]: d for d in mdb.sessions.find({})}
+        for token_hash, s in orig_sessions.items():
+            conn.execute(
+                "INSERT INTO sessions(token_hash, user_id, family_id, csrf_token, flash, created_at, last_seen_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (token_hash, s["user_id"], s["family_id"], s["csrf_token"], s.get("flash"),
+                 s["created_at"], s["last_seen_at"]),
+            )
+
+        orig_attempts = []
+        for t in mdb.throttle.find({}):
+            for hit in t.get("hits", []):
+                orig_attempts.append((t["_id"], hit["at"]))
+                conn.execute("INSERT INTO attempts(key, at) VALUES (?, ?)", (t["_id"], hit["at"]))
+
+        orig_months = {d["_id"]: d["reads"] for d in mdb.ai_months.find({})}
+        for month, reads in orig_months.items():
+            conn.execute("INSERT INTO ai_months(month, reads) VALUES (?, ?)", (month, reads))
+
+        for sql in triggers:
+            conn.execute(sql)
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA recursive_triggers=ON")
+
+        yield conn
+
+        if write:
+            def collect(fid):
+                new_tables = {}
+                for table in family_tables:
+                    if table == "families":
+                        rows = conn.execute("SELECT * FROM families WHERE id=?", (fid,)).fetchall()
+                    else:
+                        rows = conn.execute(
+                            f"SELECT * FROM {table} WHERE family_id=? ORDER BY rowid", (fid,)
+                        ).fetchall()
+                    new_tables[table] = [dict(r) for r in rows]
+                return new_tables
+
+            current_fids = {r[0] for r in conn.execute("SELECT id FROM families").fetchall()}
+            for fid, doc in orig_docs.items():
+                if fid not in current_fids:
+                    mdb.families.delete_one({"_id": fid})
+                    mdb.sessions.delete_many({"family_id": fid})
+                    continue
+                new_tables = collect(fid)
+                new_seq = dict(doc.get("seq", {}))
+                for table in family_tables:
+                    if table in new_seq or table in auto_tables:
+                        vals = [r["id"] for r in new_tables[table] if "id" in r and r["id"] is not None]
+                        if vals:
+                            new_seq[table] = max(new_seq.get(table, 0), max(vals))
+                if new_tables != doc.get("tables", {}) or new_seq != doc.get("seq", {}):
+                    mdb.families.replace_one({"_id": fid}, {
+                        "_id": fid,
+                        "rev": doc["rev"] + 1,
+                        "schema": doc["schema"],
+                        "tables": new_tables,
+                        "seq": new_seq,
+                    })
+
+            for fid in current_fids - set(orig_docs):
+                new_tables = collect(fid)
+                new_seq = {}
+                for table in auto_tables:
+                    if table in new_tables:
+                        vals = [r["id"] for r in new_tables[table] if "id" in r and r["id"] is not None]
+                        new_seq[table] = max(vals, default=fid * 1_000_000)
+                mdb.families.insert_one({
+                    "_id": fid,
+                    "rev": 1,
+                    "schema": db.latest_version(),
+                    "tables": new_tables,
+                    "seq": new_seq,
+                })
+
+            cur_sessions = {}
+            for r in conn.execute("SELECT * FROM sessions").fetchall():
+                d = dict(r)
+                tid = d.pop("token_hash")
+                cur_sessions[tid] = {"_id": tid, **d}
+            for tid in set(orig_sessions) - set(cur_sessions):
+                mdb.sessions.delete_one({"_id": tid})
+            for tid, doc in cur_sessions.items():
+                if orig_sessions.get(tid) != doc:
+                    mdb.sessions.replace_one({"_id": tid}, doc, upsert=True)
+
+            cur_attempts = [(r[0], r[1]) for r in conn.execute("SELECT key, at FROM attempts").fetchall()]
+            if Counter(cur_attempts) != Counter(orig_attempts):
+                by_key = {}
+                for key, at in cur_attempts:
+                    by_key.setdefault(key, []).append(at)
+                orig_keys = {k for k, _ in orig_attempts}
+                for key in orig_keys - set(by_key):
+                    mdb.throttle.delete_one({"_id": key})
+                for key, ats in by_key.items():
+                    orig_ats = [a for k, a in orig_attempts if k == key]
+                    if Counter(ats) != Counter(orig_ats):
+                        hits = [{"id": i + 1, "at": at} for i, at in enumerate(ats)]
+                        mdb.throttle.replace_one(
+                            {"_id": key},
+                            {"_id": key, "hits": hits, "last": len(hits)},
+                            upsert=True,
+                        )
+
+            cur_months = {r[0]: r[1] for r in conn.execute("SELECT month, reads FROM ai_months").fetchall()}
+            for month in set(orig_months) - set(cur_months):
+                mdb.ai_months.delete_one({"_id": month})
+            for month, reads in cur_months.items():
+                if orig_months.get(month) != reads:
+                    mdb.ai_months.replace_one({"_id": month}, {"_id": month, "reads": reads}, upsert=True)
+    finally:
+        conn.close()
+
+
 class Browser:
     """One person's browser."""
 
@@ -95,15 +338,18 @@ class Browser:
 
     # --- plumbing ---
     def sql(self, query, *params):
-        conn = db.connect(self.app.config["DATA_DIR"])
-        try:
+        with whole(self.app) as conn:
             return conn.execute(query, params).fetchall()
-        finally:
-            conn.close()
 
     def value(self, query, *params):
         rows = self.sql(query, *params)
         return rows[0][0] if rows else None
+
+    def newest(self, table):
+        """The newest row of the signed-in family. Ids of different families do not follow each other."""
+        from smriticare.auth import digest
+        return self.value(f"SELECT MAX(id) FROM {table} WHERE family_id="
+                          "(SELECT family_id FROM sessions WHERE token_hash=?)", digest(self.cookie("smriticare_session")))
 
     def cookie(self, name):
         for cookie in self.http._cookies.values():
@@ -176,11 +422,11 @@ class Browser:
     def add_person(self, name="Savitri", **fields):
         self.ok("/people/new", {"name": name, "adult": "1", "consent_basis": "patient_agreed",
                                 "form_key": os.urandom(16).hex(), **fields})
-        return self.value("SELECT MAX(id) FROM persons")
+        return self.newest("persons")
 
     def add_medicine(self, person, name="Metformin", **fields):
         self.ok(f"/people/{person}/medicines/new", {"name": name, "form_key": os.urandom(16).hex(), **fields})
-        return self.value("SELECT MAX(id) FROM medicines")
+        return self.newest("medicines")
 
     def add_visit(self, person, date, doctor="Dr Sudha Menon", **fields):
         response = self.ok(f"/people/{person}/visits/new", {
@@ -212,19 +458,19 @@ class Browser:
 
     def upload_slip(self, person, content=JPG, title="Prescription slip", date=None, **fields):
         self.upload(person, content=content, title=title, date=date, kind="prescription", **fields)
-        return self.value("SELECT MAX(id) FROM reports")
+        return self.newest("reports")
 
     def read_slip(self, report):
         return self.ok(f"/reports/{report}/read")
 
     def add_question(self, person, question="Why are the feet swelling?"):
         self.ok(f"/people/{person}/questions", {"text": question, "form_key": os.urandom(16).hex()})
-        return self.value("SELECT MAX(id) FROM questions")
+        return self.newest("questions")
 
     def add_follow_up(self, person, task="Book eye check", due=None, who="Rohan"):
         self.ok(f"/people/{person}/follow-ups", {"task": task, "due_date": due, "owner_name": who,
                                                  "form_key": os.urandom(16).hex()})
-        return self.value("SELECT MAX(id) FROM follow_ups")
+        return self.newest("follow_ups")
 
     def invite(self):
         response = self.post("/family/invites")

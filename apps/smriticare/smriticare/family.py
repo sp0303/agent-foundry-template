@@ -11,7 +11,7 @@ import zipfile
 
 from flask import Blueprint, abort, current_app, g, render_template, request, send_file, url_for
 
-from . import auth, clock, files
+from . import auth, clock, db, files
 from .forms import Form, clean
 from .people import person_count, plan_limits
 from .text import t
@@ -93,7 +93,8 @@ def remove(user_id):
     member = _member(user_id)
     if request.method == "POST":
         with g.store.tx():
-            g.store.delete("users", user_id)  # their sessions go with them
+            auth.end_user_sessions(user_id, g.store.family_id)
+            g.store.delete("users", user_id)
         return saved("flash.member_removed", "family.index")
     return page("member_remove.html", member=member)
 
@@ -136,7 +137,7 @@ class NoRoom(Exception):
 
 def write_export(path: str) -> None:
     data_dir = current_app.config["DATA_DIR"]
-    with g.store.tx("DEFERRED"):  # one consistent view of the database
+    with g.store.tx(write=False):  # one consistent view of the database
         data = {table: _rows(table) for table in EXPORT_TABLES}
         columns = {table: list(rows[0]) if rows else [] for table, rows in data.items()}
     # Rows appear twice (JSON and CSV); files hardly compress.

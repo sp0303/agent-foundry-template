@@ -18,15 +18,14 @@ a breached-password check, offline use.
 phone browser --HTTPS--> reverse proxy (TLS) --HTTP--> gunicorn (2 workers x 4 threads, gthread)
                                                          Flask app "smriticare"
                                                            before_request: session, access, CSRF
-                                                           route modules -> store.py -> SQLite
+                                                           route modules -> store.py -> db.py (MongoDB + in-memory SQLite)
                                                                          -> files.py -> uploads/
-operator / cron --> flask --app smriticare init | backup | reset-owner | report
+operator / cron --> flask --app smriticare init | backup | restore | reset-owner | report
 ```
 
-One host, one `DATA_DIR`:
+One host, one MongoDB database (`MONGO_URL`, `MONGO_DB`), and one `DATA_DIR`:
 
 ```
-DATA_DIR/smriticare.db (+ -wal, -shm)
 DATA_DIR/uploads/<family_id>/<32 hex>.<pdf|jpg|png>    files are never overwritten
 DATA_DIR/tmp/                                          uploads and exports in progress
 DATA_DIR/backups/
@@ -34,6 +33,25 @@ DATA_DIR/locks/                                        one export lock per famil
 ```
 
 ## 3. Data
+
+Storage is MongoDB (single server, no multi-document transactions). One document per family in the
+`families` collection holds all of that family's relational rows (`_id`, `rev`, `schema`, `tables`,
+`seq`, `lease`). Each request loads the family document into an in-memory SQLite database with the
+full relational schema (`query_only=ON` outside writes), so SQL checks and foreign keys stay intact.
+Writes run inside a short leased `db.tx(...)` and save back as one replacement of the document.
+SQLite never touches disk.
+
+MongoDB collections:
+- `families`: `{_id: int, rev, schema, tables: {name: [row, ...]}, seq: {name: int}, lease: {token, until}}`.
+  Unique indexes on `tables.users.login_name` and `tables.invites.token_hash` (partial, only where present).
+- `sessions`: `_id` = `token_hash`, `user_id`, `family_id`, `csrf_token`, `flash`, `created_at`, `last_seen_at`.
+  Indexes on `user_id` and `family_id`.
+- `throttle`: `{_id: key, hits: [{id, at}], last}` (atomic updates per key).
+- `ai_months`: `{_id: month, reads}` (atomic increment below limit).
+- `meta`: `{_id: "schema", version}` and `{_id: "family_id", value}`.
+
+Ids of every `AUTOINCREMENT` table except `families` start at `family_id * 1_000_000`. Migration
+`004_mongo.sql` drops `sessions`, `attempts`, and `ai_months` from the SQLite schema (`user_version = 4`).
 
 Instants are INTEGER UTC epoch seconds (`*_at`). Calendar dates are local `YYYY-MM-DD` (`*_date`), times
 local `HH:MM`. Quantities are INTEGER thousandths (`*_milli`; half a tablet = 500), so no float rounding
