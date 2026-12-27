@@ -1,0 +1,162 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set hide_nav = true %}
+{% block title %}After the visit{% endblock %}
+{% block back %}{{ m.back('visit.html', 'Back to visit') }}{% endblock %}
+{% block content %}
+<p class="sub">Savitri Kulkarni, Dr Sudha Menon, 13 Jan 2027</p>
+
+<section class="slip">
+  <h1>Photo saved. You can go now.</h1>
+  <ul class="items">
+    <li><a href="slip.html">Prescription, 13 Jan 2027</a> <span class="sub">3 medicines found. <a href="slip.html">Check the slip</a></span></li>
+  </ul>
+  <form method="post" action="wrapup.html">
+    <div class="picker">
+      <label class="pick pick-camera again">
+        <span>Take another photo</span>
+        <input id="f-photo" type="file" name="photo" accept="image/jpeg,image/png" capture="environment">
+      </label>
+      <label class="pick pick-file">
+        <span>Choose a file</span>
+        <input id="f-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf">
+      </label>
+      <p class="chosen"></p>
+      {{ m.submit('Save photo', 'btn-main') }}
+      <p class="status" role="status"></p>
+    </div>
+  </form>
+  <p class="hint">Weak signal? Take it with your phone's camera and add it here later.</p>
+</section>
+
+<h2>Add details when you have time</h2>
+
+<details class="slip part" id="said">
+  <summary>
+    <span class="tile">{{ m.icon('message-square') }}</span>
+    <span class="row-body">
+      <span class="row-title">What the doctor said</span>
+      <span class="row-line">Not added yet</span>
+    </span>
+  </summary>
+  <form method="post" action="wrapup.html">
+    {{ m.textarea('said', 'What the doctor said', '', rows=6) }}
+    {{ m.submit('Save', 'btn-main') }}
+  </form>
+</details>
+
+<details class="slip part" id="medicines" open>
+  <summary>
+    <span class="tile">{{ m.icon('pill') }}</span>
+    <span class="row-body">
+      <span class="row-title">Medicine changes</span>
+      <span class="row-line">1 change</span>
+    </span>
+  </summary>
+  <ul class="changes">
+    {{ m.change('Changed', 'Amlodipine 5 mg to 10 mg', '') }}
+  </ul>
+  <form method="post" action="wrapup.html">
+    <fieldset class="field" id="f-changed_any">
+      <legend>Did any medicine change?</legend>
+      {{ m.tick('changed_any', 'No changes', checked=false, type='radio', value='no') }}
+      {{ m.tick('changed_any', 'Yes', checked=true, type='radio', value='yes') }}
+    </fieldset>
+    <div class="if-yes">
+      <fieldset class="repeat med-choice">
+        <legend>Metformin 500 mg {{ m.strip(d.metformin.cells) }}</legend>
+        <div class="choices">
+          {{ m.tick('med-1-action', 'Same', checked=true, type='radio', value='same') }}
+          {{ m.tick('med-1-action', 'Changed', checked=false, type='radio', value='changed') }}
+          {{ m.tick('med-1-action', 'Stopped', checked=false, type='radio', value='stopped') }}
+        </div>
+      </fieldset>
+
+      <fieldset class="repeat med-choice">
+        <legend>Amlodipine 5 mg {{ m.strip(d.amlodipine.cells) }}</legend>
+        <div class="choices">
+          {{ m.tick('med-2-action', 'Same', checked=false, type='radio', value='same') }}
+          {{ m.tick('med-2-action', 'Changed', checked=true, type='radio', value='changed') }}
+          {{ m.tick('med-2-action', 'Stopped', checked=false, type='radio', value='stopped') }}
+        </div>
+        <div class="if-changed">
+          {{ m.dose_fields('med-2-', none, '10 mg', ('0', '0', '1')) }}
+        </div>
+        <div class="if-not-same">
+          {{ m.field('med-2-reason', 'Reason', 'BP still high', optional=true) }}
+        </div>
+      </fieldset>
+
+      <fieldset class="repeat med-choice">
+        <legend>Atorvastatin 10 mg {{ m.strip(d.atorvastatin.cells) }}</legend>
+        <div class="choices">
+          {{ m.tick('med-3-action', 'Same', checked=true, type='radio', value='same') }}
+          {{ m.tick('med-3-action', 'Changed', checked=false, type='radio', value='changed') }}
+          {{ m.tick('med-3-action', 'Stopped', checked=false, type='radio', value='stopped') }}
+        </div>
+      </fieldset>
+
+      <h3>Add a new medicine</h3>
+      <details class="repeat" open>
+        <summary>New medicine 1</summary>
+        {{ m.dose_fields('new-0-', '', '') }}
+        {{ m.field('new-0-purpose', 'What it is for', '', optional=true) }}
+      </details>
+    </div>
+    {{ m.submit('Save medicine changes', 'btn-main') }}
+  </form>
+</details>
+
+<details class="slip part" id="answers">
+  <summary>
+    <span class="tile">{{ m.icon('circle-question-mark') }}</span>
+    <span class="row-body">
+      <span class="row-title">Answers to our questions</span>
+      <span class="row-line">Not added yet</span>
+    </span>
+  </summary>
+  <form method="post" action="wrapup.html">
+    <p class="hint">Leave empty to ask next time.</p>
+    {{ m.textarea('answer-1', 'Why are her feet swelling, and does it need a test?', '', rows=2) }}
+    {{ m.textarea('answer-2', 'What should we do at home if her sugar goes low again?', '', rows=2) }}
+    {{ m.submit('Save answers', 'btn-main') }}
+  </form>
+</details>
+
+<details class="slip part" id="follow-ups">
+  <summary>
+    <span class="tile">{{ m.icon('clipboard-list') }}</span>
+    <span class="row-body">
+      <span class="row-title">What to do next</span>
+      <span class="row-line">Not added yet</span>
+    </span>
+  </summary>
+  <form method="post" action="wrapup.html">
+    <fieldset class="repeat">
+      <legend>Follow-up 1</legend>
+      {{ m.field('fu-0-task', 'What needs doing', '') }}
+      {{ m.field('fu-0-who', 'Who will do it', 'Meera') }}
+      {{ m.field('fu-0-due', 'By when', '', type='date') }}
+    </fieldset>
+    {{ m.submit('Save what to do next', 'btn-main') }}
+  </form>
+</details>
+
+<section class="slip" aria-labelledby="for-next" id="next">
+  <h2 id="for-next">For next time</h2>
+  <form method="post" action="wrapup.html">
+    <fieldset>
+      <legend>When is the next visit? <span class="opt">(optional)</span></legend>
+      {{ m.field('next_date', 'Date', '', type='date') }}
+      {{ m.field('next_time', 'Time', '', type='time') }}
+      {{ m.field('next_doctor', 'Doctor', 'Dr Sudha Menon') }}
+    </fieldset>
+    {{ m.textarea('next_question', 'Question to ask next time', '', optional=true, rows=2) }}
+    {{ m.submit('Save for next time', 'btn-second') }}
+  </form>
+</section>
+
+<p class="notice notice-ok">Saved. Everyone in the family can see this.</p>
+{{ m.copy_box('summary-text', "Savitri Kulkarni, visit with Dr Sudha Menon, 13 Jan 2027\n- Changed: Amlodipine 5 mg to 10 mg (BP still high)") }}
+{% endblock %}

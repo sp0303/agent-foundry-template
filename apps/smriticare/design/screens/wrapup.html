@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After the visit - SmritiCare</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="no-nav has-back">
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M12 3v6" /> <path d="M16 17a4 4 0 0 0-8 0" /> <path d="m19.07 9.93-1.41 1.41" /> <path d="M2 17h2" /> <path d="M20 17h2" /> <path d="M22 21H2" /> <path d="m4.93 9.93 1.41 1.41" /> <path d="m9 6 3-3 3 3" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7" /> <path d="m8.5 8.5 7 7" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+<symbol id="i-message-square" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="cover">
+  <a class="wordmark" href="home.html"><svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg><span>SmritiCare</span></a>
+</header>
+<main id="main" class="wrap">
+<div class="page-top"><a class="back" href="visit.html"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg><span>Back to visit</span></a></div><p class="sub">Savitri Kulkarni, Dr Sudha Menon, 13 Jan 2027</p>
+<section class="slip">
+  <h1>Photo saved. You can go now.</h1>
+  <ul class="items">
+    <li><a href="slip.html">Prescription, 13 Jan 2027</a> <span class="sub">3 medicines found. <a href="slip.html">Check the slip</a></span></li>
+  </ul>
+  <form method="post" action="wrapup.html">
+    <div class="picker">
+      <label class="pick pick-camera again">
+        <span>Take another photo</span>
+        <input id="f-photo" type="file" name="photo" accept="image/jpeg,image/png" capture="environment">
+      </label>
+      <label class="pick pick-file">
+        <span>Choose a file</span>
+        <input id="f-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf">
+      </label>
+      <p class="chosen"></p>
+      <button class="btn btn-main" type="submit"><span>Save photo</span></button>
+      <p class="status" role="status"></p>
+    </div>
+  </form>
+  <p class="hint">Weak signal? Take it with your phone's camera and add it here later.</p>
+</section>
+<h2>Add details when you have time</h2>
+<details class="slip part" id="said">
+  <summary>
+    <span class="tile"><svg class="i" aria-hidden="true"><use href="#i-message-square"/></svg></span>
+    <span class="row-body">
+      <span class="row-title">What the doctor said</span>
+      <span class="row-line">Not added yet</span>
+    </span>
+  </summary>
+  <form method="post" action="wrapup.html">
+    <div class="field">
+  <label for="f-said">What the doctor said</label>
+  <textarea id="f-said" name="said" rows="6"></textarea>
+</div>
+    <button class="btn btn-main" type="submit"><span>Save</span></button>
+  </form>
+</details>
+<details class="slip part" id="medicines" open>
+  <summary>
+    <span class="tile"><svg class="i" aria-hidden="true"><use href="#i-pill"/></svg></span>
+    <span class="row-body">
+      <span class="row-title">Medicine changes</span>
+      <span class="row-line">1 change</span>
+    </span>
+  </summary>
+  <ul class="changes">
+    <li><b class="tag">Changed</b> <span class="what">Amlodipine 5 mg to 10 mg</span> <span class="sub"></span></li>
+  </ul>
+  <form method="post" action="wrapup.html">
+    <fieldset class="field" id="f-changed_any">
+      <legend>Did any medicine change?</legend>
+      <label class="tick"><input type="radio" name="changed_any" value="no"> <span>No changes</span></label>
+      <label class="tick"><input type="radio" name="changed_any" value="yes" checked> <span>Yes</span></label>
+    </fieldset>
+    <div class="if-yes">
+      <fieldset class="repeat med-choice">
+        <legend>Metformin 500 mg <span class="strip">
+  <span class="cell cell-am"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value">1</span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">1</span></span>
+</span>
+</legend>
+        <div class="choices">
+          <label class="tick"><input type="radio" name="med-1-action" value="same" checked> <span>Same</span></label>
+          <label class="tick"><input type="radio" name="med-1-action" value="changed"> <span>Changed</span></label>
+          <label class="tick"><input type="radio" name="med-1-action" value="stopped"> <span>Stopped</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="repeat med-choice">
+        <legend>Amlodipine 5 mg <span class="strip">
+  <span class="cell cell-am is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">1</span></span>
+</span>
+</legend>
+        <div class="choices">
+          <label class="tick"><input type="radio" name="med-2-action" value="same"> <span>Same</span></label>
+          <label class="tick"><input type="radio" name="med-2-action" value="changed" checked> <span>Changed</span></label>
+          <label class="tick"><input type="radio" name="med-2-action" value="stopped"> <span>Stopped</span></label>
+        </div>
+        <div class="if-changed">
+          <div data-dose class="dose-entry">
+  <div class="name-strength">
+    <div class="field strength"><label for="f-med-2-strength">Strength</label><input id="f-med-2-strength" name="med-2-strength" type="text" value="10 mg" placeholder="500 mg"></div>
+  </div>
+  <fieldset>
+    <legend class="steps-title">When it is taken <span class="opt">(optional)</span></legend>
+    <div class="steps">
+      <div class="step step-morning">
+  <label for="f-med-2-morning"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-med-2-morning" aria-label="Less, Morning"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-med-2-morning" name="med-2-morning" type="text" inputmode="decimal" maxlength="6" value="0" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-med-2-morning" aria-label="More, Morning"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-afternoon">
+  <label for="f-med-2-afternoon"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-med-2-afternoon" aria-label="Less, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-med-2-afternoon" name="med-2-afternoon" type="text" inputmode="decimal" maxlength="6" value="0" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-med-2-afternoon" aria-label="More, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-night">
+  <label for="f-med-2-night"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-med-2-night" aria-label="Less, Night"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-med-2-night" name="med-2-night" type="text" inputmode="decimal" maxlength="6" value="1" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-med-2-night" aria-label="More, Night"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+    </div>
+  </fieldset>
+  <details class="more">
+    <summary class="quiet">Not a daily pattern?</summary>
+    <div class="field">
+  <label for="f-med-2-other">Other</label>
+  <p class="hint" id="h-med-2-other">Use this instead of the boxes, for example: If needed.</p>
+  <input id="f-med-2-other" name="med-2-other" type="text" value="" aria-describedby="h-med-2-other">
+</div>
+    <div class="field">
+  <label for="f-med-2-units">Units per day <span class="opt">(optional)</span></label>
+  <p class="hint" id="h-med-2-units">Filled from the boxes above.</p>
+  <input id="f-med-2-units" name="med-2-units" type="text" value="" aria-describedby="h-med-2-units">
+</div>
+  </details>
+</div>
+        </div>
+        <div class="if-not-same">
+          <div class="field">
+  <label for="f-med-2-reason">Reason <span class="opt">(optional)</span></label>
+  <input id="f-med-2-reason" name="med-2-reason" type="text" value="BP still high">
+</div>
+        </div>
+      </fieldset>
+      <fieldset class="repeat med-choice">
+        <legend>Atorvastatin 10 mg <span class="strip">
+  <span class="cell cell-am is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">1</span></span>
+</span>
+</legend>
+        <div class="choices">
+          <label class="tick"><input type="radio" name="med-3-action" value="same" checked> <span>Same</span></label>
+          <label class="tick"><input type="radio" name="med-3-action" value="changed"> <span>Changed</span></label>
+          <label class="tick"><input type="radio" name="med-3-action" value="stopped"> <span>Stopped</span></label>
+        </div>
+      </fieldset>
+      <h3>Add a new medicine</h3>
+      <details class="repeat" open>
+        <summary>New medicine 1</summary>
+        <div data-dose class="dose-entry">
+  <div class="name-strength">
+<div class="field">
+  <label for="f-new-0-name">Name of medicine</label>
+  <input id="f-new-0-name" name="new-0-name" type="text" value="">
+</div>
+    <div class="field strength"><label for="f-new-0-strength">Strength</label><input id="f-new-0-strength" name="new-0-strength" type="text" value="" placeholder="500 mg"></div>
+  </div>
+  <fieldset>
+    <legend class="steps-title">When it is taken <span class="opt">(optional)</span></legend>
+    <div class="steps">
+      <div class="step step-morning">
+  <label for="f-new-0-morning"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-new-0-morning" aria-label="Less, Morning"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-new-0-morning" name="new-0-morning" type="text" inputmode="decimal" maxlength="6" value="" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-new-0-morning" aria-label="More, Morning"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-afternoon">
+  <label for="f-new-0-afternoon"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-new-0-afternoon" aria-label="Less, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-new-0-afternoon" name="new-0-afternoon" type="text" inputmode="decimal" maxlength="6" value="" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-new-0-afternoon" aria-label="More, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-night">
+  <label for="f-new-0-night"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-new-0-night" aria-label="Less, Night"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-new-0-night" name="new-0-night" type="text" inputmode="decimal" maxlength="6" value="" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-new-0-night" aria-label="More, Night"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+    </div>
+  </fieldset>
+  <details class="more">
+    <summary class="quiet">Not a daily pattern?</summary>
+    <div class="field">
+  <label for="f-new-0-other">Other</label>
+  <p class="hint" id="h-new-0-other">Use this instead of the boxes, for example: If needed.</p>
+  <input id="f-new-0-other" name="new-0-other" type="text" value="" aria-describedby="h-new-0-other">
+</div>
+    <div class="field">
+  <label for="f-new-0-units">Units per day <span class="opt">(optional)</span></label>
+  <p class="hint" id="h-new-0-units">Filled from the boxes above.</p>
+  <input id="f-new-0-units" name="new-0-units" type="text" value="" aria-describedby="h-new-0-units">
+</div>
+  </details>
+</div>
+        <div class="field">
+  <label for="f-new-0-purpose">What it is for <span class="opt">(optional)</span></label>
+  <input id="f-new-0-purpose" name="new-0-purpose" type="text" value="">
+</div>
+      </details>
+    </div>
+    <button class="btn btn-main" type="submit"><span>Save medicine changes</span></button>
+  </form>
+</details>
+<details class="slip part" id="answers">
+  <summary>
+    <span class="tile"><svg class="i" aria-hidden="true"><use href="#i-circle-question-mark"/></svg></span>
+    <span class="row-body">
+      <span class="row-title">Answers to our questions</span>
+      <span class="row-line">Not added yet</span>
+    </span>
+  </summary>
+  <form method="post" action="wrapup.html">
+    <p class="hint">Leave empty to ask next time.</p>
+    <div class="field">
+  <label for="f-answer-1">Why are her feet swelling, and does it need a test?</label>
+  <textarea id="f-answer-1" name="answer-1" rows="2"></textarea>
+</div>
+    <div class="field">
+  <label for="f-answer-2">What should we do at home if her sugar goes low again?</label>
+  <textarea id="f-answer-2" name="answer-2" rows="2"></textarea>
+</div>
+    <button class="btn btn-main" type="submit"><span>Save answers</span></button>
+  </form>
+</details>
+<details class="slip part" id="follow-ups">
+  <summary>
+    <span class="tile"><svg class="i" aria-hidden="true"><use href="#i-clipboard-list"/></svg></span>
+    <span class="row-body">
+      <span class="row-title">What to do next</span>
+      <span class="row-line">Not added yet</span>
+    </span>
+  </summary>
+  <form method="post" action="wrapup.html">
+    <fieldset class="repeat">
+      <legend>Follow-up 1</legend>
+      <div class="field">
+  <label for="f-fu-0-task">What needs doing</label>
+  <input id="f-fu-0-task" name="fu-0-task" type="text" value="">
+</div>
+      <div class="field">
+  <label for="f-fu-0-who">Who will do it</label>
+  <input id="f-fu-0-who" name="fu-0-who" type="text" value="Meera">
+</div>
+      <div class="field">
+  <label for="f-fu-0-due">By when</label>
+  <input id="f-fu-0-due" name="fu-0-due" type="date" value="">
+</div>
+    </fieldset>
+    <button class="btn btn-main" type="submit"><span>Save what to do next</span></button>
+  </form>
+</details>
+<section class="slip" aria-labelledby="for-next" id="next">
+  <h2 id="for-next">For next time</h2>
+  <form method="post" action="wrapup.html">
+    <fieldset>
+      <legend>When is the next visit? <span class="opt">(optional)</span></legend>
+      <div class="field">
+  <label for="f-next_date">Date</label>
+  <input id="f-next_date" name="next_date" type="date" value="">
+</div>
+      <div class="field">
+  <label for="f-next_time">Time</label>
+  <input id="f-next_time" name="next_time" type="time" value="">
+</div>
+      <div class="field">
+  <label for="f-next_doctor">Doctor</label>
+  <input id="f-next_doctor" name="next_doctor" type="text" value="Dr Sudha Menon">
+</div>
+    </fieldset>
+    <div class="field">
+  <label for="f-next_question">Question to ask next time <span class="opt">(optional)</span></label>
+  <textarea id="f-next_question" name="next_question" rows="2"></textarea>
+</div>
+    <button class="btn btn-second" type="submit"><span>Save for next time</span></button>
+  </form>
+</section>
+<p class="notice notice-ok">Saved. Everyone in the family can see this.</p>
+<section class="share slip" id="share">
+  <h2><label for="summary-text">Copy for WhatsApp</label></h2>
+  <p class="hint">Once you send this, it is outside SmritiCare. Send it only to people who should see it. Report files are not included.</p>
+  <textarea id="summary-text" readonly rows="9">Savitri Kulkarni, visit with Dr Sudha Menon, 13 Jan 2027
+- Changed: Amlodipine 5 mg to 10 mg (BP still high)</textarea>
+  <button class="btn btn-main js-only" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button>
+  <p class="status" role="status" id="summary-text-status"></p>
+</section>
+</main>
+</body>
+</html>

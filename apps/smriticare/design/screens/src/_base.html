@@ -1,0 +1,36 @@
+{# The page shell. Mirrors smriticare/templates/base.html: same blocks, same classes. #}
+{% import "_macros.html" as m %}
+{% set hide_nav = hide_nav|default(false) %}
+{% set tab = tab|default('') %}
+{% set back_link = self.back()|trim %}
+<!doctype html>
+<html lang="en" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}SmritiCare{% endblock %} - SmritiCare</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="{{ 'no-nav' if hide_nav else 'has-nav' }}{% if back_link %} has-back{% endif %}{% if body_class is defined %} {{ body_class }}{% endif %}">
+{{ sprite|safe }}
+<a class="skip" href="#main">Skip to the page</a>
+<header class="cover">
+  <a class="wordmark" href="home.html">{{ m.mark() }}<span>SmritiCare</span></a>
+  {% block cover_end %}{% endblock %}
+</header>
+<main id="main" class="{{ wrap_class|default('wrap') }}">
+  {% if back_link %}<div class="page-top">{{ back_link }}{% block top_end %}{% endblock %}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% if not hide_nav %}
+<nav class="bar" aria-label="Main">
+  {% for key, href, icon, word in [('home', 'home.html', 'house', 'Home'), ('files', 'files.html', 'folder', 'Files'), ('family', 'family.html', 'users', 'Family')] %}
+  <a href="{{ href }}"{% if tab == key %} aria-current="page"{% endif %}><span class="bar-icon">{{ m.icon(icon) }}</span><span class="bar-word">{{ word }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
+</body>
+</html>
+{% if false %}{% block back %}{% endblock %}{% endif %}

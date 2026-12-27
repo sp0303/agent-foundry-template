@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visit - SmritiCare</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="has-nav has-back">
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="cover">
+  <a class="wordmark" href="home.html"><svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg><span>SmritiCare</span></a>
+</header>
+<main id="main" class="wrap">
+<div class="page-top"><a class="back" href="home.html"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg><span>Visits</span></a></div><div class="slip">
+  <div class="visit-head">
+    <span class="cal"><span class="cal-month">Jan</span><span class="cal-day">13</span><span class="cal-dow">Wed</span><span class="visually-hidden">2027</span></span>
+    <div>
+      <p class="sub">Savitri Kulkarni</p>
+      <h1>Wed 13 Jan 2027, 10:30 am</h1>
+      <p><b>Dr Sudha Menon</b>, diabetes, Lakeside Clinic, Baner</p>
+      <p><b>Reason:</b> Three-month sugar review</p>
+    </div>
+  </div>
+  <h2>What to tell the doctor</h2>
+  <p>Feet are swollen by evening, for about three weeks. Morning sugar at home was between 130 and 165 in December. She felt shaky twice in November, both times before lunch.</p>
+  <p><a href="#calendar">Add to calendar</a></p>
+  <p class="hint">Your calendar app can remind you. If the date changes, add it again and delete the old one.</p>
+  <p><a class="quiet" href="#edit">Edit visit details</a></p>
+</div>
+<a class="btn btn-main" href="brief.html"><svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg><span>Open the brief</span></a>
+<section class="slip" aria-labelledby="going">
+  <h2 id="going">Going on the brief</h2>
+  <h3>Our questions</h3>
+  <ol class="asks">
+    <li>Why are her feet swelling, and does it need a test?</li>
+    <li>What should we do at home if her sugar goes low again?</li>
+    <li>Are her home sugar readings all right for her age?</li>
+    <li>Can she fast on Ekadashi?</li>
+  </ol>
+  <p><a href="#questions">Add a question</a></p>
+  <h3>Reports</h3>
+  <form method="post" action="visit.html">
+    <label class="tick"><input type="checkbox" name="report" value="1" checked> <span>HbA1c and fasting sugar <span class="sub">8 Jan 2027</span></span></label>
+    <label class="tick"><input type="checkbox" name="report" value="2" checked> <span>Kidney function <span class="sub">8 Jan 2027</span></span></label>
+    <label class="tick"><input type="checkbox" name="report" value="3" checked> <span>ECG <span class="sub">3 Dec 2026</span></span></label>
+    <button class="btn btn-second small" type="submit"><span>Save reports</span></button>
+  </form>
+  <p><a href="#reports">Add a report</a></p>
+</section>
+<details>
+  <summary class="quiet">Cancel this visit</summary>
+  <div class="slip">
+    <p>This removes the visit from the list. Questions and reports stay in Savitri's file.</p>
+    <form method="post" action="home.html">
+      <button class="btn btn-danger" type="submit"><span>Cancel visit</span></button>
+    </form>
+  </div>
+</details>
+</main>
+<nav class="bar" aria-label="Main">
+  <a href="home.html"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg></span><span class="bar-word">Home</span></a>
+  <a href="files.html" aria-current="page"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span><span class="bar-word">Files</span></a>
+  <a href="family.html"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span class="bar-word">Family</span></a>
+</nav>
+</body>
+</html>

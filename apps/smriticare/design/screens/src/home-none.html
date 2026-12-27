@@ -1,0 +1,44 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'home' %}
+{% set wrap_class = 'wrap wrap-wide' %}
+{% block title %}Savitri Kulkarni{% endblock %}
+{% block content %}
+<h1>Savitri Kulkarni</h1>
+<section class="panel panel-calm" aria-labelledby="next">
+  <div>
+    <h2 id="next">No visit planned</h2>
+    <p>Last visit: 12 Oct 2026, Dr Sudha Menon</p>
+  </div>
+  <div class="actions">
+    {{ m.btn('visit.html', 'Add a visit', 'btn-main', 'calendar-plus') }}
+  </div>
+</section>
+
+<div class="cols">
+  <div class="col-main">
+    <section class="slip" aria-labelledby="meds">
+      <h2 id="meds">Medicines now</h2>
+      <p class="sub">9 on the list. This is a list, not a reminder.</p>
+      {{ m.day_chart(d.daily, "Savitri's medicines by time of day") }}
+      <h3>Other timing</h3>
+      {{ m.other_doses([d.paracetamol]) }}
+      <p class="chart-note">Numbers are how many each time, as your family recorded them. A dot means no dose at that time.</p>
+      {{ m.row('medicines.html', 'All medicines and history', tile='pill') }}
+    </section>
+  </div>
+
+  <div class="col-side">
+    <section class="slip" aria-labelledby="changes">
+      <h2 id="changes">Since the last visit</h2>
+      <p class="sub">12 Oct 2026, Dr Sudha Menon</p>
+      <ul class="changes">
+        {{ m.change('Changed', 'Amlodipine 2.5 mg to 5 mg', '3 Dec 2026. BP was high at home.') }}
+        {{ m.change('Stopped', 'Glimepiride 1 mg', '18 Nov 2026. Sugar went low twice.') }}
+        {{ m.change('Started', 'Vitamin B12 1500 mcg', '2 Nov 2026.') }}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

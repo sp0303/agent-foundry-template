@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start your family's file - SmritiCare</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="no-nav">
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="cover">
+  <a class="wordmark" href="home.html"><svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg><span>SmritiCare</span></a>
+</header>
+<main id="main" class="wrap">
+<div class="slip">
+  <h1>Start your family's file</h1>
+  <form method="post" action="home.html">
+    <div class="field">
+  <label for="f-display_name">Your name</label>
+  <input id="f-display_name" name="display_name" type="text" value="" placeholder="Meera">
+</div>
+    <div class="field">
+  <label for="f-family_name">Family name</label>
+  <p class="hint" id="h-family_name">For example, your surname.</p>
+  <input id="f-family_name" name="family_name" type="text" value="" aria-describedby="h-family_name">
+</div>
+    <div class="field">
+  <label for="f-login_name">Login name</label>
+  <p class="hint" id="h-login_name">Letters and numbers. You will type this to log in.</p>
+  <input id="f-login_name" name="login_name" type="text" value="" aria-describedby="h-login_name">
+</div>
+    <div class="field">
+  <label for="f-password">Password</label>
+  <p class="hint" id="h-password">At least 10 characters.</p>
+  <input id="f-password" name="password" type="password" value="" aria-describedby="h-password">
+</div>
+    <label class="tick"><input type="checkbox" name="show_password" value="1"> <span>Show password</span></label>
+    <div class="field">
+  <label for="f-code">Sign-up code</label>
+  <input id="f-code" name="code" type="text" value="">
+</div>
+    <div class="slip block">
+      <h2>Before you start</h2>
+      <div class="consent">
+        <p>SmritiCare will store the health details your family adds: medicines, allergies, conditions, reports and visit notes. We use them only to run this file for your family.</p>
+        <p>Everyone in your family's file can see and change all of it.</p>
+        <p>(Where it is stored and by whom: the app fills this in.)</p>
+        <p>We count how many families use the main steps. The counts never include names or health details.</p>
+        <p>You can download it at any time. The person who runs the file can delete it all.</p>
+        <p>SmritiCare does not give medical advice.</p>
+      </div>
+      <label class="tick"><input type="checkbox" name="consent" value="1"> <span>I agree to SmritiCare storing and using these health details as described.</span></label>
+      <p><a href="#privacy">Read the full privacy page</a></p>
+    </div>
+    <button class="btn btn-main" type="submit"><span>Create our file</span></button>
+  </form>
+</div>
+</main>
+</body>
+</html>

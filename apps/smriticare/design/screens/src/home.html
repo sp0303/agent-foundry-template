@@ -1,0 +1,90 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'home' %}
+{% set wrap_class = 'wrap wrap-wide' %}
+{% block title %}Savitri Kulkarni{% endblock %}
+{% block content %}
+<nav class="people" aria-label="Whose page">
+  <a class="person" aria-current="page">Savitri</a>
+  <a class="person" href="home.html"><span lang="mr">रमेश</span> <span class="count count-alert">1 overdue</span></a>
+</nav>
+<h1>Savitri Kulkarni</h1>
+<section class="panel" aria-labelledby="next">
+  {{ m.cal('Jan', '13', 'Wed', '2027') }}
+  <div>
+    <h2 id="next"><span class="panel-kicker">Next visit</span> In 2 days, <span class="nowrap">10:30 am</span></h2>
+    <p class="panel-doc">Dr Sudha Menon, diabetes</p>
+    <p>Lakeside Clinic, Baner</p>
+    <p>Three-month sugar review</p>
+  </div>
+  <div class="actions">
+    {{ m.btn('brief.html', 'Open the brief', 'btn-main', 'file-text') }}
+    {{ m.btn('visit.html', 'Open the visit', 'btn-quiet') }}
+  </div>
+</section>
+
+<div class="cols">
+  <div class="col-main">
+    <section aria-label="Overdue">
+      <ul class="todo">
+        <li class="is-late">
+          <span class="tile">{{ m.icon('circle-alert') }}</span>
+          <span class="row-body">
+            <b class="row-title">Book eye check</b>
+            <span class="row-line"><span class="late">Overdue since 5 Jan.</span> Rohan</span>
+          </span>
+          <form class="inline" method="post">
+            <button class="btn btn-second small" type="submit">Done<span class="visually-hidden">: Book eye check</span></button>
+          </form>
+        </li>
+      </ul>
+      {{ m.row('home.html', 'रमेश: show sugar report to Dr Rao', 'Overdue since 8 Jan. Meera', tile='circle-alert', tone='alert') }}
+    </section>
+
+    <section class="slip" aria-labelledby="meds">
+      <h2 id="meds">Medicines now</h2>
+      <p class="sub">9 on the list. This is a list, not a reminder.</p>
+      {{ m.day_chart(d.daily, "Savitri's medicines by time of day") }}
+      <h3>Other timing</h3>
+      {{ m.other_doses([d.paracetamol]) }}
+      <p class="chart-note">Numbers are how many each time, as your family recorded them. A dot means no dose at that time.</p>
+      {{ m.row('medicines.html', 'All medicines and history', tile='pill') }}
+    </section>
+  </div>
+
+  <div class="col-side">
+    <section class="slip" aria-labelledby="todo">
+      <h2 id="todo">To do</h2>
+      <ul class="todo">
+        <li>
+          <span class="tile">{{ m.icon('activity') }}</span>
+          <span class="row-body">
+            <b class="row-title">Send BP readings to Dr Deshpande</b>
+            <span class="row-line">By 15 Jan. Meera</span>
+          </span>
+          <form class="inline" method="post">
+            <button class="btn btn-second small" type="submit">Done<span class="visually-hidden">: Send BP readings to Dr Deshpande</span></button>
+          </form>
+        </li>
+      </ul>
+      {{ m.row('medicine.html', 'Buy soon: Metformin 500 mg', 'Runs out 16 Jan. This is an estimate.', tile='shopping-bag', tone='soon') }}
+    </section>
+
+    <section class="slip" aria-labelledby="changes">
+      <h2 id="changes">Since the last visit</h2>
+      <p class="sub">12 Oct 2026, Dr Sudha Menon</p>
+      <ul class="changes">
+        {{ m.change('Changed', 'Amlodipine 2.5 mg to 5 mg', '3 Dec 2026. BP was high at home.') }}
+        {{ m.change('Stopped', 'Glimepiride 1 mg', '18 Nov 2026. Sugar went low twice.') }}
+        {{ m.change('Started', 'Vitamin B12 1500 mcg', '2 Nov 2026.') }}
+      </ul>
+    </section>
+
+    <section class="slip" aria-labelledby="later">
+      <h2 id="later">Later visits</h2>
+      {{ m.row('visit.html', 'Tue 2 Feb 2027, 11:00 am', 'Dr Anil Deshpande, heart', tile='calendar') }}
+    </section>
+  </div>
+</div>
+{% endblock %}

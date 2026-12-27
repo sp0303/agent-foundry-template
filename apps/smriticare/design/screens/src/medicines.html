@@ -1,0 +1,66 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'files' %}
+{% set wrap_class = 'wrap wrap-wide' %}
+{% block title %}Savitri's medicines{% endblock %}
+{% block back %}{{ m.back('person.html', "Savitri's file") }}{% endblock %}
+{% block content %}
+<h1>Savitri's medicines</h1>
+{{ m.btn('medicine-form.html', 'Add a medicine', 'btn-main', 'plus') }}
+
+<div class="cols">
+  <div class="col-main">
+    <section class="slip" aria-labelledby="taking">
+      <div class="key">
+        <h2 id="taking">Taking now, 9</h2>
+        <span class="key-cells" aria-hidden="true">{{ m.icon('sunrise') }}{{ m.icon('sun') }}{{ m.icon('moon') }}</span>
+      </div>
+      <div class="list">
+        {% for med in d.all_nine %}
+        <a class="row med-row" href="medicine.html">
+          <span class="row-body">
+            <span class="row-title">{{ med.name }} <span class="nowrap">{{ med.strength }}</span></span>
+            <span class="row-line">{{ med.purpose }}</span>
+            {% if med.tag is defined %}{{ m.tag(med.tag) }}{% endif %}
+            {% if med.soon is defined %}{{ m.tag('Buy soon', 'soon') }}<span class="row-line">{{ med.soon }}, an estimate</span>{% endif %}
+          </span>
+          {{ m.strip(med.cells, med.words|default(none)) }}
+        </a>
+        {% endfor %}
+      </div>
+      <h3>How a missing dose looks</h3>
+      <div class="list">
+        <a class="row med-row" href="medicine.html">
+          <span class="row-body">
+            <span class="row-title">Tramadol 50 mg</span>
+            <span class="row-line">Back pain</span>
+          </span>
+          {{ m.strip(none, none) }}
+        </a>
+      </div>
+    </section>
+
+    <details class="slip">
+      <summary>Stopped (1)</summary>
+      <div class="list">
+        {{ m.row('medicine.html', 'Glimepiride 1 mg', 'Stopped 18 Nov 2026') }}
+      </div>
+    </details>
+  </div>
+
+  <div class="col-side">
+    <section class="slip" aria-labelledby="changed">
+      <h2 id="changed">Changed since 12 Oct 2026</h2>
+      <h3>Amlodipine {{ m.tag('Changed') }}</h3>
+      {{ m.was_now('2.5 mg', '5 mg') }}
+      <p>3 Dec 2026. BP was high at home.</p>
+      <p class="sub">Dr Anil Deshpande</p>
+      <ul class="changes">
+        {{ m.change('Stopped', 'Glimepiride 1 mg', '18 Nov 2026. Sugar went low twice.') }}
+        {{ m.change('Started', 'Vitamin B12 1500 mcg', '2 Nov 2026.') }}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,14 +1,15 @@
 # SmritiCare: design spec
 
-Scope: `docs/prd.md`. Look: `brief-mockup.html`. Values: `tokens.css`. Routes and data: `docs/architecture.md`.
+Scope: `docs/prd.md`. Look: `screens/`, `components.html`, `app.css`. Values: `tokens.css`. (`brief-mockup.html` shows the old look.) Where a mockup and `text/en.py` use different words, `text/en.py` wins, except the new Home words below. Routes and data: `docs/architecture.md`.
 
 ## 1. Point of view
 
-**White slips on a green file board, written on in ballpoint blue.** The app is the folder a family carries to the clinic.
+**The day chart.** A white page where colour means the time of day: morning apricot, afternoon sky, night indigo, always in that order, always with an icon or a word.
 
-- Slips are flat, square-cornered, full-width sheets. No shadows, floating cards, emoji or illustrations.
-- One flourish: a torn lower edge, only on the next-visit slip, the brief and landing samples.
-- A blue pen mark on the left edge plus a word means "this changed". Nothing else uses it.
+- The next visit is one solid indigo panel. Nothing else on Home is as strong.
+- No boxes around ordinary sections: space and hairlines. Quiet lilac blocks only for parts that open, side forms and second buttons.
+- Icons are Lucide, from `icons.svg`, always beside a word. One typeface, Anek, kept with the app.
+- Changed, Started, Stopped are dark tags with the word. No colour carries meaning alone.
 - No capitals for emphasis, italics or letter-spacing; they do not carry into Hindi.
 - No "Rx", letterhead or signature line. The brief must not pass for a prescription.
 
@@ -17,7 +18,7 @@ Scope: `docs/prd.md`. Look: `brief-mockup.html`. Values: `tokens.css`. Routes an
 **Logged out:** Landing, Sample brief, Sign up, Recovery code, Log in, Reset with recovery code, Join a family, Privacy.
 **Logged in:** bottom bar (left rail from 60rem), icon plus word:
 
-- **Home**: what needs attention, all people.
+- **Home**: one person at a time, plus anything overdue for the others.
 - **Files**: one row per person. **Person's file** is a contents page of large rows with live lines ("8 taking now, 1 to buy soon"): Visits, Medicines, Questions, Reports, Details. No tabs; they do not fit 360px with large text.
 - **Family**: members, follow-ups, download, password, privacy, log out, delete.
 
@@ -74,12 +75,44 @@ Unusable: "This invite cannot be used. It may be old or already used. Ask for a 
 The brief opens with a screen-only note: "Your first brief is ready. Add allergies, reports and more when you have time." Leaving midway: Home shows **Finish your brief**.
 
 ### Home
-Order: After the visit (past, not wrapped up); next-visit slip; Follow-ups, overdue first; Buy soon; later visits.
-- Next visit: "Mon 4 Jan, 11:30 am", person, doctor, place. **Open the brief**; on the day, also *After the visit*.
-- Follow-up: "Overdue since 14 Jan. Book eye check. Rohan." *Done*
-- Buy soon: "Metformin runs out 5 Jan." *Count again*
-- Photo-only visit: "Dr Menon, 4 Jan: photo saved. *Add details* when you have time." Neutral, never red.
-- Empty: "Nothing is due." *Add a visit*. No people: **I have a visit soon**, *Add a person*.
+Mockups: `home`, `home-long` (25 medicines, 5 people), `home-none`, `home-empty`.
+
+**Whose page.** One person at a time. First opening: the person with the nearest visit; after that, the person last looked at.
+- 1 person: only the name as title. 2 or 3: a row of names. 4 or more: "Change person", which opens a list.
+- Name shown: the first word of the name; the full name if two people share it. Never initials only.
+- Beside another person's name: "1 overdue" (red), or "2 to do" when nothing is overdue. "Change person" carries the total overdue.
+- **Overdue for others is never only a number.** Every person with something overdue gets their own red line under the panel: "रमेश: show sugar report to Dr Rao. Overdue since 8 Jan. Meera". Several things: "रमेश: 3 things overdue, oldest since 2 Jan". One line per person, all shown, however many people. A visit today or tomorrow, or a visit waiting for its wrap-up, gets such a line too, without red.
+
+**The panel, first match wins:**
+1. Visit today: "Today, 10:30 am", **Open the brief**, *After the visit*.
+2. Visit date passed, no wrap-up: "After the visit", date, doctor, **After the visit**, *Open the visit*. The next visit follows as a calm panel with **Open the brief**. More than one: the latest in the panel, the others in To do.
+3. Next visit: "In 2 days, 10:30 am", doctor, place, reason, **Open the brief**, *Open the visit*.
+4. First brief not finished: "Your first brief is not ready yet.", **Finish your brief**.
+5. No visit: calm panel "No visit planned", last visit if any, **Add a visit**.
+6. No people: "Is a doctor's visit coming up?", **I have a visit soon**, *Add a person*.
+
+**Order below:** overdue; Medicines now; To do (due in 7 days, buy soon, details missing); Since the last visit; Later visits. On a computer the last three are the right column. A section with nothing in it is left out.
+
+**Medicines now.** "9 on the list. This is a list, not a reminder."
+- None: "No medicines yet. Add them from the strips or prescription.", **Add a medicine**.
+- Up to 10: all shown. 11 or more: 8 shown, then "Show 7 more medicines" (always the true number). 15 gives 7 more, 25 gives 17 more.
+- **Never hidden, even if that makes more than 8:** started or changed since the last visit, and dose not recorded. The rest fill up in list order. Everything shown keeps list order.
+- "Since the last visit" names every change, including stopped medicines, and the visit it counts from: the same visit the next brief counts from; with no next visit, the last completed one.
+- No ticks, no "taken", no "now" or "next dose", no clock, no colour that changes with the hour.
+
+### Doses: safety rules
+|What is recorded|Shown as|
+|---|---|
+|Morning-afternoon-night amounts|Chart on Home, dose strip in lists, `1-0-1` on the brief|
+|0 at one time|A dot, read aloud as "no dose". The key under the chart says so; the large strip writes "No dose"|
+|½, 1½, ¼, 2½|Fractions, never "0.5". ½ alone is a half tablet shape on Home. Other decimals stay decimals|
+|10, 12.5|The number, in full. More than 4 characters in any box: the whole pattern in words, no strip|
+|If needed, weekly, every 8 hours, 5 ml, 1-1-1-1|"Other timing", in the family's own words, never forced into three boxes|
+|Only an amount a day|"2 a day, time not recorded"|
+|**Nothing**|Tag "**Dose not recorded**". Never a dot, 0, dash or empty space|
+|Photo could not be read|Tag "Dose not read from the slip", boxes left empty|
+
+A dose, strength or date never breaks across lines (`.nowrap`) and is never cut with dots. The app knows no units: "10 units" needs Other, or the unit in the strength.
 
 ### Files, Person details
 Name; Year of birth, Blood group, Allergies ("Write 'None known' if there are none. If empty, the brief says 'Not recorded'."), Conditions, Emergency contact ("Not shown on the brief"), all optional. **Save**
@@ -90,7 +123,7 @@ When adding, two unticked boxes, both required:
 Errors: "SmritiCare is only for adults for now." / "Please ask them first, then tick the box." / "Your plan covers {n} people."
 
 ### Medicines
-Groups: Buy soon, Taking now, Stopped (closed). Row: name, strength, dose strip, purpose, run-out. **Add a medicine**. Empty: "No medicines yet. Add them from the strips or prescription."
+Mockups: `medicines`, `medicine`, `medicine-form`. One list "Taking now, 9": buy-soon rows first, with a tag and "an estimate"; then Stopped and Entered by mistake (closed). Row: name, strength, purpose, dose strip. The icons over the strips stay in view while scrolling. "Changed since {date}": strength changes as Was / Now, other changes as lines. **Add a medicine**. Empty: "No medicines yet. Add them from the strips or prescription."
 
 **Add:** Name of medicine and Strength on one row; Morning, Afternoon, Night boxes side by side; behind *Not a daily pattern?* (a disclosure, open when it holds something or has an error): *Other* text ("If needed") and Units per day (filled from the pattern, editable); What it is for; Prescribed by; Started on; Tablets left and Counted on. Only name is required. **Save**, *Save and add another*
 
@@ -223,24 +256,25 @@ Medicine changes prints "No changes" or, if unanswered, "Not added yet". An empt
 
 ## 6. Components
 
-|Component|States and notes|
-|---|---|
-|Cover bar|Wordmark, back link; white focus ring|
-|Bottom bar|Current: bold, bar above, `aria-current`|
-|Slip|Plain, torn|
-|Contents row|One link, 56px minimum|
-|Button|Primary, second (outline), quiet (underlined), danger; hover, focus, sending|
-|Field|Label above, hint, error below; default, focus, error|
-|Dose strip|Cells labelled Morning, Afternoon, Night; or free text|
-|Stepper|Minus, number input, plus. Three in one row; minus and plus hidden when the row is narrow (number keyboard instead); one under another at very large text|
-|Changed-meanwhile notice|"{Name} changed this after you opened it. Nothing was saved." Lists each changed field, now saved and typed. Form keeps what was typed; save again or leave|
-|Change item|Pen mark plus verb|
-|Tag|Changed, Started, Stopped, Overdue, Due today, Buy soon|
-|Photo picker|Empty, chosen, sending, saved, failed|
-|Step header|"Step 2 of 4", back|
-|Notice|Saved (`role="status"`), problem (`role="alert"`), note|
-|Error summary|Top of form, takes focus, links to fields|
-|Confirm page|Full page, not a pop-up|
+Every one, in its states, is in `components.html`; markup in `screens/src/_macros.html`; styles in `app.css`.
+
+|Component|Class|Notes|
+|---|---|---|
+|Name bar, back|`cover`, `page-top`, `back`|Name bar hidden on a phone when there is a back link|
+|Bottom bar, left rail|`bar`|Rail from 60rem; current is filled and has `aria-current`|
+|Panel|`panel`, `panel-calm`|One per page, two only after a visit|
+|People|`people`, `person`, `count`, `people-more`|See Home|
+|Calendar leaf|`cal`, `cal-s`|Small one in lists of visits|
+|Day chart, other timing|`day`, `other-doses`, `more-meds`|Home only|
+|Dose strip|`strip`, `strip-big`|Lists; one medicine|
+|Was and now|`was-now`|Strength changes only|
+|Row|`row`, `tile`, `row-alert`, `row-soon`, `todo`|56px or more|
+|Dose entry|`steps`, `step`, `step-btn`|Coloured boxes, plus and minus under the number; one under another at very large text|
+|Choices|`choices`|Same, Changed, Stopped|
+|Part|`details.slip.part`|Wrap-up|
+|Button, field, tag, notice, error summary, photo picker, code box, copy box|unchanged names|Disabled is faded|
+|Changed-meanwhile notice|`notice-problem`|Lists each changed field, now saved and typed. Form keeps what was typed|
+|Steps|`progress`|Four bars and "Step 2 of 4"|
 
 Every form works without script.
 
@@ -268,23 +302,9 @@ Unticked box: "I agree to SmritiCare storing and using these health details as d
 
 ## 8. Tokens and contrast
 
-Device fonts with Devanagari fallbacks. Body 18px, smallest 16px, dose 21px. Targets 48px, primary 56px. Ratios calculated by hand; QA confirms with a tool. Need 4.5 for text, 3 for edges and focus.
+Anek (Latin variable, Devanagari 600), 136 KB together, licence beside it. Body 18px, smallest 16px, bar words 15px. Targets 48px, primary 56px.
 
-|Pair|Light|Dark|
-|---|---|---|
-|ink on slip/board|16.5/12.7|13.6/15.6|
-|ink-2 on slip/board|7.6/5.8|7.7/8.8|
-|pen on slip/board|9.1/7.0|7.9/9.1|
-|on-pen on pen|9.1|8.5|
-|pen on pen-wash|7.7|7.0|
-|alert on slip/alert-wash|7.8/6.6|7.9/7.7|
-|on-alert on alert|7.8|9.1|
-|soon on soon-wash|6.6|8.8|
-|ok on ok-wash|5.7|8.3|
-|cover-ink/cover-ink-2 on cover|10.0/6.6|11.7/9.0|
-|edge on slip/board|4.5/3.5|4.7/5.4|
-
-`--rule` is decorative. Theme follows the device; print is always light.
+Measured in a browser on every mockup, phone width, light and dark, all parts open: 934 texts, none under 4.5 to 1, lowest 5.7. `--edge` and the focus ring need 3 to 1. `--rule` is decorative. Theme follows the device; print is always light and black on white.
 
 ## 9. Accessibility and copy
 
@@ -311,3 +331,44 @@ Device fonts with Devanagari fallbacks. Body 18px, smallest 16px, dose 21px. Tar
 - **Parents who cannot agree** (dementia, for example) are blocked by the required confirmation. Needs legal advice.
 - **Sex** is not a field, though doctors expect "68, F".
 - **Losing both password and recovery code** locks the owner out for good.
+
+## 12. Every template
+
+Layouts: **read** = `wrap` (40rem); **wide** = `wrap wrap-wide` with `cols`; **public** = no bar, centred. "Mock" = see `screens/`.
+
+|Template|Layout|Components and states|
+|---|---|---|
+|`base`, `macros`|all|Name bar, bar or rail, saved notice; all macros|
+|`home`|wide|Mock, 4 states; rules above|
+|`medicines`|wide|Mock; empty: line and two buttons|
+|`medicine`|read|Mock; stopped and entered-by-mistake tags; conflict notice; danger button in the closed part|
+|`medicine_form`|read|Mock; duplicate question|
+|`medicine_action`|read|Title, large strip of what is recorded, dose entry, fields, main button|
+|`visit`, `visit_head`|read|Mock; cancel in a closed part|
+|`visit_done`|read|`visit_head`, ok tag, photo rows, main button, copy box, "Before the visit"|
+|`visits`|read|Rows with `cal cal-s`; "Coming up" and "Done"; waiting wrap-up has a soon tag|
+|`visit_form`|read|Fields; doctor select and new doctor|
+|`brief`|`wrap-brief`|Mock, and A4|
+|`wrapup`|public|Mock; future date: one notice; conflict: both texts|
+|`slip`, `slip_photo`|`wrap-slip`|Mock; photo stays in view beside or above|
+|`slip_read`|read|Title, photo, soon notice, main button, type instead; busy and failed notices|
+|`slip_discard`, `slip_gone`, `gone`|read|Title, text, typed words as `quote`, one or two buttons|
+|`people`|read|Rows with `initial` and line; main button; full: notice|
+|`person`|read|Allergy box, rows with tiles (calendar, pill, circle-question-mark, file-text, pencil); red delete link|
+|`person_form`, `consent_person`|read|Fields, ticks|
+|`people_full`, `error`|read|Title, text, one button|
+|`person_delete`, `member_remove`, `family_delete`|read|Title, what is lost, type the name, danger button, quiet way back|
+|`questions`|read|Field and button in `slip block`; list with hairlines; edit in a closed part; answered below|
+|`reports`|read|Row per report with a tile by type (flask-conical, scan-line, heart-pulse, receipt, file-text); Open as small button; Download and Edit quiet|
+|`report_form`|read|File field, fields, sending and failed states|
+|`follow_ups`, `follow_up_form`|read|`todo` list: overdue, coming up, done (closed); add forms in closed parts|
+|`doctors`, `doctor_form`|read|Rows with a stethoscope tile; fields, join question|
+|`family`|read|Members with `initial`; invite in `slip block`; rows with tiles; log out|
+|`invite_link`, `temp_password`, `recovery_code`|read|Title, warning, code or link box, copy button, status|
+|`account`, `password`|read|Login name, fields, second button for a new code|
+|`ai`|read|Title, facts, tick, main and second buttons; on, off and changed states|
+|`welcome`|public|`hero`: headline and buttons beside `hero-art` holding a sample `sheet`; was/now sample; what it does not do; data|
+|`signup`, `consent_text`|public|Mock|
+|`login`, `recover`, `join`, `join_logged_in`, `join_unusable`, `goodbye`|public|Title, fields or text, one main button|
+|`start`, `start_person`, `start_visit`, `start_medicines`, `start_question`|public|`progress` bars, title, fields; medicines use dose entry; Skip is quiet|
+|`privacy`|public|Headings, text, plain table that stacks at large text|

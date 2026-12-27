@@ -1,0 +1,32 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set hide_nav = true %}
+{% block title %}Start your family's file{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>Start your family's file</h1>
+  <form method="post" action="home.html">
+    {{ m.field('display_name', 'Your name', '', placeholder='Meera') }}
+    {{ m.field('family_name', 'Family name', '', hint='For example, your surname.') }}
+    {{ m.field('login_name', 'Login name', '', hint='Letters and numbers. You will type this to log in.') }}
+    {{ m.field('password', 'Password', '', type='password', hint='At least 10 characters.') }}
+    {{ m.tick('show_password', 'Show password') }}
+    {{ m.field('code', 'Sign-up code', '') }}
+    <div class="slip block">
+      <h2>Before you start</h2>
+      <div class="consent">
+        <p>SmritiCare will store the health details your family adds: medicines, allergies, conditions, reports and visit notes. We use them only to run this file for your family.</p>
+        <p>Everyone in your family's file can see and change all of it.</p>
+        <p>(Where it is stored and by whom: the app fills this in.)</p>
+        <p>We count how many families use the main steps. The counts never include names or health details.</p>
+        <p>You can download it at any time. The person who runs the file can delete it all.</p>
+        <p>SmritiCare does not give medical advice.</p>
+      </div>
+      {{ m.tick('consent', 'I agree to SmritiCare storing and using these health details as described.') }}
+      <p><a href="#privacy">Read the full privacy page</a></p>
+    </div>
+    {{ m.submit('Create our file', 'btn-main') }}
+  </form>
+</div>
+{% endblock %}

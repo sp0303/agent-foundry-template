@@ -1,48 +1,78 @@
-/* SmritiCare design tokens. Contrast ratios are listed in spec.md, section 8.
-   Look: white slips lying on a green file board, written on in ballpoint blue.
-   Dark values apply to screens only, so print always uses the light set. */
+/* SmritiCare design tokens. Look: "Day chart". Contrast ratios are in spec.md, section 8.
+   A white page. Strong colour belongs to the day (morning, afternoon, night) and to the
+   next visit. Dark values apply to screens only, so print always uses the light set. */
 
 :root {
   color-scheme: light dark;
 
   /* Surfaces */
-  --board: #DCE4DF;          /* page background: file board */
-  --slip: #FFFFFF;           /* paper: content sits on this */
-  --cover: #1F4A3D;          /* top bar and file cover */
-  --cover-ink: #FFFFFF;
-  --cover-ink-2: #C4D6CC;
+  --board: #FFFFFF;          /* page */
+  --slip: #FFFFFF;           /* sections, inputs, the brief sheet */
+  --hush: #F3F1F9;           /* quiet blocks: parts, chips, second buttons */
+  --hush-hover: #E7E3F3;
+  --brief-ground: #F3F1F9;   /* behind the brief sheet */
+  --cover: var(--board);     /* the name bar is part of the page */
+  --cover-ink: var(--ink);
+  --cover-ink-2: var(--ink-2);
 
   /* Ink */
-  --ink: #17211D;            /* main text */
-  --ink-2: #4A5751;          /* supporting text */
-  --edge: #6B7A73;           /* borders of inputs and controls */
-  --rule: #B9C4BE;           /* decorative lines only, never the sole cue */
+  --ink: #1E1A3A;            /* main text */
+  --ink-2: #5A5675;          /* supporting text */
+  --edge: #77728F;           /* borders of inputs and controls */
+  --rule: #DFDCEB;           /* decorative lines only, never the sole cue */
 
-  /* Pen: links, actions, focus */
-  --pen: #1F3FA6;
+  /* The day: always in this order, always with an icon or a word */
+  --am: #FFD79B;
+  --noon: #BFE3F5;
+  --night: #2B2566;
+  --on-am: #1E1A3A;
+  --on-noon: #1E1A3A;
+  --on-night: #FFFFFF;
+  --am-empty: #FFF0DB;       /* "no dose at this time" in a dose strip */
+  --noon-empty: #E6F4FB;
+  --night-empty: #D9D6EA;
+  --on-empty: #1E1A3A;
+  --counter: #FFFFFF;        /* the round number in a band */
+  --on-counter: #1E1A3A;
+
+  /* The panel at the top of Home, and other single big blocks */
+  --panel: #2B2566;
+  --on-panel: #FFFFFF;
+  --on-panel-2: #D9D6EA;
+  --panel-act: #FFD79B;      /* the main button on the panel */
+  --on-panel-act: #1E1A3A;
+
+  /* Pen: links, main buttons, chosen things */
+  --pen: #2B2566;
   --on-pen: #FFFFFF;
-  --pen-wash: #E8EDFB;       /* behind changed items */
+  --pen-hover: #1E1A4A;
+  --pen-wash: #F3F1F9;
+
+  /* Tags for Started, Changed, Stopped */
+  --tag: #1E1A3A;
+  --on-tag: #FFFFFF;
 
   /* Meanings: always paired with a word */
-  --alert: #A3181F;          /* allergy, overdue, error, delete */
+  --alert: #A62017;          /* allergy, overdue, error, delete */
   --on-alert: #FFFFFF;
-  --alert-wash: #FBE9E9;
-  --soon: #7A4B00;           /* running out, due today */
-  --soon-wash: #FFF1D2;
+  --alert-wash: #FDE9E6;
+  --soon: #7A4300;           /* running out, due today, dose not recorded */
+  --soon-wash: #FFF0D6;
   --ok: #1E6B3A;             /* saved, done */
   --ok-wash: #E4F3E8;
 
-  /* Type: device fonts, with Devanagari ready for Hindi */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
-          "Noto Sans Devanagari", "Nirmala UI", sans-serif;
-  --text-s: 1rem;            /* 16px, the smallest on screen */
+  /* Type: Anek, kept with the app; one family for English and Devanagari */
+  --font: Anek, "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
+  --text-s: 1rem;            /* 16px, the smallest on screen (bar words: 15px) */
   --text-m: 1.125rem;        /* 18px, body and inputs */
-  --text-l: 1.3125rem;       /* 21px, section headings and dose */
-  --text-xl: 1.625rem;       /* 26px, screen titles */
-  --text-2xl: 2.125rem;      /* 34px, landing headline */
-  --leading: 1.55;
-  --leading-tight: 1.3;
-  --weight-normal: 400;
+  --text-l: 1.25rem;         /* 20px, main buttons, doses, names in lists */
+  --text-xl: 1.5rem;         /* 24px, section headings */
+  --text-2xl: 2rem;          /* 32px, screen titles */
+  --text-3xl: 2.75rem;       /* 44px, the date, "now", the landing headline */
+  --leading: 1.45;
+  --leading-tight: 1.15;
+  --weight-normal: 450;
+  --weight-medium: 600;
   --weight-strong: 700;
 
   /* Space */
@@ -51,53 +81,71 @@
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
-  --space-6: 2rem;
+  --space-6: 2.25rem;
   --space-7: 3rem;
 
-  /* Shape: paper is square, controls are barely eased */
-  --radius-slip: 0;
-  --radius-control: 4px;
-  --line: 1px;
+  /* Shape */
+  --radius-slip: 1.25rem;    /* bands and blocks */
+  --radius-control: 0.875rem;/* buttons, inputs, tiles */
+  --radius-round: 999px;     /* counters, chips */
+  --line: 1px;               /* a width, not a colour: see --rule and --edge */
   --line-strong: 2px;
-  --mark: 5px;               /* pen mark beside changed items */
+  --mark: 4px;
 
   /* Size */
   --target: 3rem;            /* 48px minimum touch target */
   --target-primary: 3.5rem;  /* 56px primary button */
-  --width-read: 44rem;
-  --width-page: 68rem;
+  --width-read: 40rem;       /* forms and reading */
+  --width-page: 68rem;       /* Home and lists on a computer */
+  --width-rail: 13.5rem;     /* left rail on a computer */
 
   /* Focus */
   --focus-width: 3px;
-  --focus-offset: 2px;
-  --focus: var(--pen);
-  --focus-on-cover: var(--cover-ink);
+  --focus-offset: 3px;
+  --focus: var(--ink);
+  --focus-on-cover: var(--ink);
+  --focus-on-panel: var(--on-panel);
 
-  --speed: 120ms;
+  --speed: 150ms;
 }
 
 @media screen and (prefers-color-scheme: dark) {
   :root {
-    --board: #101714;
-    --slip: #1A2420;
-    --cover: #14332A;
-    --cover-ink: #E8EFEB;
-    --cover-ink-2: #C4D6CC;
+    --board: #14122A;
+    --slip: #14122A;
+    --hush: #242144;
+    --hush-hover: #2E2A56;
+    --brief-ground: #0D0B1D;
 
-    --ink: #E8EFEB;
-    --ink-2: #A9B8B0;
-    --edge: #7F9088;
-    --rule: #34433C;
+    --ink: #F3F1FB;
+    --ink-2: #BDB8D9;
+    --edge: #8A84AE;
+    --rule: #37335F;
 
-    --pen: #A0B4FF;
-    --on-pen: #101A3D;
-    --pen-wash: #1F2A4A;
+    --am: #F2C27F;
+    --noon: #9FCDE6;
+    --night: #443C98;
+    --am-empty: #3F342A;
+    --noon-empty: #263A4B;
+    --night-empty: #2B2756;
+    --on-empty: #F3F1FB;
 
-    --alert: #FF9C98;
-    --on-alert: #2A0B0C;
-    --alert-wash: #3B1A1C;
-    --soon: #F3C46B;
-    --soon-wash: #35280D;
+    --panel: #443C98;
+    --on-panel-2: #E0DCF6;
+
+    --pen: #FFD79B;
+    --on-pen: #1E1A3A;
+    --pen-hover: #F2C27F;
+    --pen-wash: #242144;
+
+    --tag: #F3F1FB;
+    --on-tag: #1E1A3A;
+
+    --alert: #FFB4A8;
+    --on-alert: #1E1A3A;
+    --alert-wash: #4A1D1B;
+    --soon: #FFD08A;
+    --soon-wash: #40300F;
     --ok: #8FD6A4;
     --ok-wash: #16301F;
   }

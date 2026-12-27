@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add a medicine - SmritiCare</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="has-nav has-back">
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M12 3v6" /> <path d="M16 17a4 4 0 0 0-8 0" /> <path d="m19.07 9.93-1.41 1.41" /> <path d="M2 17h2" /> <path d="M20 17h2" /> <path d="M22 21H2" /> <path d="m4.93 9.93 1.41 1.41" /> <path d="m9 6 3-3 3 3" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="12" x2="12" y1="8" y2="12" /> <line x1="12" x2="12.01" y1="16" y2="16" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="cover">
+  <a class="wordmark" href="home.html"><svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg><span>SmritiCare</span></a>
+</header>
+<main id="main" class="wrap">
+<div class="page-top"><a class="back" href="medicines.html"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg><span>Back to medicines</span></a></div><div class="slip">
+  <h1>Add a medicine</h1>
+  <p class="sub">Savitri Kulkarni</p>
+  <div class="notice notice-problem summary" role="alert" tabindex="-1">
+  <p><b>Please check these:</b></p>
+  <ul><li><a href="#f-start_date">This date cannot be in the future.</a></li></ul>
+</div>
+  <form method="post" action="medicines.html">
+    <div data-dose class="dose-entry">
+  <div class="name-strength">
+<div class="field">
+  <label for="f-name">Name of medicine</label>
+  <input id="f-name" name="name" type="text" value="Metoprolol">
+</div>
+    <div class="field strength"><label for="f-strength">Strength</label><input id="f-strength" name="strength" type="text" value="25 mg" placeholder="500 mg"></div>
+  </div>
+  <fieldset>
+    <legend class="steps-title">When it is taken <span class="opt">(optional)</span></legend>
+    <div class="steps">
+      <div class="step step-morning">
+  <label for="f-morning"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-morning" aria-label="Less, Morning"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-morning" name="morning" type="text" inputmode="decimal" maxlength="6" value="0.5" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-morning" aria-label="More, Morning"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-afternoon">
+  <label for="f-afternoon"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-afternoon" aria-label="Less, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-afternoon" name="afternoon" type="text" inputmode="decimal" maxlength="6" value="" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-afternoon" aria-label="More, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-night">
+  <label for="f-night"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-night" aria-label="Less, Night"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-night" name="night" type="text" inputmode="decimal" maxlength="6" value="0.5" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-night" aria-label="More, Night"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+    </div>
+  </fieldset>
+  <details class="more">
+    <summary class="quiet">Not a daily pattern?</summary>
+    <div class="field">
+  <label for="f-other">Other</label>
+  <p class="hint" id="h-other">Use this instead of the boxes, for example: If needed.</p>
+  <input id="f-other" name="other" type="text" value="" aria-describedby="h-other">
+</div>
+    <div class="field">
+  <label for="f-units">Units per day <span class="opt">(optional)</span></label>
+  <p class="hint" id="h-units">Filled from the boxes above.</p>
+  <input id="f-units" name="units" type="text" value="" aria-describedby="h-units">
+</div>
+  </details>
+</div>
+    <div class="field">
+  <label for="f-purpose">What it is for <span class="opt">(optional)</span></label>
+  <input id="f-purpose" name="purpose" type="text" value="Heart rate">
+</div>
+    <div class="field">
+  <label for="f-prescriber">Prescribed by <span class="opt">(optional)</span></label>
+  <input id="f-prescriber" name="prescriber" type="text" value="Dr Anil Deshpande">
+</div>
+    <div class="field has-error">
+  <label for="f-start_date">Started on <span class="opt">(optional)</span></label>
+  <p class="hint" id="h-start_date">Leave blank if you do not remember.</p><p class="field-error" id="e-start_date"><svg class="i" aria-hidden="true"><use href="#i-circle-alert"/></svg><span>This date cannot be in the future.</span></p>
+  <input id="f-start_date" name="start_date" type="date" value="2027-02-01" aria-invalid="true" aria-describedby="e-start_date">
+</div>
+    <fieldset>
+      <legend>Count at home <span class="opt">(optional)</span></legend>
+      <div class="field">
+  <label for="f-stock">How many are left</label>
+  <input id="f-stock" name="stock" type="text" value="">
+</div>
+      <div class="field">
+  <label for="f-stock_date">Counted on</label>
+  <input id="f-stock_date" name="stock_date" type="date" value="2027-01-11">
+</div>
+    </fieldset>
+    <div class="actions">
+      <button class="btn btn-main" type="submit"><span>Save</span></button>
+      <button class="btn btn-second" type="submit" name="again" value="1">Save and add another</button>
+    </div>
+  </form>
+</div>
+</main>
+<nav class="bar" aria-label="Main">
+  <a href="home.html"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg></span><span class="bar-word">Home</span></a>
+  <a href="files.html" aria-current="page"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span><span class="bar-word">Files</span></a>
+  <a href="family.html"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span class="bar-word">Family</span></a>
+</nav>
+</body>
+</html>

@@ -1,0 +1,132 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set hide_nav = true %}
+{% set body_class = 'brief-page' %}
+{% set wrap_class = 'wrap wrap-brief' %}
+{% block title %}Visit brief, Savitri Kulkarni{% endblock %}
+{% block back %}{{ m.back('visit.html', 'Back to visit') }}{% endblock %}
+{% block content %}
+<div class="actions noprint">
+  {{ m.btn('#print', 'Print or save as PDF', 'btn-main', 'printer') }}
+  {{ m.btn('#share', 'Copy for WhatsApp', 'btn-second') }}
+</div>
+<p class="hint noprint">Save as PDF or print one copy to take with you. <a href="visit.html">Change what is in it</a></p>
+
+<article class="sheet" aria-labelledby="person">
+  <div class="sheet-top" aria-hidden="true"></div>
+  <p class="sub">Family's notes for the doctor. Not a prescription.</p>
+  <header class="who">
+    <h1 id="person">Savitri Kulkarni</h1>
+    <p class="facts">About 68 (born 1959), blood group B+</p>
+    <p class="visit"><b>For Dr Sudha Menon</b>, diabetes. Wed 13 Jan 2027, 10:30 am, Lakeside Clinic<br>
+      <b>Reason:</b> Three-month sugar review</p>
+  </header>
+
+  <p class="allergy"><b>Allergies:</b> <strong>sulfa drugs (rash all over, 2014)</strong></p>
+  <p class="conditions"><b>Conditions:</b> type 2 diabetes, high blood pressure, low thyroid, arthritis in both knees</p>
+
+  <div class="pair">
+    <section class="changed" aria-labelledby="h-change">
+      <h2 id="h-change">What changed since the last visit</h2>
+      <p class="sub">Last visit: 12 Oct 2026, Dr Sudha Menon</p>
+      <ul class="changes">
+        {{ m.change('Changed', 'Amlodipine 2.5 mg to 5 mg', '3 Dec 2026. Reason: BP was high at home. Changed by Dr Anil Deshpande.') }}
+        {{ m.change('Stopped', 'Glimepiride 1 mg', '18 Nov 2026. Reason: sugar went low twice.') }}
+        {{ m.change('Started', 'Vitamin B12 1500 mcg', '2 Nov 2026. 1 in the afternoon. For low B12.') }}
+      </ul>
+    </section>
+    <section aria-labelledby="h-tell">
+      <h2 id="h-tell">What we want to tell you</h2>
+      <p>Feet are swollen by evening, for about three weeks. Morning sugar at home was between 130 and 165 in December. She felt shaky twice in November, both times before lunch.</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-med">
+    <h2 id="h-med">Taking now: 9 medicines</h2>
+    <p class="sub" id="dose-key">Dose is written morning-afternoon-night.</p>
+    <table class="stacks" aria-labelledby="h-med" aria-describedby="dose-key">
+      <thead>
+        <tr>
+          <th scope="col">Medicine</th>
+          <th scope="col">Dose</th>
+          <th scope="col" class="by">Prescribed by</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><span class="name">Metformin</span> <span class="nowrap">500 mg</span> <span class="for">Sugar, after food</span></th>
+          <td class="dose"><span class="nowrap">1-0-1</span></td>
+          <td class="by">Dr Sudha Menon</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Telmisartan</span> <span class="nowrap">40 mg</span> <span class="for">Blood pressure</span></th>
+          <td class="dose"><span class="nowrap">1-0-0</span></td>
+          <td class="by">Dr Anil Deshpande</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Metoprolol</span> <span class="nowrap">25 mg</span> <span class="for">Heart rate</span></th>
+          <td class="dose"><span class="nowrap">½-0-½</span></td>
+          <td class="by">Dr Anil Deshpande</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Levothyroxine</span> <span class="nowrap">50 mcg</span> <span class="for">Thyroid, before breakfast</span></th>
+          <td class="dose"><span class="nowrap">1-0-0</span></td>
+          <td class="by">Dr Sudha Menon</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Calcium with D3</span> <span class="nowrap">500 mg</span> <span class="for">Bones</span></th>
+          <td class="dose"><span class="nowrap">0-1-0</span></td>
+          <td class="by">Dr Leena Rao</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Vitamin B12</span> <span class="nowrap">1500 mcg</span> {{ m.tag('Started') }} <span class="for">Low B12</span></th>
+          <td class="dose"><span class="nowrap">0-1-0</span></td>
+          <td class="by">Dr Sudha Menon</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Amlodipine</span> <span class="nowrap">5 mg</span> {{ m.tag('Changed') }} <span class="for">Blood pressure</span></th>
+          <td class="dose"><span class="nowrap">0-0-1</span></td>
+          <td class="by">Dr Anil Deshpande</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Atorvastatin</span> <span class="nowrap">10 mg</span> <span class="for">Cholesterol</span></th>
+          <td class="dose"><span class="nowrap">0-0-1</span></td>
+          <td class="by">Dr Anil Deshpande</td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="name">Paracetamol</span> <span class="nowrap">650 mg</span> <span class="for">Knee pain</span></th>
+          <td class="dose words">Only when needed</td>
+          <td class="by">Dr Leena Rao</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="pair pair-asks">
+    <section aria-labelledby="h-ask">
+      <h2 id="h-ask">Our questions</h2>
+      <ol class="asks">
+        <li>Why are her feet swelling, and does it need a test?</li>
+        <li>What should we do at home if her sugar goes low again?</li>
+        <li>Are her home sugar readings all right for her age?</li>
+        <li>Can she fast on Ekadashi?</li>
+      </ol>
+    </section>
+    <section aria-labelledby="h-rep">
+      <h2 id="h-rep">Reports we have with us</h2>
+      <ul class="reports">
+        <li><a href="#report-1">HbA1c and fasting sugar</a> <span class="sub">8 Jan 2027, blood test</span></li>
+        <li><a href="#report-2">Kidney function</a> <span class="sub">8 Jan 2027, blood test</span></li>
+        <li><a href="#report-3">ECG</a> <span class="sub">3 Dec 2026, heart test</span></li>
+      </ul>
+    </section>
+  </div>
+
+  <p class="foot">Written by the family from their own records, 11 Jan 2027, 8:10 pm. This is not a prescription or medical advice. Please check doses against the original prescriptions.<br>
+    Made with SmritiCare.</p>
+</article>
+<div class="tear" aria-hidden="true"></div>
+
+<div class="noprint">{{ m.copy_box('wa', "Savitri Kulkarni\nFor Dr Sudha Menon, diabetes\nWed 13 Jan 2027, 10:30 am, Lakeside Clinic\nAllergies: sulfa drugs (rash all over, 2014)\n\nChanged since 12 Oct 2026:\n- Changed: Amlodipine 2.5 mg to 5 mg (3 Dec 2026)\n- Stopped: Glimepiride 1 mg (18 Nov 2026)\n- Started: Vitamin B12 1500 mcg (2 Nov 2026)") }}</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{# Made-up people and records, shared by the screens. #}
+{% set metformin = {'name': 'Metformin', 'strength': '500 mg', 'purpose': 'Sugar, after food', 'cells': ['1', '0', '1'], 'soon': 'Runs out 16 Jan 2027'} %}
+{% set telmisartan = {'name': 'Telmisartan', 'strength': '40 mg', 'purpose': 'Blood pressure', 'cells': ['1', '0', '0']} %}
+{% set metoprolol = {'name': 'Metoprolol', 'strength': '25 mg', 'purpose': 'Heart rate', 'cells': ['½', '0', '½']} %}
+{% set levothyroxine = {'name': 'Levothyroxine', 'strength': '50 mcg', 'purpose': 'Thyroid, before breakfast', 'cells': ['1', '0', '0']} %}
+{% set calcium = {'name': 'Calcium with D3', 'strength': '500 mg', 'purpose': 'Bones', 'cells': ['0', '1', '0']} %}
+{% set b12 = {'name': 'Vitamin B12', 'strength': '1500 mcg', 'purpose': 'Low B12', 'cells': ['0', '1', '0'], 'tag': 'Started'} %}
+{% set amlodipine = {'name': 'Amlodipine', 'strength': '5 mg', 'purpose': 'Blood pressure', 'cells': ['0', '0', '1'], 'tag': 'Changed'} %}
+{% set atorvastatin = {'name': 'Atorvastatin', 'strength': '10 mg', 'purpose': 'Cholesterol', 'cells': ['0', '0', '1']} %}
+{% set paracetamol = {'name': 'Paracetamol', 'strength': '650 mg', 'purpose': 'Knee pain', 'cells': none, 'words': 'Only when needed'} %}
+{% set daily = [metformin, telmisartan, metoprolol, levothyroxine, calcium, b12, amlodipine, atorvastatin] %}
+{% set all_nine = daily + [paracetamol] %}
+
+{# A long and awkward list: 25 medicines, 8 of them shown first. #}
+{% set long_first = [
+  {'name': 'Metformin with Glimepiride, slow release', 'strength': '1000 mg and 2 mg', 'purpose': 'Sugar', 'cells': ['1', '0', '1'], 'tag': 'Changed'},
+  {'name': 'Levothyroxine', 'strength': '62.5 mcg', 'purpose': 'Thyroid', 'cells': ['1', '0', '0'], 'tag': 'Changed'},
+  {'name': 'Prednisolone', 'strength': '5 mg', 'purpose': 'Joints', 'cells': ['1½', '0', '0'], 'tag': 'Started'},
+  {'name': 'Pancreatic enzymes', 'strength': '10,000 units', 'purpose': 'Digestion', 'cells': ['2', '2', '2']},
+  {'name': 'Insulin, long acting', 'strength': '100 units in 1 ml', 'purpose': 'Sugar', 'cells': ['0', '0', '10']}] %}
+{% set long_first_other = [
+  {'name': 'Vitamin D3', 'strength': '60,000 IU', 'words': 'Once a week, Sunday', 'tag': 'Started'},
+  {'name': 'Tramadol', 'strength': '50 mg', 'words': none},
+  {'name': 'Cough syrup', 'strength': '', 'words': '5 ml, every 8 hours'}] %}
+{% set long_rest = [telmisartan, metoprolol, calcium,
+  {'name': 'Vitamin B12', 'strength': '1500 mcg', 'purpose': 'Low B12', 'cells': ['0', '1', '0']},
+  {'name': 'Amlodipine', 'strength': '5 mg', 'purpose': 'Blood pressure', 'cells': ['0', '0', '1']}, atorvastatin,
+  {'name': 'Aspirin', 'strength': '75 mg', 'purpose': 'Heart', 'cells': ['0', '1', '0']},
+  {'name': 'Clopidogrel', 'strength': '75 mg', 'purpose': 'Heart', 'cells': ['0', '1', '0']},
+  {'name': 'Furosemide', 'strength': '40 mg', 'purpose': 'Swelling', 'cells': ['½', '0', '0']},
+  {'name': 'Spironolactone', 'strength': '25 mg', 'purpose': 'Swelling', 'cells': ['1', '0', '0']},
+  {'name': 'Pantoprazole', 'strength': '40 mg', 'purpose': 'Acidity', 'cells': ['1', '0', '0']},
+  {'name': 'Gabapentin', 'strength': '100 mg', 'purpose': 'Nerve pain', 'cells': ['0', '0', '1']},
+  {'name': 'Folic acid', 'strength': '5 mg', 'purpose': 'Low blood count', 'cells': ['0', '1', '0']}] %}
+{% set long_rest_other = [paracetamol,
+  {'name': 'Salbutamol inhaler', 'strength': '100 mcg', 'words': '2 puffs, only when needed'},
+  {'name': 'Eye drops, lubricating', 'strength': '', 'words': '1-1-1-1'},
+  {'name': 'Iron with folic acid', 'strength': '100 mg', 'words': '1 a day, time not recorded'}] %}

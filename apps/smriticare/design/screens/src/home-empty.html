@@ -1,0 +1,25 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'home' %}
+{% set wrap_class = 'wrap wrap-wide' %}
+{% block title %}Welcome, Meera{% endblock %}
+{% block content %}
+<h1>Welcome, Meera</h1>
+<section class="panel" aria-labelledby="next">
+  <div>
+    <h2 id="next">Is a doctor's visit coming up?</h2>
+    <p>Four short steps make a one-page brief to take with you.</p>
+  </div>
+  <div class="actions">
+    {{ m.btn('visit.html', 'I have a visit soon', 'btn-main') }}
+    {{ m.btn('home.html', 'Add a person', 'btn-quiet') }}
+  </div>
+</section>
+
+<ul class="facts-list">
+  <li><span class="tile">{{ m.icon('file-text') }}</span><span>One page for the doctor</span></li>
+  <li><span class="tile">{{ m.icon('pill') }}</span><span>Every medicine change, with dates</span></li>
+  <li><span class="tile">{{ m.icon('users') }}</span><span>One file for the whole family</span></li>
+</ul>
+{% endblock %}

@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Components - SmritiCare</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="has-nav has-back">
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M12 3v6" /> <path d="M16 17a4 4 0 0 0-8 0" /> <path d="m19.07 9.93-1.41 1.41" /> <path d="M2 17h2" /> <path d="M20 17h2" /> <path d="M22 21H2" /> <path d="m4.93 9.93 1.41 1.41" /> <path d="m9 6 3-3 3 3" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="12" x2="12" y1="8" y2="12" /> <line x1="12" x2="12.01" y1="16" y2="16" /></symbol>
+<symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0" /> <path d="M3.103 6.034h17.794" /> <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol>
+<symbol id="i-pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7" /> <path d="m8.5 8.5 7 7" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-calendar-plus" viewBox="0 0 24 24"><path d="M16 18h6" /> <path d="M16 2v3" /> <path d="M19 15v6" /> <path d="M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3" /> <path d="M3 9h18" /> <path d="M8 2v3" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+<symbol id="i-message-square" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="cover">
+  <a class="wordmark" href="home.html"><svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg><span>SmritiCare</span></a>
+</header>
+<main id="main" class="wrap wrap-wide">
+<div class="page-top"><a class="back" href="home.html"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg><span>Home</span></a></div><h1>Components</h1>
+<section class="slip" aria-labelledby="c-buttons">
+  <h2 id="c-buttons">Buttons</h2>
+  <div class="actions">
+    <a class="btn btn-main" href="#"><svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg><span>Main</span></a>
+    <a class="btn btn-second" href="#"><span>Second</span></a>
+    <a class="btn btn-quiet" href="#"><span>Quiet</span></a>
+    <a class="btn btn-danger" href="#"><span>Danger</span></a>
+    <button class="btn btn-second small" type="submit"><span>Small</span></button>
+    <button class="btn btn-main" type="button" disabled>Disabled</button>
+  </div>
+</section>
+<section class="slip" aria-labelledby="c-tags">
+  <h2 id="c-tags">Tags</h2>
+  <p><span class="tag">Changed</span> <span class="tag">Started</span> <span class="tag">Stopped</span> <span class="tag tag-soon">Buy soon</span> <span class="tag tag-alert">Overdue</span> <span class="tag tag-ok">Saved</span></p>
+</section>
+<section class="slip" aria-labelledby="c-notices">
+  <h2 id="c-notices">Notices</h2>
+  <p class="notice">A plain notice with calm information.</p>
+  <p class="notice notice-ok">A saved notice. Everything worked.</p>
+  <p class="notice notice-soon">A heads-up notice. Worth checking soon.</p>
+  <div class="notice notice-problem summary" role="alert" tabindex="-1">
+  <p><b>Please check these:</b></p>
+  <ul><li><a href="#f-start_date">This date cannot be in the future.</a></li></ul>
+</div>
+</section>
+<section class="slip" aria-labelledby="c-rows">
+  <h2 id="c-rows">Rows</h2>
+  <div class="list">
+    <a class="row" href="#">
+  <span class="row-body"><span class="row-title">Plain row</span><span class="row-line">With a second line</span></span>
+</a>
+    <a class="row" href="#">
+<span class="tile"><svg class="i" aria-hidden="true"><use href="#i-pill"/></svg></span>  <span class="row-body"><span class="row-title">Tile row</span><span class="row-line">With an icon tile</span></span>
+</a>
+    <a class="row row-alert" href="#">
+<span class="tile"><svg class="i" aria-hidden="true"><use href="#i-circle-alert"/></svg></span>  <span class="row-body"><span class="row-title">Alert row</span><span class="row-line">Overdue since 8 Jan. Meera</span></span>
+</a>
+    <a class="row row-soon" href="#">
+<span class="tile"><svg class="i" aria-hidden="true"><use href="#i-shopping-bag"/></svg></span>  <span class="row-body"><span class="row-title">Soon row</span><span class="row-line">Runs out 16 Jan. This is an estimate.</span></span>
+</a>
+  </div>
+</section>
+<section class="slip" aria-labelledby="c-cal">
+  <h2 id="c-cal">Calendar</h2>
+  <div class="actions">
+    <span class="cal"><span class="cal-month">Jan</span><span class="cal-day">13</span><span class="cal-dow">Wed</span><span class="visually-hidden">2027</span></span>
+    <span class="cal cal-s"><span class="cal-month">Feb</span><span class="cal-day">2</span><span class="cal-dow">Tue</span><span class="visually-hidden">2027</span></span>
+  </div>
+</section>
+<section aria-labelledby="c-panel">
+  <h2 id="c-panel">Panel</h2>
+  <section class="panel" aria-labelledby="p-visit">
+    <span class="cal"><span class="cal-month">Jan</span><span class="cal-day">13</span><span class="cal-dow">Wed</span><span class="visually-hidden">2027</span></span>
+    <div>
+      <h3 id="p-visit"><span class="panel-kicker">Next visit</span> In 2 days, 10:30 am</h3>
+      <p class="panel-doc">Dr Sudha Menon, diabetes</p>
+      <p>Lakeside Clinic, Baner</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-main" href="brief.html"><svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg><span>Open the brief</span></a>
+      <a class="btn btn-quiet" href="visit.html"><span>Open the visit</span></a>
+    </div>
+  </section>
+  <section class="panel panel-calm" aria-labelledby="p-calm">
+    <div>
+      <h3 id="p-calm">No visit planned</h3>
+      <p>Last visit: 12 Oct 2026, Dr Sudha Menon</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-main" href="visit.html"><svg class="i" aria-hidden="true"><use href="#i-calendar-plus"/></svg><span>Add a visit</span></a>
+    </div>
+  </section>
+</section>
+<section class="slip" aria-labelledby="c-people">
+  <h2 id="c-people">People</h2>
+  <h3>1 other</h3>
+  <nav class="people" aria-label="Whose page">
+    <a class="person" aria-current="page">Savitri</a>
+    <a class="person" href="home.html"><span lang="mr">रमेश</span> <span class="count count-alert">1 overdue</span></a>
+  </nav>
+  <h3>4 others</h3>
+  <details class="people-more">
+    <summary>Change person <span class="count count-alert">2 overdue</span></summary>
+    <div class="list">
+      <a class="row" href="home.html">
+  <span class="row-body"><span class="row-title" lang="mr">रमेश</span><span class="row-line">1 overdue</span></span>
+</a>
+      <a class="row" href="home.html">
+  <span class="row-body"><span class="row-title">Kamala Raghunathan-Iyer</span><span class="row-line">1 overdue</span></span>
+</a>
+      <a class="row" href="home.html">
+  <span class="row-body"><span class="row-title">Vasant</span><span class="row-line">Visit Thu 14 Jan</span></span>
+</a>
+      <a class="row" href="home.html">
+  <span class="row-body"><span class="row-title">Nalini</span><span class="row-line">Nothing due</span></span>
+</a>
+    </div>
+  </details>
+</section>
+<section class="slip" aria-labelledby="c-chart">
+  <h2 id="c-chart">Day chart</h2>
+  <table class="day">
+  <caption class="visually-hidden">Sample medicines by time of day</caption>
+  <thead><tr>
+    <th scope="col"><span class="visually-hidden">Medicine</span></th>
+    <th scope="col" class="band am"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></th>
+    <th scope="col" class="band noon"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></th>
+    <th scope="col" class="band night"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></th>
+  </tr></thead>
+  <tbody>
+  <tr>
+    <th scope="row" class="day-med"><a href="medicine.html"><span class="day-name">Metformin</span> <span class="day-str">500 mg</span><span class="day-purpose">Sugar, after food</span></a></th>
+    <td class="band am"><span class="count-dose">1</span></td>
+    <td class="band noon"><span class="dot"></span><span class="visually-hidden">no dose</span></td>
+    <td class="band night"><span class="count-dose">1</span></td>
+  </tr>
+  <tr>
+    <th scope="row" class="day-med"><a href="medicine.html"><span class="day-name">Telmisartan</span> <span class="day-str">40 mg</span><span class="day-purpose">Blood pressure</span></a></th>
+    <td class="band am"><span class="count-dose">1</span></td>
+    <td class="band noon"><span class="dot"></span><span class="visually-hidden">no dose</span></td>
+    <td class="band night"><span class="dot"></span><span class="visually-hidden">no dose</span></td>
+  </tr>
+  <tr>
+    <th scope="row" class="day-med"><a href="medicine.html"><span class="day-name">Metoprolol</span> <span class="day-str">25 mg</span><span class="day-purpose">Heart rate</span></a></th>
+    <td class="band am"><span class="count-dose half">½</span></td>
+    <td class="band noon"><span class="dot"></span><span class="visually-hidden">no dose</span></td>
+    <td class="band night"><span class="count-dose half">½</span></td>
+  </tr>
+  <tr>
+    <th scope="row" class="day-med"><a href="medicine.html"><span class="day-name">Levothyroxine</span> <span class="day-str">50 mcg</span><span class="day-purpose">Thyroid, before breakfast</span></a></th>
+    <td class="band am"><span class="count-dose">1</span></td>
+    <td class="band noon"><span class="dot"></span><span class="visually-hidden">no dose</span></td>
+    <td class="band night"><span class="dot"></span><span class="visually-hidden">no dose</span></td>
+  </tr>
+  </tbody>
+</table>
+  <ul class="other-doses">
+  <li><a href="medicine.html"><span class="day-name">Paracetamol</span> <span class="day-str">650 mg</span></a><span class="other-when">Only when needed</span></li>
+</ul>
+</section>
+<section class="slip" aria-labelledby="c-doses">
+  <h2 id="c-doses">Doses</h2>
+  <p><span class="strip">
+  <span class="cell cell-am"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value">1</span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">1</span></span>
+</span>
+</p>
+  <p><span class="strip">
+  <span class="cell cell-am"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value">½</span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">½</span></span>
+</span>
+</p>
+  <p><span class="strip">
+  <span class="cell cell-am"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value">1½</span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+</span>
+</p>
+  <p><span class="strip">
+  <span class="cell cell-am"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value">10</span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">10</span></span>
+</span>
+</p>
+  <p><span class="strip strip-big">
+  <span class="cell cell-am is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-noon is-none"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></span><span class="cell-value"><span class="dot"></span><span class="none-word">No dose</span></span></span>
+  <span class="cell cell-night"><span class="cell-label"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></span><span class="cell-value">1</span></span>
+</span>
+</p>
+  <p><span class="dose">Only when needed</span>
+</p>
+  <p><span class="dose">Once a week, Sunday</span>
+</p>
+  <p><span class="dose">5 ml, every 8 hours</span>
+</p>
+  <p><span class="tag tag-soon">Dose not recorded</span></p>
+</section>
+<section class="slip" aria-labelledby="c-wasnow">
+  <h2 id="c-wasnow">Was and now</h2>
+  <p class="was-now"><span class="was"><span class="was-word">Was</span> <span class="was-value">2.5 mg</span></span><span class="join"><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></span><span class="now"><span class="was-word">Now</span> <span class="was-value">5 mg</span></span></p>
+</section>
+<section class="slip" aria-labelledby="c-fields">
+  <h2 id="c-fields">Fields</h2>
+  <div class="field">
+  <label for="f-plain">Plain field</label>
+  <input id="f-plain" name="plain" type="text" value="">
+</div>
+  <div class="field">
+  <label for="f-hinted">With hint <span class="opt">(optional)</span></label>
+  <p class="hint" id="h-hinted">Short helper text.</p>
+  <input id="f-hinted" name="hinted" type="text" value="" aria-describedby="h-hinted">
+</div>
+  <div class="field has-error">
+  <label for="f-errored">With error</label>
+  <p class="field-error" id="e-errored"><svg class="i" aria-hidden="true"><use href="#i-circle-alert"/></svg><span>This date cannot be in the future.</span></p>
+  <input id="f-errored" name="errored" type="date" value="2027-02-01" aria-invalid="true" aria-describedby="e-errored">
+</div>
+  <div class="field">
+  <label for="f-filled">Filled field</label>
+  <input id="f-filled" name="filled" type="text" value="Metformin">
+</div>
+</section>
+<section class="slip" aria-labelledby="c-ticks">
+  <h2 id="c-ticks">Ticks and choices</h2>
+  <label class="tick"><input type="checkbox" name="t1" value="1"> <span>Unchecked box</span></label>
+  <label class="tick"><input type="checkbox" name="t2" value="1" checked> <span>Checked box <span class="sub">With note</span></span></label>
+  <div class="choices">
+    <label class="tick"><input type="radio" name="ch" value="same" checked> <span>Same</span></label>
+    <label class="tick"><input type="radio" name="ch" value="changed"> <span>Changed</span></label>
+    <label class="tick"><input type="radio" name="ch" value="stopped"> <span>Stopped</span></label>
+  </div>
+</section>
+<section class="slip" aria-labelledby="c-dose-entry">
+  <h2 id="c-dose-entry">Dose entry</h2>
+  <div data-dose class="dose-entry">
+  <div class="name-strength">
+<div class="field">
+  <label for="f-demo-name">Name of medicine</label>
+  <input id="f-demo-name" name="demo-name" type="text" value="Metoprolol">
+</div>
+    <div class="field strength"><label for="f-demo-strength">Strength</label><input id="f-demo-strength" name="demo-strength" type="text" value="25 mg" placeholder="500 mg"></div>
+  </div>
+  <fieldset>
+    <legend class="steps-title">When it is taken <span class="opt">(optional)</span></legend>
+    <div class="steps">
+      <div class="step step-morning">
+  <label for="f-demo-morning"><svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg><span>Morning</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-demo-morning" aria-label="Less, Morning"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-demo-morning" name="demo-morning" type="text" inputmode="decimal" maxlength="6" value="0.5" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-demo-morning" aria-label="More, Morning"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-afternoon">
+  <label for="f-demo-afternoon"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Afternoon</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-demo-afternoon" aria-label="Less, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-demo-afternoon" name="demo-afternoon" type="text" inputmode="decimal" maxlength="6" value="" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-demo-afternoon" aria-label="More, Afternoon"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+      <div class="step step-night">
+  <label for="f-demo-night"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Night</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-demo-night" aria-label="Less, Night"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <input id="f-demo-night" name="demo-night" type="text" inputmode="decimal" maxlength="6" value="0.5" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-demo-night" aria-label="More, Night"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  </div>
+</div>
+    </div>
+  </fieldset>
+  <details class="more">
+    <summary class="quiet">Not a daily pattern?</summary>
+    <div class="field">
+  <label for="f-demo-other">Other</label>
+  <p class="hint" id="h-demo-other">Use this instead of the boxes, for example: If needed.</p>
+  <input id="f-demo-other" name="demo-other" type="text" value="" aria-describedby="h-demo-other">
+</div>
+    <div class="field">
+  <label for="f-demo-units">Units per day <span class="opt">(optional)</span></label>
+  <p class="hint" id="h-demo-units">Filled from the boxes above.</p>
+  <input id="f-demo-units" name="demo-units" type="text" value="" aria-describedby="h-demo-units">
+</div>
+  </details>
+</div>
+</section>
+<section aria-labelledby="c-parts">
+  <h2 id="c-parts">Parts</h2>
+  <details class="slip part">
+    <summary>
+      <span class="tile"><svg class="i" aria-hidden="true"><use href="#i-message-square"/></svg></span>
+      <span class="row-body">
+        <span class="row-title">Closed part</span>
+        <span class="row-line">Not added yet</span>
+      </span>
+    </summary>
+    <p>Part body content.</p>
+  </details>
+  <details class="slip part" open>
+    <summary>
+      <span class="tile"><svg class="i" aria-hidden="true"><use href="#i-pill"/></svg></span>
+      <span class="row-body">
+        <span class="row-title">Open part</span>
+        <span class="row-line">1 change</span>
+      </span>
+    </summary>
+    <p>Part body content.</p>
+  </details>
+</section>
+<section class="slip" aria-labelledby="c-picker">
+  <h2 id="c-picker">Photo picker</h2>
+  <div class="picker">
+    <label class="pick pick-camera">
+      <span>Take a photo</span>
+      <input id="c-photo" type="file" name="photo" accept="image/jpeg,image/png" capture="environment">
+    </label>
+    <label class="pick pick-file">
+      <span>Choose a file</span>
+      <input id="c-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf">
+    </label>
+    <p class="chosen"></p>
+    <button class="btn btn-main" type="submit"><span>Save photo</span></button>
+  </div>
+</section>
+<section class="slip" aria-labelledby="c-code">
+  <h2 id="c-code">Code box</h2>
+  <div class="code-box">
+    <p class="sub">Invite code</p>
+    <p class="code">KULK-4829</p>
+  </div>
+</section>
+<section aria-labelledby="c-copy">
+  <h2 id="c-copy">Copy box</h2>
+  <section class="share slip" id="share">
+  <h2><label for="c-wa">Copy for WhatsApp</label></h2>
+  <p class="hint">Once you send this, it is outside SmritiCare. Send it only to people who should see it. Report files are not included.</p>
+  <textarea id="c-wa" readonly rows="9">Savitri Kulkarni
+For Dr Sudha Menon, Wed 13 Jan 2027</textarea>
+  <button class="btn btn-main js-only" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button>
+  <p class="status" role="status" id="c-wa-status"></p>
+</section>
+</section>
+</main>
+<nav class="bar" aria-label="Main">
+  <a href="home.html" aria-current="page"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg></span><span class="bar-word">Home</span></a>
+  <a href="files.html"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span><span class="bar-word">Files</span></a>
+  <a href="family.html"><span class="bar-icon"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span class="bar-word">Family</span></a>
+</nav>
+</body>
+</html>

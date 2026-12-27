@@ -1,0 +1,156 @@
+{# Building blocks of the screens. Names follow smriticare/templates/macros.html where one exists.
+   NEW marks the ones the app does not have yet. #}
+{% macro mark() %}<svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg>{% endmacro %}
+
+{# NEW #}{% macro icon(name, extra='') %}<svg class="i{{ ' ' ~ extra if extra }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
+
+{% macro back(href, label) %}<a class="back" href="{{ href }}">{{ icon('chevron-left') }}<span>{{ label }}</span></a>{% endmacro %}
+
+{% macro btn(href, label, style='btn-main', glyph=none) %}<a class="btn {{ style }}" href="{{ href }}">{% if glyph %}{{ icon(glyph) }}{% endif %}<span>{{ label }}</span></a>{% endmacro %}
+
+{% macro submit(label, style='btn-main', glyph=none) %}<button class="btn {{ style }}" type="submit">{% if glyph %}{{ icon(glyph) }}{% endif %}<span>{{ label }}</span></button>{% endmacro %}
+
+{# A list row. `tile` is an icon name; `lead` is ready-made markup that takes its place. #}
+{% macro row(href, title, line=none, tile=none, tone='', lead=none, lang=none) %}
+<a class="row{{ ' row-' ~ tone if tone }}" href="{{ href }}">
+  {% if lead %}{{ lead }}{% elif tile %}<span class="tile">{{ icon(tile) }}</span>{% endif %}
+  <span class="row-body"><span class="row-title"{% if lang %} lang="{{ lang }}"{% endif %}>{{ title }}</span>{% if line %}<span class="row-line">{{ line }}</span>{% endif %}</span>
+</a>
+{% endmacro %}
+
+{# NEW: the date as a calendar leaf. #}
+{% macro cal(month, day, dow, year, small=false) %}<span class="cal{{ ' cal-s' if small }}"><span class="cal-month">{{ month }}</span><span class="cal-day">{{ day }}</span><span class="cal-dow">{{ dow }}</span><span class="visually-hidden">{{ year }}</span></span>{% endmacro %}
+
+{% macro tag(word, tone='') %}<span class="tag{{ ' tag-' ~ tone if tone }}">{{ word }}</span>{% endmacro %}
+
+{# The dose as three joined cells. cells: three texts, '0' means no dose then. words: used when there are no cells. #}
+{% macro strip(cells=none, words=none, big=false) %}
+{% if cells %}
+<span class="strip{{ ' strip-big' if big }}">
+  {% for part in cells %}{% set slot = ['am', 'noon', 'night'][loop.index0] %}
+  <span class="cell cell-{{ slot }}{{ ' is-none' if part == '0' }}"><span class="cell-label">{{ icon(['sunrise', 'sun', 'moon'][loop.index0]) }}<span>{{ ['Morning', 'Afternoon', 'Night'][loop.index0] }}</span></span><span class="cell-value">{% if part == '0' %}<span class="dot"></span><span class="none-word">No dose</span>{% else %}{{ part }}{% endif %}</span></span>
+  {% endfor %}
+</span>
+{% elif words %}<span class="dose">{{ words }}</span>
+{% else %}<span class="tag tag-soon">Dose not recorded</span>{% endif %}
+{% endmacro %}
+
+{# NEW: the day chart for Home. med: name, strength, purpose, cells, tag. #}
+{% macro day_chart(meds, caption) %}
+<table class="day">
+  <caption class="visually-hidden">{{ caption }}</caption>
+  <thead><tr>
+    <th scope="col"><span class="visually-hidden">Medicine</span></th>
+    <th scope="col" class="band am">{{ icon('sunrise') }}<span>Morning</span></th>
+    <th scope="col" class="band noon">{{ icon('sun') }}<span>Afternoon</span></th>
+    <th scope="col" class="band night">{{ icon('moon') }}<span>Night</span></th>
+  </tr></thead>
+  <tbody>
+  {% for med in meds %}
+  <tr>
+    <th scope="row" class="day-med"><a href="medicine.html"><span class="day-name">{{ med.name }}</span> <span class="day-str">{{ med.strength }}</span>{% if med.purpose is defined %}<span class="day-purpose">{{ med.purpose }}</span>{% endif %}</a>{% if med.tag is defined %}{{ tag(med.tag) }}{% endif %}</th>
+    {% for part in med.cells %}
+    <td class="band {{ ['am', 'noon', 'night'][loop.index0] }}">{% if part == '0' %}<span class="dot"></span><span class="visually-hidden">no dose</span>{% else %}<span class="count-dose{{ ' half' if part == '½' }}">{{ part }}</span>{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{# NEW: medicines whose dose does not fit morning, afternoon and night. Always words. #}
+{% macro other_doses(meds) %}
+<ul class="other-doses">
+  {% for med in meds %}
+  <li><a href="medicine.html"><span class="day-name">{{ med.name }}</span> <span class="day-str">{{ med.strength }}</span></a>{% if med.tag is defined %}{{ tag(med.tag) }}{% endif %}
+    {% if med.words %}<span class="other-when">{{ med.words }}</span>{% else %}{{ tag('Dose not recorded', 'soon') }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{# NEW: was and now. #}
+{% macro was_now(was, now) %}
+<p class="was-now"><span class="was"><span class="was-word">Was</span> <span class="was-value">{{ was }}</span></span><span class="join">{{ icon('arrow-right') }}</span><span class="now"><span class="was-word">Now</span> <span class="was-value">{{ now }}</span></span></p>
+{% endmacro %}
+
+{% macro label_for(name, label, optional) %}<label for="f-{{ name }}">{{ label }}{% if optional %} <span class="opt">(optional)</span>{% endif %}</label>{% endmacro %}
+
+{% macro hints(name, hint, error) %}
+{% if hint %}<p class="hint" id="h-{{ name }}">{{ hint }}</p>{% endif %}
+{% if error %}<p class="field-error" id="e-{{ name }}">{{ icon('circle-alert') }}<span>{{ error }}</span></p>{% endif %}
+{% endmacro %}
+
+{% macro field(name, label, value='', type='text', hint=none, optional=false, error=none, placeholder=none) %}
+<div class="field{{ ' has-error' if error }}">
+  {{ label_for(name, label, optional) }}
+  {{ hints(name, hint, error) }}
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if error %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif hint %} aria-describedby="h-{{ name }}"{% endif %}>
+</div>
+{% endmacro %}
+
+{% macro textarea(name, label, value='', rows=3, hint=none, optional=false, error=none) %}
+<div class="field{{ ' has-error' if error }}">
+  {{ label_for(name, label, optional) }}
+  {{ hints(name, hint, error) }}
+  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}">{{ value }}</textarea>
+</div>
+{% endmacro %}
+
+{% macro tick(name, label, checked=false, type='checkbox', value='1', sub=none, id=none) %}
+<label class="tick"><input type="{{ type }}" name="{{ name }}" value="{{ value }}"{% if id %} id="{{ id }}"{% endif %}{% if checked %} checked{% endif %}> <span>{{ label }}{% if sub %} <span class="sub">{{ sub }}</span>{% endif %}</span></label>
+{% endmacro %}
+
+{# One time of day: a coloured block with the amount and two buttons. #}
+{% macro stepper(prefix, slot, label, glyph, value='', error=none) %}
+<div class="step step-{{ slot }}{{ ' has-error' if error }}">
+  <label for="f-{{ prefix }}{{ slot }}">{{ icon(glyph) }}<span>{{ label }}</span></label>
+  <div class="step-row">
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-{{ prefix }}{{ slot }}" aria-label="Less, {{ label }}">{{ icon('minus') }}</button>
+    <input id="f-{{ prefix }}{{ slot }}" name="{{ prefix }}{{ slot }}" type="text" inputmode="decimal" maxlength="6" value="{{ value }}" data-slot>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-{{ prefix }}{{ slot }}" aria-label="More, {{ label }}">{{ icon('plus') }}</button>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro dose_fields(prefix='', name=none, strength='', slots=('', '', ''), other='', units='', open=false, check={}) %}
+<div data-dose class="dose-entry">
+  <div class="name-strength">
+    {% if name is not none %}{{ field(prefix ~ 'name', 'Name of medicine', name, hint=check.get("name")) }}{% endif %}
+    <div class="field strength">{{ label_for(prefix ~ 'strength', 'Strength', false) }}{{ hints(prefix ~ 'strength', check.get("strength"), none) }}<input id="f-{{ prefix }}strength" name="{{ prefix }}strength" type="text" value="{{ strength }}" placeholder="500 mg"></div>
+  </div>
+  {% if check.get("dose") %}<p class="hint">{{ check["dose"] }}</p>{% endif %}
+  <fieldset>
+    <legend class="steps-title">When it is taken <span class="opt">(optional)</span></legend>
+    <div class="steps">
+      {{ stepper(prefix, 'morning', 'Morning', 'sunrise', slots[0]) }}
+      {{ stepper(prefix, 'afternoon', 'Afternoon', 'sun', slots[1]) }}
+      {{ stepper(prefix, 'night', 'Night', 'moon', slots[2]) }}
+    </div>
+  </fieldset>
+  <details class="more"{% if open or other %} open{% endif %}>
+    <summary class="quiet">Not a daily pattern?</summary>
+    {{ field(prefix ~ 'other', 'Other', other, hint='Use this instead of the boxes, for example: If needed.') }}
+    {{ field(prefix ~ 'units', 'Units per day', units, hint='Filled from the boxes above.', optional=true) }}
+  </details>
+</div>
+{% endmacro %}
+
+{% macro errors_summary(items) %}
+<div class="notice notice-problem summary" role="alert" tabindex="-1">
+  <p><b>Please check these:</b></p>
+  <ul>{% for target, message in items %}<li><a href="#f-{{ target }}">{{ message }}</a></li>{% endfor %}</ul>
+</div>
+{% endmacro %}
+
+{# One line of "what changed". The words stay in this order: tests read them. #}
+{% macro change(verb, what, line) %}<li><b class="tag">{{ verb }}</b> <span class="what">{{ what }}</span> <span class="sub">{{ line }}</span></li>{% endmacro %}
+
+{% macro copy_box(id, text) %}
+<section class="share slip" id="share">
+  <h2><label for="{{ id }}">Copy for WhatsApp</label></h2>
+  <p class="hint">Once you send this, it is outside SmritiCare. Send it only to people who should see it. Report files are not included.</p>
+  <textarea id="{{ id }}" readonly rows="9">{{ text }}</textarea>
+  <button class="btn btn-main js-only" type="button">{{ icon('copy') }}<span>Copy text</span></button>
+  <p class="status" role="status" id="{{ id }}-status"></p>
+</section>
+{% endmacro %}

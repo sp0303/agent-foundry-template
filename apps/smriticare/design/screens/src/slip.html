@@ -1,0 +1,55 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'files' %}
+{% set wrap_class = 'wrap wrap-slip' %}
+{% block title %}Check against the slip{% endblock %}
+{% block back %}{{ m.back('wrapup.html', 'Back') }}{% endblock %}
+{% macro confirm(n, name) %}<label class="tick confirm-tick"><input type="checkbox" name="line-{{ n }}-tick" value="1"> <span>This matches the slip. Save this medicine.<span class="visually-hidden"> {{ name }}</span></span></label>{% endmacro %}
+{% block content %}
+<h1>Check against the slip</h1>
+<p class="sub">Savitri Kulkarni, Dr Sudha Menon, 13 Jan 2027</p>
+<p class="notice notice-soon"><b>A computer read this photo and may be wrong.</b> Tick only what matches.</p>
+<div class="confirm">
+<div class="slip-photo" id="photo">
+  <div class="photo-box"><p class="hint">Prescription photo you added</p></div>
+  <div class="photo-tools"><button class="btn btn-quiet small js-only" type="button" aria-pressed="false">Make photo bigger</button><a class="quiet" href="#photo">Open photo full size (new tab)</a></div>
+</div>
+<form method="post">
+  <fieldset class="slip line">
+    <legend>Medicine 1 of 3</legend>
+    <h2>Metformin <span class="nowrap">500 mg</span></h2>
+    {{ m.strip(['1', '0', '1']) }}
+    <p>Already on the list.</p>
+    <p><a class="quiet" href="medicine.html">Slip says something else? Change it on the medicine's page (new tab).</a></p>
+  </fieldset>
+  <fieldset class="slip line">
+    <legend>Medicine 2 of 3</legend>
+    <h2>Dose differs from your list</h2>
+    <div class="compare">
+      <div><p class="sub">Your list:</p><p><b>Amlodipine</b> <span class="nowrap">5 mg</span></p>{{ m.strip(['0', '0', '1']) }}</div>
+      <div><p class="sub">Read from slip:</p><p><b>Amlodipine</b> <span class="nowrap">5 mg</span></p>{{ m.strip(['1', '0', '1']) }}</div>
+    </div>
+    {{ m.dose_fields('line-1-', 'Amlodipine', '5 mg', ('1', '0', '1')) }}
+    <fieldset class="field">
+      <legend>Which is it?</legend>
+      {{ m.tick('line-1-choice', 'Change this one: Amlodipine 5\u00a0mg, 0\u20110\u20111', type='radio') }}
+      {{ m.tick('line-1-choice', 'It is new, taken as well', type='radio', value='new') }}
+    </fieldset>
+    <p class="hint">On a change, anything left empty stays as on your list.</p>
+    {{ confirm(2, 'Amlodipine') }}
+  </fieldset>
+  <fieldset class="slip line">
+    <legend>Medicine 3 of 3</legend>
+    <h2>Pantoprazole <span class="nowrap">40 mg</span></h2>
+    <p>{{ m.tag('Dose not read from the slip', 'soon') }}</p>
+    <p class="sub">Starts 13 Jan 2027</p>
+    {{ m.dose_fields('line-2-', 'Pantoprazole', '40 mg', open=true, check={'name': 'Check the slip', 'dose': 'Check the slip: when it is taken'}) }}
+    {{ confirm(3, 'Pantoprazole') }}
+  </fieldset>
+  <p>Only ticked lines are saved.</p>
+  {{ m.submit('Save ticked') }}
+  <p><a class="quiet" href="reports.html">Delete this draft</a></p>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'files' %}
+{% block title %}Visit{% endblock %}
+{% block back %}{{ m.back('home.html', 'Visits') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <div class="visit-head">
+    {{ m.cal('Jan', '13', 'Wed', '2027') }}
+    <div>
+      <p class="sub">Savitri Kulkarni</p>
+      <h1>Wed 13 Jan 2027, 10:30 am</h1>
+      <p><b>Dr Sudha Menon</b>, diabetes, Lakeside Clinic, Baner</p>
+      <p><b>Reason:</b> Three-month sugar review</p>
+    </div>
+  </div>
+  <h2>What to tell the doctor</h2>
+  <p>Feet are swollen by evening, for about three weeks. Morning sugar at home was between 130 and 165 in December. She felt shaky twice in November, both times before lunch.</p>
+  <p><a href="#calendar">Add to calendar</a></p>
+  <p class="hint">Your calendar app can remind you. If the date changes, add it again and delete the old one.</p>
+  <p><a class="quiet" href="#edit">Edit visit details</a></p>
+</div>
+
+{{ m.btn('brief.html', 'Open the brief', 'btn-main', 'file-text') }}
+
+<section class="slip" aria-labelledby="going">
+  <h2 id="going">Going on the brief</h2>
+  <h3>Our questions</h3>
+  <ol class="asks">
+    <li>Why are her feet swelling, and does it need a test?</li>
+    <li>What should we do at home if her sugar goes low again?</li>
+    <li>Are her home sugar readings all right for her age?</li>
+    <li>Can she fast on Ekadashi?</li>
+  </ol>
+  <p><a href="#questions">Add a question</a></p>
+
+  <h3>Reports</h3>
+  <form method="post" action="visit.html">
+    {{ m.tick('report', 'HbA1c and fasting sugar', checked=true, value='1', sub='8 Jan 2027') }}
+    {{ m.tick('report', 'Kidney function', checked=true, value='2', sub='8 Jan 2027') }}
+    {{ m.tick('report', 'ECG', checked=true, value='3', sub='3 Dec 2026') }}
+    {{ m.submit('Save reports', 'btn-second small') }}
+  </form>
+  <p><a href="#reports">Add a report</a></p>
+</section>
+
+<details>
+  <summary class="quiet">Cancel this visit</summary>
+  <div class="slip">
+    <p>This removes the visit from the list. Questions and reports stay in Savitri's file.</p>
+    <form method="post" action="home.html">
+      {{ m.submit('Cancel visit', 'btn-danger') }}
+    </form>
+  </div>
+</details>
+{% endblock %}

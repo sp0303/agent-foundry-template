@@ -1,6 +1,6 @@
 # SmritiCare Stage 2: reading the slip
 
-Extends `spec.md`: existing components and tokens, no icons, forms work without script. `docs/task-ai.md` wins on behaviour. Braced values are filled in.
+Extends `spec.md` (look: `screens/slip.html`): existing components, tokens and icons, forms work without script. `docs/task-ai.md` wins on behaviour. Braced values are filled in.
 
 ## Test banner (made-up readings on)
 

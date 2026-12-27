@@ -1,0 +1,55 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'files' %}
+{% block title %}Amlodipine{% endblock %}
+{% block back %}{{ m.back('medicines.html', 'Back to medicines') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <p class="sub">Savitri Kulkarni</p>
+  <h1>Amlodipine 5 mg</h1>
+  <p>{{ m.strip(d.amlodipine.cells, none, true) }}</p>
+  <dl>
+    <dt>What it is for</dt><dd>Blood pressure</dd>
+    <dt>Prescribed by</dt><dd>Dr Anil Deshpande</dd>
+    <dt>Started on</dt><dd>4 Mar 2025</dd>
+  </dl>
+</div>
+
+<div class="list">
+  {{ m.row('medicine-form.html', 'Dose or strength changed', tile='pencil') }}
+  {{ m.row('medicine.html', 'Stopped', tile='circle-stop') }}
+  {{ m.row('medicine-form.html', 'Fix a typing mistake', tile='refresh-cw') }}
+</div>
+
+<form method="post" action="medicine.html" class="slip block" id="count">
+  <h2>Count again</h2>
+  {{ m.field('stock', 'Tablets left', type='text') }}
+  {{ m.field('stock_date', 'Counted on', '2027-01-11', type='date') }}
+  {{ m.submit('Save count', 'btn-second') }}
+</form>
+
+<section class="slip" aria-labelledby="history">
+  <h2 id="history">History</h2>
+  <ul class="items">
+    <li>
+      <p><b>Changed</b> 2.5 mg to 5 mg, 3 Dec 2026</p>
+      <p class="sub">BP was high at home. Added by Rohan</p>
+    </li>
+    <li>
+      <p><b>Started</b> 2.5 mg, 0-0-1, 4 Mar 2025</p>
+      <p class="sub">Added by Meera</p>
+    </li>
+  </ul>
+</section>
+
+<details>
+  <summary class="quiet">Entered by mistake</summary>
+  <div class="slip">
+    <p>It will be hidden from the brief and lists. The history keeps it.</p>
+    <form method="post" action="medicines.html">
+      {{ m.submit('Mark as entered by mistake', 'btn-danger') }}
+    </form>
+  </div>
+</details>
+{% endblock %}

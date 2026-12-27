@@ -1,0 +1,28 @@
+{% extends "_base.html" %}
+{% import "_macros.html" as m %}
+{% import "_data.html" as d %}
+{% set tab = 'files' %}
+{% block title %}Add a medicine{% endblock %}
+{% block back %}{{ m.back('medicines.html', 'Back to medicines') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>Add a medicine</h1>
+  <p class="sub">Savitri Kulkarni</p>
+  {{ m.errors_summary([('start_date', 'This date cannot be in the future.')]) }}
+  <form method="post" action="medicines.html">
+    {{ m.dose_fields('', 'Metoprolol', '25 mg', ('0.5', '', '0.5')) }}
+    {{ m.field('purpose', 'What it is for', 'Heart rate', optional=true) }}
+    {{ m.field('prescriber', 'Prescribed by', 'Dr Anil Deshpande', optional=true) }}
+    {{ m.field('start_date', 'Started on', '2027-02-01', type='date', optional=true, hint='Leave blank if you do not remember.', error='This date cannot be in the future.') }}
+    <fieldset>
+      <legend>Count at home <span class="opt">(optional)</span></legend>
+      {{ m.field('stock', 'How many are left', type='text') }}
+      {{ m.field('stock_date', 'Counted on', '2027-01-11', type='date') }}
+    </fieldset>
+    <div class="actions">
+      {{ m.submit('Save', 'btn-main') }}
+      <button class="btn btn-second" type="submit" name="again" value="1">Save and add another</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
