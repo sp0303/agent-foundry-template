@@ -1,5 +1,7 @@
 """What the operator runs: clean-up, end-sessions after a restore, init and check-slips."""
 import copy
+import re
+from pathlib import Path
 
 import pytest
 
@@ -126,3 +128,9 @@ def test_rows_pair_by_name_then_order():
     row = lambda name: {"name": name}
     pairs, missed, invented = accuracy.pair([row("A"), row("B"), row("C")], [row("b"), row("x")])
     assert pairs == [(row("B"), row("b")), (row("A"), row("x"))] and (missed, invented) == (1, 0)
+
+
+def test_the_proxy_waits_longer_than_a_read():
+    example = (Path(__file__).parent.parent / "deploy" / "nginx.conf.example").read_text(encoding="utf-8")
+    block = re.search(r"location ~ (\S+) \{[^}]*?\n\s*proxy_read_timeout 75s;", example)
+    assert re.search(block[1], "/prefix/reports/12/read")

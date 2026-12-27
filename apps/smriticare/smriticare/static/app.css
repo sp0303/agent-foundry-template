@@ -244,18 +244,20 @@ fieldset.slip > legend + * { clear: both; }
 .photo-box { overflow: auto; max-height: 35vh; border: var(--line) solid var(--edge); }
 .photo-box img { display: block; width: 100%; height: auto; }
 .bigger .photo-box img { width: 250%; max-width: none; }
-.photo-tools { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0; }
+.photo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin: 0; font-size: 0.875rem; }
+.photo-tools .btn { width: auto; margin: 0; }
 .confirm-tick { min-height: 3rem; align-items: center; font-weight: var(--weight-strong); }
 /* The photo stays in sight only where there is room: not on short screens or with large text. */
 @media (min-height: 37.5em) {
-  .confirm .slip-photo { position: sticky; top: 0; z-index: 2; }
-  html:has(.confirm) { scroll-padding-top: calc(35vh + 5rem); }
+  .confirm .slip-photo { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; max-height: 35vh; }
+  .confirm .photo-box { flex: 1; min-height: 0; }
+  html:has(.confirm) { scroll-padding-top: calc(35vh + 1rem); }
   .see-photo { display: none; }
 }
 @media (min-width: 60rem) {
   .wrap.wrap-slip { max-width: 70rem; }
   .confirm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .confirm .slip-photo { position: sticky; top: 0; }
+  .confirm .slip-photo { position: sticky; top: 0; max-height: 90vh; }
   .confirm .photo-box { max-height: 80vh; }
   html:has(.confirm) { scroll-padding-top: 0; }
   .see-photo { display: none; }

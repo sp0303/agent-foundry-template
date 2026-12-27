@@ -277,6 +277,19 @@ CREATE TABLE edits (family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE
   PRIMARY KEY (family_id, kind, row_id));    -- who last saved a shared record (5.12)
 ```
 
+Migration 003 adds reading a slip (`docs/task-ai.md`):
+
+```sql
+ai_consents(id, family_id, company, country, retention, version, given_by, given_at,
+            withdrawn_by, withdrawn_at)                 -- one active row per family
+slip_reads(id, family_id, report_id UNIQUE, status 'running'|'unconfirmed', draft, started_at)
+ai_family_days(family_id, day, reads)                   -- daily limit
+ai_months(month, reads)                                 -- service-wide budget
+```
+
+A draft is dropped after 7 days, a `running` row after 90 seconds. `medicine_events.source` is `photo`
+for what was saved from a slip.
+
 ## 4. Routes
 
 Paths sit under the optional URL prefix. "User" = any logged-in member. Every id is looked up inside the caller's
@@ -351,6 +364,19 @@ another family's id → 404; member on an owner route → 403.
 | GET, POST | `/account` | user | Display name | |
 | GET, POST | `/account/password` | user | Current and new password; ends the user's other sessions | 400; 429 |
 | POST | `/account/recovery-code` | owner | Password; shows a new code once (200) | 400; 429 |
+
+Only when a provider and the three notice facts are set; otherwise 404 (`slip.py`, `confirm.py`, `ai/`):
+
+| Method | Path | Who | Purpose | Specific errors |
+|---|---|---|---|---|
+| GET, POST | `/family/ai` | owner | Notice and turn on | 400 box not ticked |
+| POST | `/family/ai/off` | owner | Withdraw consent, delete all drafts | |
+| POST | `/reports/<id>/read` | user | One read; answers 303 to the screen, with `?result=` on failure | 404 unless opted in and a JPG or PNG prescription |
+| GET, POST | `/reports/<id>/slip` | user | Photo and read button, or the confirm screen; save ticked lines | 400, 409 nothing saved |
+| GET, POST | `/reports/<id>/slip/discard` | user | Confirm, delete the draft | |
+
+Two lock files in `DATA_DIR/locks` allow two reads at once across workers. The provider is called
+outside any transaction, once, with a total deadline and no retry.
 
 ## 5. Algorithms
 
@@ -652,6 +678,9 @@ Files are served only through the app after `g.store.get`, with the stored MIME 
 | `MIN_FREE_MB` | `500` | Disk floor for uploads |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
 | `MAX_RECORDS` | `2000` | Most rows of one kind per family |
+| `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` | empty | All or none; `fake` alone, on loopback only |
+| `AI_COMPANY`, `AI_COUNTRY`, `AI_RETENTION` | empty | The notice; off until all are set |
+| `AI_FAMILY_DAILY` / `AI_MONTHLY_BUDGET_INR` / `AI_MAX_COST_INR` / `AI_TIMEOUT_S` | `5` / `500` / `5` / `40` | Limits |
 
 Invalid values stop start-up with a one-line reason. A small WSGI wrapper sets `SCRIPT_NAME` to the prefix and removes it from `PATH_INFO` if
 present, so it works whether or not the proxy strips it. All links use `url_for`. With `PROXY_HOPS=0` behind a proxy, all users share one IP
@@ -661,7 +690,8 @@ and one throttle: the README must say so.
 
 - **Start:** `flask --app smriticare init && gunicorn -c gunicorn.conf.py 'smriticare:create_app()'`, the same in Docker and systemd.
 - **`init`:** creates directories (0700), applies migrations, then cleans up: expired sessions, attempts and form keys over a day old, expired
-  backups, and upload or `tmp` files over an hour old with no database row.
+  backups, and upload or `tmp` files over an hour old with no database row; also drafts over 7 days, dead reads and day counts over
+  30 days. It warns when a provider is set and a notice fact is empty.
 - **Migrations:** `migrations/NNN_name.sql`, applied in order above `PRAGMA user_version`, each in one transaction that also sets the version. An
   existing database is first copied with `VACUUM INTO backups/pre-<version>-<stamp>.db`. Forward only. The app will not start if the version
   differs from the code's.
@@ -669,7 +699,10 @@ and one throttle: the README must say so.
   `uploads/`, then does the same clean-up as `init`. Safe while running. Links take almost no space but share the disk, so copy the folder,
   encrypted, to another machine in India.
 - **Restore:** stop the app, set the old `DATA_DIR` aside, **copy** (not move or link) the backup's `smriticare.db` and `uploads/` into a new one, run
-  `init` and `end-sessions`, start, repeat later removals, resets and deletions.
+  `init` and `end-sessions`, start, repeat later removals, resets and deletions. `end-sessions` also withdraws every AI consent and
+  deletes all drafts.
+- **`check-slips <dir>`:** the accuracy gate for reading slips (README); counts only.
+- **Proxy:** `proxy_read_timeout 75s` for `/reports/<id>/read`.
 
 ## 11. Decisions
 
