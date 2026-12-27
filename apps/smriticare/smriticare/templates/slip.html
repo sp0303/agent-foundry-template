@@ -38,7 +38,7 @@
     {% if row['asked'] %}<input type="hidden" name="{{ p }}asked" value="{{ row['asked'] }}">{% endif %}
     {% for c in row['candidates'] %}<input type="hidden" name="{{ p }}seen-{{ c['id'] }}" value="{{ c['seen'] }}">{% endfor %}
 
-    {% if row['case'] == 'same' and not row['ticked'] %}
+    {% if row['case'] == 'same' and not row['ticked'] and not row['asked'] %}
     {% for name, value in v.items() %}{% if value %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
     <h2 id="f-{{ p }}tick">{{ row['same']['name'] }}{% if row['same']['strength'] %} <span class="nowrap">{{ row['same']['strength'] }}</span>{% endif %}</h2>
     {{ m.strip(row['same']) }}
@@ -51,22 +51,26 @@
     {% if row['case'] == 'stopped' %}<p class="notice notice-soon">{{ t('slip.stopped', date=row['stopped_on']|day) }}</p>{% endif %}
     {% if row['case'] in ('new', 'stopped') and row['check'].get('dose') and not row['read']['pattern'] and not row['read']['units_milli'] %}<p>{{ m.tag(t('slip.dose_not_read'), 'soon') }}</p>{% endif %}
     {% if row['case'] == 'new' and visit %}<p class="sub">{{ t('slip.starts', date=visit['visit_date']|day) }}</p>{% endif %}
-    {% if row['case'] == 'differs' %}
-    <h2>{{ t('slip.differs.' ~ row['differs']) }}</h2>
+    {% if row['case'] in ('differs', 'unread') %}
+    <h2>{{ t('slip.' ~ row['case'] ~ '.' ~ (row['differs'] if row['case'] == 'differs' else row['unread'])) }}</h2>
+    {% if row['case'] == 'differs' %}<p>{{ t('slip.same_leave') }}</p>{% endif %}
     <div class="compare">
       <div>
         <p class="sub">{{ t('slip.your_list') }}</p>
         {% for c in row['candidates'] %}<p><b>{{ c['name'] }}</b>{% if c['strength'] %} <span class="nowrap">{{ c['strength'] }}</span>{% endif %}</p>{{ m.strip(c) }}{% endfor %}
       </div>
+      {% if row['case'] == 'differs' or v[p ~ 'strength'] or row['read']['pattern'] or row['read']['units_milli'] %}
       <div>
         <p class="sub">{{ t('slip.from_slip') }}</p>
         <p><b>{{ v[p ~ 'name'] }}</b>{% if v[p ~ 'strength'] %} <span class="nowrap">{{ v[p ~ 'strength'] }}</span>{% endif %}</p>
         {% if row['check'].get('dose') and not row['read']['pattern'] and not row['read']['units_milli'] %}<p>{{ m.tag(t('slip.dose_not_read'), 'soon') }}</p>{% else %}{{ m.strip(row['read']) }}{% endif %}
       </div>
+      {% endif %}
     </div>
+    {% if row['case'] == 'unread' %}<p>{{ t('slip.look') }}</p>{% endif %}
     {% endif %}
 
-    {{ m.dose_fields(p, v, errors, units=false, named=true, open=true, check=row['check']) }}
+    {{ m.dose_fields(p, v, errors, units=false, named=true, open=true, check=row['check'], examples=false) }}
     {{ m.field(p ~ 'units', t('slip.units'), v, errors, hint=t('slip.units_hint'), mode='decimal', maxlength=7) }}
     {{ m.field(p ~ 'duration', t('slip.duration'), v, errors, optional=true, hint=row['check'].get('duration')) }}
     {% if not visit %}{{ m.field(p ~ 'start_date', t('medicine.start_date'), v, errors, type='date', optional=true, hint=t('slip.start_new_only') if row['candidates'] else none) }}{% endif %}
@@ -123,6 +127,9 @@
   {% endfor %}
   {% endif %}
 
+  {% set found = t('slip.found.zero') if not rows else t('slip.found.one' if rows|length == 1 else 'slip.found.other', n=rows|length) %}
+  {% set found_count = t('slip.found_count_zero' if not rows else 'slip.found_count') %}
+  <p>{{ found }} {{ found_count }} <a href="{{ url_for('medicines.index', person_id=person['id']) }}" target="_blank" rel="noopener">{{ t('slip.found_link') }}</a>.</p>
   <p>{{ t('slip.only_ticked') }}</p>
   <button class="btn btn-main" type="submit">{{ t('slip.save') }}</button>
   <p><a class="quiet" href="{{ url_for('slip.discard', report_id=report['id']) }}">{{ t('slip.discard') }}</a></p>

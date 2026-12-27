@@ -93,13 +93,15 @@ printed, with written permission that covers the provider. In one folder put the
 one person and checked by another). On a separate installation:
 
 ```bash
-flask --app smriticare check-slips /path/to/folder   # [--max-wrong 2] [--max-invented 0]
+flask --app smriticare check-slips /path/to/folder   # [--max-wrong 2] [--max-invented 0] [--max-missed 5]
 ```
 
-It prints counts only and fails on any invented row, or on more than 2% of rows with a wrong name or
-strength. A slip that could not be read does not count towards the 30. Record the counts, model and
-date in `docs/slip-accuracy.md`, delete the photos, and repeat after any change of model or
-instructions.
+It prints counts only and also lists slips not read by kind (`unreadable`, `cut or garbled`,
+`timeout`, `other`). It passes only when at least 30 real slips were read, at most 10% of slips were
+not read, there are no invented rows, at most 5% of expected rows were missed, and at most 2% of
+expected rows have a wrong name, strength or timing. Blanks are acceptable, and slips not read count
+in no percentage. Record the counts, model and date in `docs/slip-accuracy.md`, delete the photos,
+and repeat after any change of model or instructions.
 
 ## Deploy
 

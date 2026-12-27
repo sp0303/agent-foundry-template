@@ -150,14 +150,17 @@ def register(app) -> None:
     @app.cli.command("check-slips")
     @click.argument("folder", type=click.Path(exists=True, file_okay=False))
     @click.option("--max-wrong", type=click.FloatRange(0, 100), default=2.0,
-                  help="Percent of expected rows that may have a wrong name or strength.")
+                  help="Percent of expected rows that may have a wrong name, strength or timing.")
     @click.option("--max-invented", type=click.IntRange(0), default=0)
-    def check_slips(folder, max_wrong, max_invented):
+    @click.option("--max-missed", type=click.FloatRange(0, 100), default=5.0,
+                  help="Percent of expected rows that may be missed.")
+    def check_slips(folder, max_wrong, max_invented, max_missed):
         """Read the photos in FOLDER and compare them with its expected.csv. Prints counts only."""
         config = current_app.config
         if config["AI_PROVIDER"] in ("", "fake"):
             raise click.ClickException("set AI_PROVIDER, AI_MODEL and AI_API_KEY to a real provider first")
         adapter = importlib.import_module(f"smriticare.ai.{config['AI_PROVIDER']}")
+        kinds = {"bad_answer": "cut or garbled", "timeout": "timeout"}
         wanted = accuracy.expected(folder)
         results, failures = [], {}
         conn = db.connect(config["DATA_DIR"])
@@ -175,15 +178,15 @@ def register(app) -> None:
                     read = draft["medicines"] if draft["readable"] else None
                     kind = None if draft["readable"] else "unreadable"
                 except photo.BadPhoto:
-                    kind = "photo"
+                    kind = "other"
                 except ai.SlipError as error:
-                    kind = error.kind
+                    kind = kinds.get(error.kind, "other")
                 if kind:
                     failures[kind] = failures.get(kind, 0) + 1
                 results.append((rows, read))
         finally:
             conn.close()
-        lines, passed = accuracy.score(results, max_wrong, max_invented)
+        lines, passed = accuracy.score(results, max_wrong, max_invented, max_missed)
         click.echo(f"provider: {config['AI_PROVIDER']}, model: {config['AI_MODEL']}, date: {clock.today()}")
         for kind, number in sorted(failures.items()):
             click.echo(f"slips not read ({kind}): {number}")

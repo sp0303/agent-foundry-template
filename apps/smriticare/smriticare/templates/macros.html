@@ -73,7 +73,7 @@
 
 {# Morning, afternoon and night side by side. Anything else sits behind a disclosure that
    works without JavaScript and is open whenever it holds something or has an error. #}
-{% macro dose_fields(prefix, values, errors, units=true, named=false, name_required=false, open=false, check={}) %}
+{% macro dose_fields(prefix, values, errors, units=true, named=false, name_required=false, open=false, check={}, examples=true) %}
 {% set slots = values.get(prefix ~ 'morning') or values.get(prefix ~ 'afternoon') or values.get(prefix ~ 'night') %}
 {% set more = open or values.get(prefix ~ 'other') or errors.get(prefix ~ 'other') or errors.get(prefix ~ 'units') or (units and values.get(prefix ~ 'units') and not slots) %}
 <div data-dose class="dose-entry">
@@ -81,7 +81,7 @@
   {% if named %}{{ field(prefix ~ 'name', t('medicine.name'), values, errors, required=name_required, hint=check.get('name')) }}{% endif %}
   <div class="field strength{% if errors.get(prefix ~ 'strength') %} has-error{% endif %}">
     <label for="f-{{ prefix }}strength">{{ t('medicine.strength') }}</label>
-    <input id="f-{{ prefix }}strength" name="{{ prefix }}strength" type="text" value="{{ values.get(prefix ~ 'strength', '') }}" maxlength="120" placeholder="{{ t('medicine.strength_hint') }}"{{ described(prefix ~ 'strength', errors, check.get('strength')) }}>
+    <input id="f-{{ prefix }}strength" name="{{ prefix }}strength" type="text" value="{{ values.get(prefix ~ 'strength', '') }}" maxlength="120"{% if examples %} placeholder="{{ t('medicine.strength_hint') }}"{% endif %}{{ described(prefix ~ 'strength', errors, check.get('strength')) }}>
     {{ hints(prefix ~ 'strength', errors, check.get('strength')) }}
   </div>
 </div>

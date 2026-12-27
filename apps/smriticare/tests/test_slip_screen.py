@@ -871,7 +871,7 @@ TWICE = {"strength": "500 mg", "morning": "1", "night": "1"}
 def test_an_unread_part_is_never_already_on_the_list(owner, now, monkeypatch, drafted, heading):
     slip, medicine = shown(owner, now, monkeypatch, TWICE, drafted)
     page = slip.page()
-    assert "Already on the list" not in page and f"<h3>{heading}</h3>" in page
+    assert "Already on the list" not in page and f"<h2>{heading}</h2>" in page
     assert "Your list:" in page and "Look at the slip. If it is the same as your list, leave this unticked." in page
     assert 'name="slip-0-tick"' in page and f'name="slip-0-choice" value="{medicine}"' in page
     assert "slip-0-choice" not in slip.form() and "slip-0-tick" not in slip.form()
@@ -888,6 +888,14 @@ def test_an_unread_part_typed_in_can_be_saved_and_the_row_stays_open(owner, now,
     assert medicines(owner)[0]["strength"] == "850 mg"
 
 
+def test_unread_with_a_new_strength_keeps_the_listed_dose_and_units(owner, now, monkeypatch):
+    slip, medicine = shown(owner, now, monkeypatch, {"strength": "500 mg", "other": "with food", "units": "3"}, {})
+    assert "Could not read the strength or when it is taken" in slip.page()
+    slip.save(ticked(0, slip_0_strength="850 mg", slip_0_choice=medicine))
+    saved, = medicines(owner)
+    assert (saved["strength"], saved["pattern"], saved["units_milli"]) == ("850 mg", "with food", 3000)
+
+
 @pytest.mark.parametrize("listed,drafted,heading", [
     (TWICE, {"strength": "500 mg", "pattern": "BD"}, "Written differently from your list"),
     (TWICE, {"pattern": "BD"}, "Written differently from your list"),
@@ -898,8 +906,16 @@ def test_an_unread_part_typed_in_can_be_saved_and_the_row_stays_open(owner, now,
 def test_the_heading_says_how_it_differs_and_never_reads_bd(owner, now, monkeypatch, listed, drafted, heading):
     slip, _ = shown(owner, now, monkeypatch, listed, drafted)
     page = slip.page()
-    assert f"<h3>{heading}</h3>" in page and "Same dose? Leave this unticked." in page
-    assert page.count("<h3>") == 1
+    assert f"<h2>{heading}</h2>" in page and "Same dose? Leave this unticked." in page
+    headings = (
+        "Dose differs from your list",
+        "Strength differs from your list",
+        "Written differently from your list",
+        "Could not read the strength",
+        "Could not read when it is taken",
+        "Could not read the strength or when it is taken",
+    )
+    assert sum(page.count(f"<h2>{text}</h2>") for text in headings) == 1
 
 
 @pytest.mark.parametrize("pattern", ["0-0-0", "0.0-0-0", "0-0-0-0"])
@@ -916,7 +932,7 @@ def test_all_zero_boxes_are_blank_and_never_wipe_the_listed_dose(owner, now, mon
 def test_typed_entry_still_takes_zero_boxes_as_before(owner, now):
     person = owner.add_person()
     owner.add_medicine(person, "Metformin", morning="0", night="0")
-    assert medicines(owner)[0]["pattern"] == "0-0-0"
+    assert medicines(owner)[0]["pattern"] is None
 
 
 def test_the_count_of_medicines_found_is_said_above_the_buttons(owner, now, monkeypatch):
@@ -927,6 +943,29 @@ def test_the_count_of_medicines_found_is_said_above_the_buttons(owner, now, monk
     assert page.index("The computer found") < page.index("Only ticked lines are saved.")
     answers(monkeypatch, one("Calcium"))
     assert "The computer found 1 medicine." in Slip(owner, now, person=slip.person).page()
+
+
+def test_zero_medicines_found_sentence_on_draft_with_only_follow_up(owner, now, monkeypatch):
+    answers(monkeypatch, {"readable": True, "follow_up": {"text": "Come back", "date": now.day(10)},
+                          "tests": [], "medicines": []})
+    slip = Slip(owner, now)
+    page = slip.page()
+    assert "The computer found no medicines. If there are any on the slip, add them by hand on the" in page
+    assert f'<a href="/people/{slip.person}/medicines" target="_blank" rel="noopener">medicines list</a>.' in page
+    assert "Count them on the slip." not in page
+
+
+def test_slip_medicine_lines_have_no_placeholders_while_typed_entry_keeps_example(owner, now, monkeypatch):
+    draft = {"readable": True, "follow_up": {"text": None, "date": None}, "tests": [],
+             "medicines": [{"name": "Metformin", "strength": None, "pattern": "1-0-1", "duration": None},
+                           {"name": "Aspirin", "strength": "75 mg", "pattern": "1-0-0", "duration": "5 days"}]}
+    answers(monkeypatch, draft)
+    slip = Slip(owner, now)
+    page = slip.page()
+    lines = re.findall(r'<fieldset class="slip line">.*?</fieldset>', page, re.S)
+    assert len(lines) == 2
+    assert all("placeholder=" not in line for line in lines)
+    assert 'placeholder="500 mg"' in owner.page(f"/people/{slip.person}/medicines/new")
 
 
 def test_a_name_edited_away_from_the_chosen_medicine_keeps_the_choice_in_sight(owner, now):
@@ -997,5 +1036,7 @@ def test_a_medicine_of_another_person_is_not_found(owner, now):
     theirs = owner.add_medicine(owner.add_person("Other"), "Metformin", morning="1")
     slip = Slip(owner, now)
     data = {**slip.form(), **ticked(0, slip_0_choice=str(theirs)), f"slip-0-seen-{theirs}": owner.seen(theirs)}
+    data.pop("page", None)
     assert owner.post(slip.url, data).status_code == 404  # without the marker of a page that went stale
+    assert owner.post(slip.url, {**data, "page": "1"}).status_code == 409
     assert len(events(owner)) == 1 and drafts(owner) == 1

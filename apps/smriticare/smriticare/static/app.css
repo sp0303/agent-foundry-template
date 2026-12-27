@@ -628,6 +628,7 @@ body.brief-page { background: var(--brief-ground); }
 fieldset.slip { border: 0; margin: 0; min-width: 0; }
 fieldset.slip > legend { float: left; width: 100%; padding: 0; font-weight: var(--weight-strong); }
 fieldset.slip > legend + * { clear: both; }
+.wrap-slip .name-strength { align-items: flex-start; }
 .slip-photo { background: var(--slip); padding: var(--space-2); }
 .photo-box { overflow: auto; max-height: 35vh; border: var(--line) solid var(--edge); }
 .photo-box img { display: block; width: 100%; height: auto; }

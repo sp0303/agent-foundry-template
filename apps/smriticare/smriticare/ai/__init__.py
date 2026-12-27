@@ -121,20 +121,62 @@ def post_json(host: str, path: str, headers: dict, payload: dict, *, deadline: f
     options = {"context": ssl.create_default_context()} if connection is http.client.HTTPSConnection else {}
     conn = connection(host, port, timeout=remaining, **options)
     cut = threading.Event()
+    lock = threading.Lock()
+    control = None
     timer = None
+
+    def stop() -> None:
+        cut.set()
+        with lock:
+            if control is not None:
+                try:  # the plain socket's shutdown: safe while another thread is in TLS
+                    socket.socket.shutdown(control, socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def connect(address, timeout=None, source_address=None):
+        nonlocal control, timer
+        addresses = socket.getaddrinfo(address[0], address[1], 0, socket.SOCK_STREAM)
+        if not addresses:
+            raise OSError("no address")
+        last = None
+        for index, (family, kind, proto, _, target) in enumerate(addresses):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError()
+            sock = None
+            try:
+                sock = socket.socket(family, kind, proto)
+                sock.settimeout(left / (len(addresses) - index))
+                if source_address:
+                    sock.bind(source_address)
+                sock.connect(target)
+            except OSError as error:
+                if sock is not None:
+                    sock.close()
+                last = error
+                continue
+            left = deadline - time.monotonic()
+            if left <= 0:
+                sock.close()
+                raise TimeoutError()
+            sock.settimeout(left)
+            try:
+                # Duplicate before wrap_socket detaches sock, so the timer can cut off TLS too.
+                dup = sock.dup()
+            except OSError:
+                sock.close()
+                raise
+            with lock:
+                control = dup
+            timer = threading.Timer(left, stop)
+            timer.start()
+            return sock
+        raise last
+
+    conn._create_connection = connect
     try:
         conn.connect()
-        sock = conn.sock  # http.client lets go of it once the answer starts
-
-        def stop() -> None:
-            cut.set()
-            try:  # the plain socket's shutdown: safe while another thread is reading over TLS
-                socket.socket.shutdown(sock, socket.SHUT_RDWR)
-            except OSError:
-                pass
-
-        timer = threading.Timer(max(0, deadline - time.monotonic()), stop)
-        timer.start()
         conn.request("POST", path, body=json.dumps(payload).encode("utf-8"), headers=headers)
         response = conn.getresponse()
         body = response.read(MAX_ANSWER + 1)
@@ -144,6 +186,10 @@ def post_json(host: str, path: str, headers: dict, payload: dict, *, deadline: f
     finally:
         if timer:
             timer.cancel()
+        with lock:
+            target, control = control, None
+            if target is not None:
+                target.close()
         conn.close()
     if cut.is_set():
         raise SlipError("timeout")

@@ -40,9 +40,12 @@ def posted_row(data, i: int) -> dict:
 def _blank_zeros(values: dict) -> dict:
     """Dose boxes that are all 0 count as blank, on this screen and on its save: a change must
     never wipe the listed dose with them. Typed entry is as it was."""
-    if medicines.timing(_read_pattern(values)) is None:
-        for field in (*medicines.SLOTS, "other"):
+    boxes = [values[field] for field in medicines.SLOTS]
+    if any(boxes) and medicines.timing("-".join(box or "0" for box in boxes)) is None:
+        for field in medicines.SLOTS:
             values[field] = ""
+    if values["other"] and medicines.timing(values["other"]) is None:
+        values["other"] = ""
     return values
 
 
@@ -70,8 +73,10 @@ def differences(medicine, values: dict) -> set:
         found.add("strength")
     if pattern is not None and pattern != listed:
         found.add("written" if listed is not None and str in (type(pattern), type(listed)) else "dose")
-    if values["units"] and parse_milli(values["units"]) != medicine["units_milli"]:
-        found.add("dose")
+    if values["units"]:
+        units = parse_milli(values["units"])
+        if units is None or units != medicine["units_milli"]:
+            found.add("dose")
     return found
 
 
