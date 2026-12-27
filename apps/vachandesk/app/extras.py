@@ -231,6 +231,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
         undo_refused=items.billing_ids(store).get(refused[0]) if refused else None,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
         events=events, errors=errors or {}, values=values or {}, warnings=warnings,
+        held=item_id in tally.held_notes(rows, billed),
         can_cut=item["sent_at"] is not None and not cut and sent[-1]["status"] != "set_aside",
         removed_note=removed_note, locked=projects.is_locked(rows)), status
 
@@ -402,7 +403,13 @@ def _came_from(item_id):
 
 @bp.post("/items/<int:item_id>/billed")
 def billed(item_id):
-    if items.mark_billed(g.store, item_id, request.form.get("owed")):
+    try:
+        marked = items.mark_billed(g.store, item_id, request.form.get("owed"))
+    except Refused as error:
+        if error.key != "error.billed_set_aside":
+            raise
+        return _item_page(item_id, 409, errors={"billed": error.key})  # with the billing to undo
+    if marked:
         billing = items.billing_ids(g.store)[item_id]
         auth.flash(f"flash.billed:{item_id}.{billing}")
     else:
@@ -410,13 +417,21 @@ def billed(item_id):
     return _came_from(item_id)
 
 
-def _owed_after_undo(item_id):
-    """Whether the item, its note or its confirmation is now in the unbilled list."""
+def _after_undo(item_id):
+    """What to say: whether the item, its note or another version is now in the unbilled list."""
     item = g.store.get("items", item_id)
     rows = items.rows(g.store, item["project_id"])
-    note = item["confirms_id"] or item_id
-    owed = tally.project(0, None, rows, items.billed(g.store))["unbilled_items"]
-    return any(note in (i["id"], i["confirms_id"]) for i in owed)
+    billed = items.billed(g.store)
+    line = tally.lines(rows)
+    owed = {i["id"] for i in tally.project(0, None, rows, billed)["unbilled_items"]
+            if line[i["id"]] == line[item_id]}
+    if item["status"] == "set_aside":
+        if line[item_id] in owed and item["confirms_id"]:
+            return "flash.unbilled_set_aside_note"
+        return "flash.unbilled_set_aside_newer" if owed else "flash.unbilled_set_aside"
+    if item_id in tally.held_notes(rows, billed):
+        return "flash.unbilled_held"
+    return "flash.unbilled" if owed else "flash.unbilled_nothing"
 
 
 @bp.post("/items/<int:item_id>/unbilled")
@@ -430,11 +445,8 @@ def unbilled(item_id):
         auth.flash("flash.already_undone")
     elif refused:
         auth.flash("flash.unbilled_refused")
-    elif g.store.get("items", item_id)["status"] == "set_aside":
-        auth.flash("flash.unbilled_set_aside_note" if _owed_after_undo(item_id)
-                   else "flash.unbilled_set_aside")
     else:
-        auth.flash("flash.unbilled" if _owed_after_undo(item_id) else "flash.unbilled_nothing")
+        auth.flash(_after_undo(item_id))
     return _came_from(item_id)
 
 

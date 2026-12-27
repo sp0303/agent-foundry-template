@@ -171,7 +171,7 @@ def test_w3_the_client_is_told_on_the_next_versions(owner, changed, fake_clock):
     client = visit(owner, third)
     assert all(line in client.text() for line in lines)
     assert client.approve("Neha Sharma").status_code == 303
-    assert all(line in client.text() for line in lines)
+    assert "Before you answered, an earlier yes to ₹4,000, given on 20 June 2026" in client.text()
     assert "set_aside" in owner.one("SELECT shown_json FROM approvals WHERE item_id=?", third)
     total = "₹54,500" if changed else "₹54,000"
     assert total in owner.text("/")
@@ -311,7 +311,7 @@ def test_a_confirmation_billed_first_leaves_the_note_owed_and_says_so(owner):
     owner.ok(set_aside(owner, ask))
     assert "You billed ₹2,000 for this, and that answer was set aside" in owner.text(f"/items/{note}")
     page = text_of(owner.undo(ask, follow_redirects=True))
-    assert "Billing undone. The answer was set aside, so only what you noted is owed." in page
+    assert "Billing undone. What you noted is back in the unbilled list." in page
 
 
 def test_w7_a_no_on_a_noted_extra(owner):
@@ -484,3 +484,31 @@ def test_w11_a_filled_first_version_database_is_brought_up(make_app, monkeypatch
     for table in (*tables, "set_asides", "dead_links", "fresh_links"):
         assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
     conn.close()
+
+
+@pytest.mark.parametrize("answer", ["approved", "declined"])
+@pytest.mark.parametrize("free", [False, True])
+def test_once_answered_the_notice_is_quiet_and_past(owner, answer, free):
+    project = owner.project()
+    item = owner.extra(project, no_charge="1" if free else "")
+    assert visit(owner, item).approve("Ravi Stranger").status_code == 303
+    owner.ok(set_aside(owner, item))
+    client = visit(owner, send_again(owner, item))
+    assert "please talk to them before you answer" in client.text()
+    assert (client.approve() if answer == "approved" else client.decline()).status_code == 303
+    record = owner.one("SELECT shown_json FROM approvals WHERE item_id<>?", item)
+    page = client.text()
+    what = "at no charge" if free else "to ₹4,000"
+    assert (f"About an earlier answer Before you answered, an earlier yes {what}, given on 20 June "
+            "2026, had been set aside. Kite Studio said it wasn't from you.") in page
+    assert "talk to them before" not in page and "has been set aside" not in page
+    assert "banner--wait" not in client.open().get_data(as_text=True)
+    assert record == owner.one("SELECT shown_json FROM approvals WHERE item_id<>?", item)
+
+
+def test_the_set_aside_page_labels_its_totals_as_sent(owner):
+    _project, item = answered(owner)
+    assert "As it was sent" not in owner.text(f"/items/{item}")
+    owner.ok(set_aside(owner, item))
+    page = owner.text(f"/items/{item}")
+    assert "As it was sent Total before ₹50,000 This extra + ₹4,000 New total ₹54,000" in page

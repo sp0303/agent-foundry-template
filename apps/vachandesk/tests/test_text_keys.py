@@ -55,6 +55,8 @@ def test_every_key_built_from_a_variable_exists():
         "month.": range(1, 13),
         "client.earlier.": tally.ANSWERED,
         "client.earlier_free.": tally.ANSWERED,
+        "client.before.": tally.ANSWERED,
+        "client.before_free.": tally.ANSWERED,
         "statement.said.": tally.ANSWERED,
         "error.http.": sorted(codes),
         # the second button of a confirmation

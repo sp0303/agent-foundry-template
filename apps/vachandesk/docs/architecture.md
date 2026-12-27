@@ -417,6 +417,11 @@ counts again. If it had been billed, the billing stays: Home, project, item page
 this, and that answer was set aside" until it is undone, and every later version's page says not to bill it twice. If its note was billed
 first, ₹X is only what was billed on top of the note.
 
+**Never billed twice.** A billing reaches up to its item's price. While a set-aside confirmation is billed, its note counts in the total but is
+not offered for billing, and marking it billed is refused. A later yes on the same work offers only the part of its price beyond what the
+note or a set-aside answer was billed for. `tally.py` holds both rules; a randomised test checks them against a plain model. Limit: after a
+difference has been billed, undoing the earlier billing leaves the later item counted as billed in full, as with a note today.
+
 ```
 total      = agreed_paise + sum(price_paise of counted)
 goodwill   = sum(value_paise of counted with no_charge)

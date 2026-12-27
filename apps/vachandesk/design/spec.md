@@ -86,7 +86,7 @@ States (same page; status line and stamp change; controls removed unless stated)
 - One line per set-aside answer, oldest first: "A yes to ₹4,000, given on 24 June 2026, has been set aside." Variants: "A no to ₹4,000, ...", "A yes at no charge, ...", "A no at no charge, ...".
 - Then: "{business} says it wasn't from you. If it was, please talk to them before you answer."
 
-Never the typed name or reason. It is part of what the client saw, so it stays on the page and its print after they answer.
+Never the typed name or reason. It is part of what the client saw, so it stays on the page and its print after they answer. Once they have answered it is history: quiet text (no amber box), past tense, no instruction, under the same heading: "Before you answered, an earlier yes to ₹4,000, given on 24 June 2026, had been set aside. {business} said it wasn't from you." (likewise "no", and "at no charge"). The stored record does not change.
 
 The totals on Approved show the figures as they were approved. Never show other extras, lists or the freelancer's notes.
 
@@ -155,7 +155,7 @@ Then: banner "Set aside. It no longer counts." If a newer version was already se
 
 **Extra page, set aside:**
 1. Status word **Set aside**, grey stamp **SET ASIDE** (never PAKKA or NO, and they are removed). h2 "This answer is set aside. It doesn't count."
-2. Chit, then "The record": "Said yes: {name}, {date and time}" (a no: "Said no on {date and time}", plus their reason if given), the exact wording, "Set aside on {date}", "Your reason (only you see this)".
+2. Chit (its tally lines, if any, under the small heading "As it was sent": they are not the current total), then "The record": "Said yes: {name}, {date and time}" (a no: "Said no on {date and time}", plus their reason if given), the exact wording, "Set aside on {date}", "Your reason (only you see this)".
 3. "Ask again?" with primary **Send it again** ("Same words and price, on a new link, open for 7 days.") and quiet **Change it first** ("Edit the words or price, then send."). No Mark billed, Nudge or Copy link.
 
 Scope: **Send it again**; **Change it first** opens Edit project, only while unlocked. A newer version exists: show only **See the newer version**. A plan or version limit: the usual limit message.
@@ -173,7 +173,7 @@ Title, client; big tally: "Agreed price", "+ Approved extras (2)", "True total";
 Agreed price and scope are editable (**Edit project**) until the client confirms the scope or any extra is approved. After that those fields are read-only, with "Locked now that your client has said yes. Add an extra instead."
 A set-aside extra stays in the list with status **Set aside** and counts in no figure. Setting aside the scope yes unlocks the project unless another yes stands.
 
-**"Billed, then set aside" warning:** "You billed ₹4,000 for this, and that answer was set aside" (plain text as the refused-note line, not colour alone) with **Undo billed**. Shows on Home (3.4), this project's row, the extra page (above the chit), and the CSV (amount 0.00, confirmation "Answer set aside"). On every later version's extra page, owner only: "You already billed ₹4,000 for this, on an answer that was set aside. Don't bill it twice." with the same button. If its note was billed first, the amount is only what was billed above the note. After undo: "Billing undone. Nothing is owed for this, because the answer was set aside."
+**"Billed, then set aside" warning:** "You billed ₹4,000 for this, and that answer was set aside" (plain text as the refused-note line, not colour alone) with **Undo billed**. Shows on Home (3.4), this project's row, the extra page (above the chit), and the CSV (amount 0.00, confirmation "Answer set aside"). On every later version's extra page, owner only: "You already billed ₹4,000 for this, on an answer that was set aside. Don't bill it twice." with the same button. If its note was billed first, the amount is only what was billed above the note. While such money is billed, the note is not offered as unbilled anywhere, and marking it billed is refused: "! Not marked. You already billed money for this, on an answer that was set aside. To bill it here instead, undo that billing first." A later yes offers only what goes beyond what was billed. After undo: "Billing undone. Nothing is owed for this, because the answer was set aside.", or "Billing undone. What you noted is back in the unbilled list.", or "Billing undone. The newer version is now in the unbilled list."
 
 ### 3.10 Settings
 Business details form (3.3) with **Save**; "Plan: Free" with limits; **Download all my data** (one at a time); **Sign out**; **Delete workspace**: explains "All data goes and client links stop working.", field **Type your business name to confirm**, red **Delete everything**. Error "! That doesn't match."

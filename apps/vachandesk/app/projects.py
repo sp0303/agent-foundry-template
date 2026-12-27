@@ -80,7 +80,8 @@ def view(project_id):
                  "already": figures["already"].get(row["id"], 0),
                  "refused": figures["refused"].get(row["id"]), "undo": undo.get(row["id"]),
                  "counted": row["id"] in figures["counted_ids"],
-                 "set_aside_billed": figures["set_aside_billed"].get(row["id"])}
+                 "set_aside_billed": figures["set_aside_billed"].get(row["id"]),
+                 "held": row["id"] in figures["held"]}
         if row["kind"] == "scope":
             scope = entry
         elif entry["state"] != "removed":

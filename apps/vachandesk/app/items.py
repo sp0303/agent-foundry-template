@@ -61,14 +61,19 @@ def billing_ids(store):
 
 
 def set_aside_billed(store):
-    """{item id: paise} billed for an answer that was then set aside: what was billed on the item
-    itself, so only what went on top of its note if the note was billed first."""
-    return {r["id"]: r["amount"] for r in store.query(
-        "SELECT i.id, i.price_paise - COALESCE(n.price_paise, 0) AS amount FROM items_now i "
-        "JOIN billings b ON b.item_id=i.id "
-        "LEFT JOIN billings nb ON nb.item_id=i.confirms_id AND nb.id<b.id "
-        "LEFT JOIN items_now n ON n.id=nb.item_id "
-        "WHERE i.workspace_id=:wid AND i.status='set_aside'")}
+    """{item id: paise} billed for an answer that was then set aside: what its billing added to
+    those made before it for the same work, so only the difference if a note was billed first."""
+    every = {r["id"]: r for r in rows(store)}
+    line = tally.lines(list(every.values()))
+    reached, found = {}, {}
+    for billing in store.query(
+            "SELECT item_id FROM billings WHERE workspace_id=:wid ORDER BY id"):
+        item = every[billing["item_id"]]
+        before = reached.get(line[item["id"]], 0)
+        if item["status"] == "set_aside":
+            found[item["id"]] = max(item["price_paise"] - before, 0)
+        reached[line[item["id"]]] = max(before, item["price_paise"])
+    return found
 
 
 def successors(all_rows):
@@ -407,7 +412,11 @@ def mark_billed(store, item_id, owed=None):
             raise Refused("error.not_billable")
         done = billed(store)
         if item_id not in done:
+            if item_id in tally.held_notes(everything, done):
+                raise Refused("error.billed_set_aside")
             already = tally.already_billed(live, everything, done).get(item_id, 0)
+            if already >= item["price_paise"]:
+                raise Refused("error.not_billable")
             if owed is not None and owed != str(item["price_paise"] - already):
                 return False
             now = clock.now()

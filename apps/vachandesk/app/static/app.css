@@ -161,6 +161,7 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
 /* Client page */
 .from strong { display: block; font-size: var(--text-l); font-weight: var(--weight-heavy); line-height: 1.2; }
 .from { margin-bottom: var(--space-3); }
+.earlier { margin-top: var(--space-5); }
 .under { text-align: center; margin-top: var(--space-2); }
 .small-print { margin-top: var(--space-6); border-top: var(--line) solid var(--rule); padding-top: var(--space-4); }
 .thread ul { list-style: none; }

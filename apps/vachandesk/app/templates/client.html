@@ -79,12 +79,14 @@
 {% endif %}
 
 {% if offer.set_aside %}
-<div class="banner banner--wait earlier" role="note">
+{# Once this one is answered the notice is history: quiet, past tense, nothing to do. #}
+{% set past = state in ('approved', 'declined') %}
+<div class="{{ 'earlier quiet' if past else 'banner banner--wait earlier' }}" role="note">
   <p><strong>{{ t('client.earlier.head') }}</strong></p>
   {% for a in offer.set_aside %}
-  <p>{% if a.no_charge %}{{ t('client.earlier_free.' ~ a.answer, date=day_of(a.at)) }}{% else %}{{ t('client.earlier.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% endif %}</p>
+  <p>{% if past and a.no_charge %}{{ t('client.before_free.' ~ a.answer, date=day_of(a.at)) }}{% elif past %}{{ t('client.before.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% elif a.no_charge %}{{ t('client.earlier_free.' ~ a.answer, date=day_of(a.at)) }}{% else %}{{ t('client.earlier.' ~ a.answer, price=rupees(a.price_paise), date=day_of(a.at)) }}{% endif %}</p>
   {% endfor %}
-  <p>{{ t('client.earlier.tail', business=offer.business) }}</p>
+  <p>{% if past %}{{ t('client.before.tail', business=offer.business) }}{% else %}{{ t('client.earlier.tail', business=offer.business) }}{% endif %}</p>
 </div>
 {% endif %}
 
