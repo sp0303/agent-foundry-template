@@ -58,3 +58,20 @@ def test_undoing_a_refused_billing_does_not_claim_it_is_owed(owner):
     page = text_of(owner.undo(note, follow_redirects=True))
     assert "Billing undone. Nothing is owed for this, because the client said no." in page
     assert "Put back in the unbilled list" not in page
+
+
+@pytest.mark.parametrize("pressed_on", ["note", "ask"])
+def test_undoing_under_a_no_charge_yes_does_not_claim_it_is_owed(owner, pressed_on):
+    note = owner.noted(owner.project())
+    owner.ok(owner.post(f"/items/{note}/billed"))
+    response = owner.ok(owner.post(f"/items/{note}/confirm"))
+    ask = int(re.search(r"/items/(\d+)", response.location).group(1))
+    owner.ok(owner.post(f"/items/{ask}/edit", {
+        "title": "Logo tweak", "no_charge": "1", "price": "2000", "extra_days": "0",
+        "valid_until": "2026-06-27", "do": "send"}))
+    assert visit(owner, ask).approve().status_code == 303
+    item = note if pressed_on == "note" else ask
+    page = text_of(owner.undo(item, follow_redirects=True))
+    assert "Billing undone. Nothing is owed for this." in page
+    assert "Put back in the unbilled list" not in page
+    assert owner.one("SELECT COUNT(*) FROM billings") == 0
