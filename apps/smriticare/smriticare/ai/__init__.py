@@ -71,7 +71,7 @@ def _tidy(value) -> str | None:
         kind = unicodedata.category(char)
         if char in "\t\r\n" or kind in ("Zl", "Zp"):
             kept.append(" ")
-        elif kind not in ("Cc", "Cs") and (kind != "Cf" or char in "‌‍"):
+        elif kind not in ("Cc", "Cs") and (kind != "Cf" or char in "\u200c\u200d"):
             kept.append(char)
     text = "".join(kept).strip()
     if len(text) > NAME:

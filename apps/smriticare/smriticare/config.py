@@ -98,6 +98,8 @@ def _loopback(host: str) -> bool:
 
 def _ai(config: dict) -> dict:
     """The photo-reading settings. AI_NOTICE is None while the feature is off."""
+    for name in ("AI_PROVIDER", "AI_MODEL", "AI_API_KEY"):
+        config[name] = config[name].strip()
     provider = config["AI_PROVIDER"]
     values = {
         "AI_FAMILY_DAILY": _number("AI_FAMILY_DAILY", config["AI_FAMILY_DAILY"], 0, 10**6),
