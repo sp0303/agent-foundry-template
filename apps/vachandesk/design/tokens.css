@@ -1,57 +1,64 @@
-/* VachanDesk design tokens. Contrast pairs are listed in spec.md, section 8.
-   Look: a shop counter bill book. Grey-blue counter, white chits with a torn
-   edge, heavy black ink, one violet rubber stamp. Dark values apply to screens
-   only, so print always uses the light set. */
+/* Design tokens for the look "The Stack". Copy to app/static/tokens.css unchanged,
+   with fonts/ and icons.svg beside it. Contrast pairs are listed in spec.md, section 8.
+   Every colour has one job. Dark values apply to screens only, so print stays light. */
+
+@font-face {
+  font-family: "Familjen";
+  src: url("fonts/familjen-text.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {                 /* the rupee sign, missing from the main file */
+  font-family: "Familjen";
+  src: url("fonts/familjen-rupee.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+20B9;
+}
 
 :root {
   color-scheme: light dark;
 
-  /* Surfaces */
-  --counter: #E7E9F0;        /* page background */
-  --chit: #FFFFFF;           /* content sits on this */
-  --chit-2: #F4F5F9;         /* quiet inset inside a chit */
+  /* Ground and text */
+  --page: #FFFFFF;           /* page */
+  --panel: #EEF3F3;          /* quiet fill: notes, current menu item, closed things */
+  --ink: #10262B;            /* text, strong lines, focus ring */
+  --ink-2: #4A6065;          /* supporting text */
+  --rule: #D3DDDD;           /* decorative lines only */
+  --edge: #6F878C;           /* borders of inputs and quiet buttons */
 
-  /* Ink */
-  --ink: #15161C;            /* text, top bar, tally rule */
-  --ink-2: #4C4F5E;          /* supporting text */
-  --on-ink: #FFFFFF;
-  --edge: #6C7083;           /* borders of inputs and controls */
-  --rule: #C3C6D4;           /* decorative lines only */
+  /* Money, by what has happened to it */
+  --base: #0E4654;           /* the agreed price */
+  --on-base: #FFFFFF;
+  --tobill: #FF7D5C;         /* said yes, not billed. On the client page: this extra */
+  --billed: #A9DDD6;         /* billed, settled, done */
+  --on-block: #10262B;       /* text on tobill and billed */
+  --wait-edge: #4A6065;      /* dashed outline: waiting, not counted yet */
 
-  /* Stamp violet: the one brand colour. Actions, links, the approved stamp */
-  --stamp: #5530C4;
-  --on-stamp: #FFFFFF;
-  --stamp-wash: #EEEAFB;
+  /* Actions */
+  --action: #0E4654;
+  --on-action: #FFFFFF;
 
-  /* Highlighter: fill behind the figure that matters. Never used as text */
-  --marker: #FFE45C;
-  --on-marker: #15161C;
-
-  /* Meanings: always paired with a word */
-  --no: #A71D31;             /* declined, errors, delete */
+  /* Errors and things that cannot be undone. Never used for money */
+  --no: #A1172F;
   --on-no: #FFFFFF;
-  --no-wash: #FCE9EC;
-  --wait: #7A4A00;           /* waiting, expiring, question open */
-  --wait-wash: #FFF0CF;
-  --off: #55596A;            /* expired, replaced, withdrawn */
-  --off-wash: #E9EAF0;
+  --no-wash: #FBE9EA;
 
-  /* Type: device fonts only. Figures are heavy and tabular */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
-          "Noto Sans Devanagari", "Nirmala UI", sans-serif;
-  --font-figure: "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow",
-          system-ui, sans-serif;
-  --text-s: 0.9375rem;       /* 15px */
-  --text-m: 1.0625rem;       /* 17px body and inputs */
-  --text-l: 1.3125rem;       /* 21px, also the primary button */
-  --text-xl: 1.75rem;        /* 28px screen titles */
-  --text-figure: 3.5rem;     /* 56px the price and Home headline */
-  --text-hero: 2.5rem;       /* 40px landing headline */
-  --leading: 1.5;
+  /* Type: one family, weights 400 to 700, all figures the same width */
+  --font: "Familjen", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+  --text-s: 0.875rem;        /* 14 */
+  --text-m: 1rem;            /* 16: body and inputs */
+  --text-l: 1.1875rem;       /* 19 */
+  --text-xl: 1.5rem;         /* 24 */
+  --text-figure: 2.125rem;   /* 34 */
+  --text-hero: min(16vw, 3.75rem);       /* 60: the one big figure */
+  --text-hero-long: min(11.5vw, 3.75rem); /* the same, for more than 9 characters */
+  --leading: 1.45;
   --leading-tight: 1.15;
   --weight-normal: 400;
-  --weight-strong: 700;
-  --weight-heavy: 800;
+  --weight-strong: 600;
+  --weight-heavy: 700;
 
   /* Space */
   --space-1: 0.25rem;
@@ -62,58 +69,61 @@
   --space-6: 2rem;
   --space-7: 3rem;
 
-  /* Shape: chits are square with a torn foot; buttons are chunky */
-  --radius-chit: 0;
+  /* Height of a money block, by the size of its amount (spec.md, section 5.1) */
+  --step-0: 5.25rem;         /* no charge */
+  --step-1: 6.75rem;
+  --step-2: 7.5rem;
+  --step-3: 8.5rem;
+  --step-4: 9.75rem;
+  --step-5: 11.25rem;
+
+  /* Shape */
+  --radius-block: 12px;
   --radius-control: 10px;
+  --radius-pill: 999px;
   --line: 1px;
   --line-strong: 2px;
-  --line-total: 4px;         /* double rule above a total */
-  --tear: 0.75rem;           /* width of one tooth */
 
   /* Size */
-  --target: 3rem;            /* 48px */
-  --target-primary: 3.5rem;  /* 56px */
-  --width-read: 32rem;       /* client page and forms */
-  --width-page: 64rem;
+  --target: 3rem;            /* 48 */
+  --target-primary: 3.5rem;  /* 56 */
+  --width-read: 34rem;       /* forms and reading */
+  --width-page: 78rem;       /* Home and Project */
+  --width-side: 11.75rem;    /* the menu on a computer */
+  --dock: 4rem;              /* the menu on a phone */
 
-  /* Focus */
+  /* Focus and motion */
   --focus-width: 3px;
   --focus-offset: 2px;
-  --focus: var(--stamp);
-  --focus-on-ink: var(--marker);  /* ring on the top bar */
-
-  --speed: 180ms;
+  --focus: var(--ink);
+  --speed: 160ms;
 }
 
 @media screen and (prefers-color-scheme: dark) {
   :root {
-    --counter: #0E0F14;
-    --chit: #1A1C25;
-    --chit-2: #222531;
+    --page: #0C1B1F;
+    --panel: #16292E;
+    --ink: #E8F1F0;
+    --ink-2: #A3B8BA;
+    --rule: #2A4147;
+    --edge: #7C959A;
+    --base: #2A7388;
+    --tobill: #FF8566;
+    --billed: #7DBFB6;
+    --on-block: #0C1B1F;
+    --wait-edge: #7C959A;
+    --action: #BFE9E3;
+    --on-action: #0C1B1F;
+    --no: #FF9DA6;
+    --on-no: #0C1B1F;
+    --no-wash: #3B1C22;
+  }
+}
 
-    --ink: #ECEDF4;
-    --ink-2: #ADB0C2;
-    --on-ink: #15161C;
-    --edge: #80849A;
-    --rule: #383B4B;
-
-    --stamp: #B3A0FF;
-    --on-stamp: #1A0F4A;
-    --stamp-wash: #29224A;
-
-    --marker: #FFE45C;
-    --on-marker: #15161C;
-
-    --no: #FF9AA6;
-    --on-no: #35060D;
-    --no-wash: #3D1A20;
-    --wait: #F5C366;
-    --wait-wash: #37290C;
-    --off: #B4B7C8;
-    --off-wash: #282B37;
-
-    /* The bar is pale in dark mode, so its ring must be dark */
-    --focus-on-ink: var(--on-ink);
+@media (min-width: 64rem) {
+  :root {
+    --text-hero: 4.5rem;     /* 72 */
+    --text-hero-long: 3.5rem;
   }
 }
 

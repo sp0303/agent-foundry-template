@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New extra (sample)</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+</head>
+<body class="has-dock">
+<svg hidden>
+<symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-clipboard-paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14h8" /> <path d="M16 4h2a2 2 0 0 1 2 2v2.37" /> <path d="m17 17 3-3-3-3" /> <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" /> <rect x="8" y="2" width="8" height="4" rx="1" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="bar-in"><a class="wordmark" href="home.html">VachanDesk</a></div>
+  <nav class="menu" aria-label="Main">
+    <a href="home.html"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg><span>Home</span></a>
+    <a href="clients.html"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Clients</span></a>
+    <a href="settings.html"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></a>
+    <a class="new-extra" href="extra-new.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New extra</span></a>
+  </nav>
+</header>
+<main id="main" tabindex="-1" class="read">
+<p class="back"><a href="home.html"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg>Home</a></p>
+<h1>New extra</h1>
+<a class="entry" href="#"><svg class="i" aria-hidden="true"><use href="#i-clipboard-paste"/></svg>Paste the client's message</a>
+<form method="post" class="extra-form">
+  <div class="field">
+    <label for="f-project">Project</label>
+    <select id="f-project" name="project">
+      <optgroup label="Rohan Mehta">
+        <option value="1" selected>Mehta residence, Flat 1204</option>
+      </optgroup>
+      <optgroup label="Meera Iyer">
+        <option value="2">Iyer and Fernandes wedding</option>
+      </optgroup>
+      <optgroup label="Imran Qureshi">
+        <option value="3">Bluepeak Cafe</option>
+      </optgroup>
+      <optgroup label="Sharma Foods">
+        <option value="4">Sharma Foods store</option>
+      </optgroup>
+      <optgroup label="Dr Sameer Kulkarni">
+        <option value="5">Kulkarni Dental reception</option>
+      </optgroup>
+      <optgroup label="Kavya Nair">
+        <option value="6">Greenleaf Yoga studio</option>
+      </optgroup>
+      <option value="new">+ New project</option>
+    </select>
+  </div>
+  <fieldset class="new-project">
+    <legend>New client and project</legend>
+    <div class="field">
+  <label for="f-client_name">Client name</label>
+<input id="f-client_name" name="client_name" type="text" value="" maxlength="120"></div>
+    <div class="field">
+  <label for="f-contact">Contact person</label>
+<input id="f-contact" name="contact" type="text" value="" maxlength="120"></div>
+    <div class="field">
+  <label for="f-phone">Phone (for WhatsApp)</label>
+<p class="hint" id="f-phone-hint">10 digits, or + and the country code</p><input id="f-phone" name="phone" type="tel" value="" aria-describedby="f-phone-hint" maxlength="20"></div>
+    <div class="field">
+  <label for="f-project_title">Project title</label>
+<input id="f-project_title" name="project_title" type="text" value="" maxlength="120"></div>
+    <div class="field">
+  <label for="f-agreed_price">Agreed price (₹)</label>
+<input id="f-agreed_price" name="agreed_price" type="text" value="" inputmode="decimal"></div>
+  </fieldset>
+  <div class="field">
+  <label for="f-title">What's extra?</label>
+<input id="f-title" name="title" type="text" value="Pooja unit with brass inlay" maxlength="120" placeholder="e.g. One more landing page" required></div>
+  <div class="field">
+    <label for="f-price"><span class="for-charge">Price (₹)</span> <span class="for-free">Normal value (₹)</span></label>
+    <input id="f-price" name="price" type="text" inputmode="decimal" autocomplete="off" value="38500">
+  </div>
+  <p class="preview" aria-live="polite">New total: ₹10,64,450</p>
+  <button class="btn btn--primary" name="do" value="send">Send</button>
+  <details class="more">
+    <summary>Add more<svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+    <div class="field">
+  <label for="f-details">Details</label>
+<p class="hint" id="f-details-hint">What your client will read</p><textarea id="f-details" name="details" rows="4" aria-describedby="f-details-hint" maxlength="3000"></textarea>
+</div>
+    <div class="field">
+  <label for="f-extra_days">Extra days</label>
+<input id="f-extra_days" name="extra_days" type="text" value="" inputmode="numeric" maxlength="3"></div>
+    <div class="field">
+  <label for="f-valid_until">Valid until</label>
+<p class="hint" id="f-valid_until-hint">After this day it can't be approved</p><input id="f-valid_until" name="valid_until" type="date" value="" aria-describedby="f-valid_until-hint" ></div>
+    <label class="check"><input type="checkbox" name="no_charge" value="1" id="f-no_charge"> <span>No charge this time</span></label>
+  </details>
+  <button class="btn" name="do" value="draft">Save draft</button>
+</form>
+<p><a class="more-link" href="#">Already agreed on WhatsApp? Note it</a></p>
+</main>
+</body>
+</html>

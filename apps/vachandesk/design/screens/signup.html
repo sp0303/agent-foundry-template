@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create your account (sample)</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+</head>
+<body>
+<svg hidden>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="bar-in">
+    <span class="wordmark">VachanDesk</span>
+  </div>
+</header>
+<main id="main" tabindex="-1" class="read">
+<p class="back"><a href="landing.html"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg>VachanDesk</a></p>
+<h1>Create your account</h1>
+<form method="post">
+  <div class="field">
+  <label for="f-login_name">Login name</label>
+<p class="hint" id="f-login_name-hint">What you'll type to sign in</p><input id="f-login_name" name="login_name" type="text" value="" aria-describedby="f-login_name-hint" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></div>
+  <div class="field">
+  <label for="f-password">Password</label>
+<p class="hint" id="f-password-hint">At least 8 characters</p><input id="f-password" name="password" type="password" value="" aria-describedby="f-password-hint" autocomplete="new-password" maxlength="128" required></div>
+  <button type="button" class="link-btn">Show</button>
+  <button class="btn btn--primary">Create my account</button>
+</form>
+<p><a class="more-link" href="#">Already have an account? Sign in</a></p>
+<p class="quiet"><a class="more-link" href="#">Privacy</a></p>
+</main>
+</body>
+</html>

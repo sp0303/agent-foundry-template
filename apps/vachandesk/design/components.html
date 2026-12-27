@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Components (sample)</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>/* This sheet only: spacing between samples, and looks that need a pointer or a key */
+main > section > * + * { margin-top: 1rem; }
+main > section { max-width: 40rem; }
+.shown-focus { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.shown-pressed { transform: translateY(1px); }
+.shown-hover { background: var(--panel); border-color: var(--ink); }
+</style>
+</head>
+<body>
+<svg hidden>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-pen-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21h8" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol>
+<symbol id="i-circle-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M8 12h8" /></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="m16 9-5.5 5.5L8 12" /></symbol>
+<symbol id="i-circle-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="m15 9-6 6" /> <path d="m9 9 6 6" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" tabindex="-1" class="page">
+<h1>Components</h1>
+<section aria-labelledby="buttons-head">
+  <h2 id="buttons-head">Buttons</h2>
+  <p class="quiet">Actions for forms, links and disclosures, with one primary action per screen.</p>
+  <div class="actions">
+    <button type="button" class="btn btn--primary">Send</button>
+    <button type="button" class="btn btn--primary btn--yes">Yes, go ahead</button>
+    <button type="button" class="btn">Save draft</button>
+    <button type="button" class="btn btn--danger">Withdraw</button>
+    <button type="button" class="btn btn--small">Nudge</button>
+    <button type="button" class="btn btn--primary shown-focus">Focus: 3px ring, 2px away</button>
+    <button type="button" class="btn shown-hover">Hover: filled, dark edge</button>
+    <button type="button" class="btn btn--primary shown-pressed">Pressed: moves down 1px</button>
+    <button type="button" class="link-btn">Undo billed</button>
+    <button type="button" class="btn btn--primary" disabled>Send</button>
+    <button type="button" class="btn" disabled>Save draft</button>
+    <button type="button" class="btn btn--primary" disabled>Sending...</button>
+  </div>
+</section>
+<section aria-labelledby="blocks-head">
+  <h2 id="blocks-head">Money blocks (full width)</h2>
+  <p class="quiet">Each extra or agreed price stacked in a project tower.</p>
+  <ul class="tower">
+    <li class="block block--asked step-1">
+  <p class="block-title"><a href="extra-yes.html">Two more ceiling lights</a></p>
+  <p class="block-note">Asked you a question</p>
+<b class="money">₹12,800</b>  
+</li>
+    <li class="block block--wait step-2">
+  <p class="block-title"><a href="extra-yes.html">Pooja unit with brass inlay</a></p>
+  <p class="block-note">Expires in 3 days</p>
+<b class="money">₹38,500</b>  <a class="btn btn--small block-do" href="#">Nudge</a>
+</li>
+    <li class="block block--wait step-2">
+  <p class="block-title"><a href="extra-yes.html">Sangeet stage, marigold backdrop</a></p>
+  <p class="block-note">Expires tomorrow</p>
+<b class="money">₹64,000</b>  <a class="btn btn--small block-do" href="#">Nudged today</a>
+</li>
+    <li class="block block--yes step-3">
+  <p class="block-title"><a href="extra-yes.html">Modular wardrobe, second bedroom</a></p>
+  <p class="block-note">Said yes on 18 December</p>
+<b class="money">₹1,23,450</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--yes step-1 block--two">
+  <p class="block-title"><a href="extra-yes.html">Curtain pelmet rework</a></p>
+  <p class="block-note">₹2,000 of this is already billed</p>
+<b class="money">₹14,500</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--yes step-1 block--two">
+  <p class="block-title"><a href="extra-yes.html">Menu card design</a></p>
+  <p class="block-note">Noted by you, not confirmed by the client</p>
+<b class="money">₹2,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--billed step-2">
+  <p class="block-title"><a href="extra-yes.html">False ceiling in the study</a></p>
+  <p class="block-note">Said yes on 6 December</p>
+<b class="money">₹38,000</b>  <span class="block-do block-done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Billed</span>
+</li>
+    <li class="block block--free step-0">
+  <p class="block-title"><a href="extra-yes.html">Shift two switchboards</a></p>
+  <p class="block-note">Said yes on 20 November, usually ₹3,500</p>
+<b class="money words">No charge</b>  
+</li>
+    <li class="block block--billed block--fold">
+  <details>
+    <summary class="step-2">
+      <span class="block-title"><span>3 billed extras</span></span>
+      <b class="money">₹61,500</b>
+      <svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </summary>
+    <ul class="fold-rows">
+      <li>
+        <a class="row-title" href="extra-yes.html">False ceiling in the study</a>
+        <p class="block-note">Said yes on 6 December</p>
+        <b class="money">₹38,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Chimney duct rework</a>
+        <p class="block-note">Said yes on 28 November</p>
+        <b class="money">₹14,500</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Study desk drawer unit</a>
+        <p class="block-note">Said yes on 22 November</p>
+        <b class="money">₹9,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+    </ul>
+  </details>
+</li>
+    <li class="block block--billed block--fold">
+  <details open>
+    <summary class="step-2">
+      <span class="block-title"><span>3 billed extras</span></span>
+      <b class="money">₹61,500</b>
+      <svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </summary>
+    <ul class="fold-rows">
+      <li>
+        <a class="row-title" href="extra-yes.html">False ceiling in the study</a>
+        <p class="block-note">Said yes on 6 December</p>
+        <b class="money">₹38,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Chimney duct rework</a>
+        <p class="block-note">Said yes on 28 November</p>
+        <b class="money">₹14,500</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Study desk drawer unit</a>
+        <p class="block-note">Said yes on 22 November</p>
+        <b class="money">₹9,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+    </ul>
+  </details>
+</li>
+    <li class="block block--base step-4">
+  <p class="block-title"><span>Agreed price</span></p>
+<p class="block-note">Added 2 November</p>  <b class="money">₹8,41,000</b>
+</li>
+  </ul>
+</section>
+<section aria-labelledby="narrow-head">
+  <h2 id="narrow-head">Money blocks (narrow)</h2>
+  <p class="quiet">The same tower inside a home or client job column.</p>
+  <ul class="jobs" role="list">
+    <li class="job">
+      <div class="job-head">
+        <h3 class="job-name">Mehta residence, Flat 1204</h3>
+        <p class="job-who">Rohan Mehta</p>
+      </div>
+      <ul class="tower">
+        <li class="block block--asked step-1">
+  <p class="block-title"><a href="extra-yes.html">Two more ceiling lights</a></p>
+  <p class="block-note">Asked you a question</p>
+<b class="money">₹12,800</b>  
+</li>
+        <li class="block block--wait step-2">
+  <p class="block-title"><a href="extra-yes.html">Pooja unit with brass inlay</a></p>
+  <p class="block-note">Expires in 3 days</p>
+<b class="money">₹38,500</b>  <a class="btn btn--small block-do" href="#">Nudge</a>
+</li>
+        <li class="block block--wait step-2">
+  <p class="block-title"><a href="extra-yes.html">Sangeet stage, marigold backdrop</a></p>
+  <p class="block-note">Expires tomorrow</p>
+<b class="money">₹64,000</b>  <a class="btn btn--small block-do" href="#">Nudged today</a>
+</li>
+        <li class="block block--yes step-3">
+  <p class="block-title"><a href="extra-yes.html">Modular wardrobe, second bedroom</a></p>
+  <p class="block-note">Said yes on 18 December</p>
+<b class="money">₹1,23,450</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+        <li class="block block--yes step-1 block--two">
+  <p class="block-title"><a href="extra-yes.html">Curtain pelmet rework</a></p>
+  <p class="block-note">₹2,000 of this is already billed</p>
+<b class="money">₹14,500</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+        <li class="block block--yes step-1 block--two">
+  <p class="block-title"><a href="extra-yes.html">Menu card design</a></p>
+  <p class="block-note">Noted by you, not confirmed by the client</p>
+<b class="money">₹2,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+        <li class="block block--billed step-2">
+  <p class="block-title"><a href="extra-yes.html">False ceiling in the study</a></p>
+  <p class="block-note">Said yes on 6 December</p>
+<b class="money">₹38,000</b>  <span class="block-do block-done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Billed</span>
+</li>
+        <li class="block block--free step-0">
+  <p class="block-title"><a href="extra-yes.html">Shift two switchboards</a></p>
+  <p class="block-note">Said yes on 20 November, usually ₹3,500</p>
+<b class="money words">No charge</b>  
+</li>
+        <li class="block block--billed block--fold">
+  <details>
+    <summary class="step-2">
+      <span class="block-title"><span>3 billed extras</span></span>
+      <b class="money">₹61,500</b>
+      <svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </summary>
+    <ul class="fold-rows">
+      <li>
+        <a class="row-title" href="extra-yes.html">False ceiling in the study</a>
+        <p class="block-note">Said yes on 6 December</p>
+        <b class="money">₹38,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Chimney duct rework</a>
+        <p class="block-note">Said yes on 28 November</p>
+        <b class="money">₹14,500</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Study desk drawer unit</a>
+        <p class="block-note">Said yes on 22 November</p>
+        <b class="money">₹9,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+    </ul>
+  </details>
+</li>
+        <li class="block block--billed block--fold">
+  <details open>
+    <summary class="step-2">
+      <span class="block-title"><span>3 billed extras</span></span>
+      <b class="money">₹61,500</b>
+      <svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </summary>
+    <ul class="fold-rows">
+      <li>
+        <a class="row-title" href="extra-yes.html">False ceiling in the study</a>
+        <p class="block-note">Said yes on 6 December</p>
+        <b class="money">₹38,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Chimney duct rework</a>
+        <p class="block-note">Said yes on 28 November</p>
+        <b class="money">₹14,500</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Study desk drawer unit</a>
+        <p class="block-note">Said yes on 22 November</p>
+        <b class="money">₹9,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+    </ul>
+  </details>
+</li>
+        <li class="block block--base step-4">
+  <p class="block-title"><span>Agreed price</span></p>
+<p class="block-note">Added 2 November</p>  <b class="money">₹8,41,000</b>
+</li>
+      </ul>
+    </li>
+  </ul>
+</section>
+<section aria-labelledby="heights-head">
+  <h2 id="heights-head">The six heights</h2>
+  <p class="quiet">Block height scales from step 0 to step 5 as amounts grow.</p>
+  <ul class="tower">
+    <li class="block block--free step-0">
+  <p class="block-title"><a href="extra-yes.html">Step 0 (free)</a></p>
+  <p class="block-note">No charge</p>
+<b class="money words">No charge</b>  
+</li>
+    <li class="block block--yes step-1">
+  <p class="block-title"><a href="extra-yes.html">Step 1 (under 20,000)</a></p>
+  <p class="block-note">Said yes on 20 December</p>
+<b class="money">₹12,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--yes step-2">
+  <p class="block-title"><a href="extra-yes.html">Step 2 (20,000 to 99,999)</a></p>
+  <p class="block-note">Said yes on 19 December</p>
+<b class="money">₹60,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--yes step-3">
+  <p class="block-title"><a href="extra-yes.html">Step 3 (1,00,000 to 4,99,999)</a></p>
+  <p class="block-note">Said yes on 18 December</p>
+<b class="money">₹2,00,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--yes step-4">
+  <p class="block-title"><a href="extra-yes.html">Step 4 (5,00,000 to 24,99,999)</a></p>
+  <p class="block-note">Said yes on 17 December</p>
+<b class="money">₹9,00,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+    <li class="block block--yes step-5">
+  <p class="block-title"><a href="extra-yes.html">Step 5 (25,00,000 and up)</a></p>
+  <p class="block-note">Said yes on 16 December</p>
+<b class="money long">₹40,00,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+  </ul>
+</section>
+<section aria-labelledby="status-head">
+  <h2 id="status-head">Status words</h2>
+  <p class="quiet">State badges shown on item pages, client links and closed lists.</p>
+  <p class="status-line">
+    <span class="status status--open"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Waiting</span>
+    <span class="status status--approved"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Approved</span>
+    <span class="status status--billed"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Billed</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-pen-line"/></svg>Draft</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Declined</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Expired</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Withdrawn</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-refresh-cw"/></svg>Replaced</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-circle-minus"/></svg>Set aside</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-pen-line"/></svg>Noted</span>
+    <span class="status"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Removed</span>
+  </p>
+</section>
+<section aria-labelledby="banners-head">
+  <h2 id="banners-head">Banners</h2>
+  <p class="quiet">Feedback, validation summaries, waiting notices and billing warnings.</p>
+  <div class="banner banner--ok" role="status">
+    <svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+    <p>Marked as billed.</p>
+    <form method="post" class="one-button"><button class="link-btn">Undo</button></form>
+  </div>
+  <div class="banner banner--error" role="alert">
+    <svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+    <p><strong>Fix this first:</strong></p>
+    <ul>
+      <li><a href="#f-empty">! Say what the extra is.</a></li>
+      <li><a href="#f-error">! Enter a price, like 4000 or 4000.50.</a></li>
+    </ul>
+  </div>
+  <div class="banner" role="status"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><p>This is what your client sees. You can't answer for them from your own account.</p></div>
+  <p class="billing-note"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span>₹2,000 of this is already billed</span></p>
+</section>
+<section aria-labelledby="fields-head">
+  <h2 id="fields-head">Fields</h2>
+  <p class="quiet">Form controls for text, numbers, choices and long notes.</p>
+  <form method="post">
+    <div class="field">
+  <label for="f-empty">What's extra?</label>
+<input id="f-empty" name="empty" type="text" value="" ></div>
+    <div class="field">
+  <label for="f-filled">Project title</label>
+<input id="f-filled" name="filled" type="text" value="Mehta residence, Flat 1204" ></div>
+    <div class="field">
+  <label for="f-hinted">Phone (for WhatsApp)</label>
+<p class="hint" id="f-hinted-hint">10 digits, or + and the country code</p><input id="f-hinted" name="hinted" type="tel" value="" aria-describedby="f-hinted-hint" ></div>
+    <div class="field">
+  <label for="f-error">Agreed price (₹)</label>
+<input id="f-error" name="error" type="text" value="abc" aria-describedby="f-error-error" aria-invalid="true" ><p class="field-error" id="f-error-error">! Enter a price, like 4000 or 4000.50.</p></div>
+    <div class="field">
+  <label for="f-disabled">Client name</label>
+<input id="f-disabled" name="disabled" type="text" value="Rohan Mehta" disabled></div>
+    <div class="field">
+  <label for="f-readonly">Link</label>
+<input id="f-readonly" name="readonly" type="text" value="https://desk.example/c/abcd2345efgh6789jkmn2345pq" readonly></div>
+    <div class="field">
+  <label for="f-details">Details</label>
+<p class="hint" id="f-details-hint">What your client will read</p><textarea id="f-details" name="details" rows="3" aria-describedby="f-details-hint" ></textarea>
+</div>
+    <div class="field">
+      <label for="f-select">Project</label>
+      <select id="f-select" name="select">
+        <option value="1">Mehta residence, Flat 1204</option>
+        <option value="2">Iyer and Fernandes wedding</option>
+      </select>
+    </div>
+    <fieldset class="field">
+      <legend>Prices are</legend>
+      <label class="check"><input type="radio" name="comp_gst" value="excluding" checked> <span>excluding GST</span></label>
+      <label class="check"><input type="radio" name="comp_gst" value="including"> <span>including GST</span></label>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="comp_free" value="1"> <span>No charge this time</span></label>
+    <div class="field">
+      <label for="f-price">Price (₹)</label>
+      <input id="f-price" name="price" type="text" inputmode="decimal" value="38500">
+    </div>
+  </form>
+</section>
+<section aria-labelledby="choices-head">
+  <h2 id="choices-head">Choices and disclosures</h2>
+  <p class="quiet">Secondary actions behind disclosures and optional extra fields.</p>
+  <div class="choices">
+    <details class="confirm">
+  <summary>Change and resend<svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+  <form method="post"><p>The old link will stop taking a yes.</p><button class="btn btn--primary">Make a new version</button></form>
+</details>
+    <details class="confirm" open>
+  <summary>Withdraw<svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+  <form method="post"><p>Your client's link will say you took it back.</p><button class="btn btn--danger">Yes, withdraw it</button></form>
+</details>
+  </div>
+  <details class="more">
+    <summary>Add more<svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+    <div class="field">
+  <label for="f-more_days">Extra days</label>
+<input id="f-more_days" name="more_days" type="text" value="" inputmode="numeric"></div>
+  </details>
+</section>
+<section aria-labelledby="tally-head">
+  <h2 id="tally-head">Offer tally</h2>
+  <p class="quiet">Shows this extra against the total so far across states.</p>
+  <dl class="tally">
+  <div class="block block--yes step-2 this"><dt>This extra<small>Adds 6 days. Excluding GST.</small></dt><dd>+ ₹38,500</dd></div>
+  <div class="block block--base step-4"><dt>Total so far</dt><dd>₹10,25,950</dd></div>
+  <div class="total"><dt>New total if you say yes</dt><dd>₹10,64,450</dd></div>
+</dl>
+  <dl class="tally">
+  <div class="block block--wait step-2 this"><dt>This extra<small>Excluding GST.</small></dt><dd>+ ₹64,000</dd></div>
+  <div class="block block--base step-3"><dt>Total so far</dt><dd>₹4,38,500</dd></div>
+  <div class="total"><dt>New total if you say yes</dt><dd>₹5,02,500</dd></div>
+</dl>
+  <dl class="tally">
+  <div class="block block--off step-1 this"><dt>This extra<small>Adds 2 days. Excluding GST.</small></dt><dd>+ ₹14,500</dd></div>
+  <div class="block block--base step-4"><dt>Total so far</dt><dd>₹8,88,000</dd></div>
+  <div class="total"><dt>Total stays</dt><dd>₹9,02,500</dd></div>
+</dl>
+  <dl class="tally">
+  <div class="block block--yes step-0 this"><dt>This extra<small>Usually ₹3,500.</small></dt><dd>No charge</dd></div>
+  <div class="block block--base step-4"><dt>Total so far</dt><dd>₹8,41,000</dd></div>
+  <div class="total"><dt>Total stays</dt><dd>₹8,41,000</dd></div>
+</dl>
+</section>
+<section aria-labelledby="results-head">
+  <h2 id="results-head">Results</h2>
+  <p class="quiet">Outcome cards shown at the top of answered or closed client links.</p>
+  <div class="result result--yes" role="status">
+    <svg class="i" aria-hidden="true"><use href="#i-circle-check"/></svg>
+    <h2>Done. It's confirmed.</h2>
+    <p>Approved by <strong>Rohan Mehta</strong> on 27 December 2026, 4:12 pm IST.</p>
+    <span class="stamp" aria-hidden="true">PAKKA</span>
+  </div>
+  <div class="result" role="status">
+    <svg class="i" aria-hidden="true"><use href="#i-circle-x"/></svg>
+    <h2>You said no to this.</h2>
+    <blockquote>We'd rather keep the wall plain.</blockquote>
+    <p>Changed your mind? Message Ananya Rao Design.</p>
+    <span class="stamp" aria-hidden="true">NO</span>
+  </div>
+  <div class="result">
+    <svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>
+    <h2>This one has expired.</h2>
+    <p>It was open until 30 December. Ask Ananya Rao Design to send it again.</p>
+    <span class="stamp" aria-hidden="true">EXPIRED</span>
+  </div>
+</section>
+<section aria-labelledby="thread-head">
+  <h2 id="thread-head">Thread</h2>
+  <p class="quiet">Questions from the client and replies from the business.</p>
+  <div class="thread">
+    <ul>
+      <li class="said">
+        <p class="who">You asked</p>
+        <p class="pre">Is the tray strong enough for lamps?</p>
+        <div class="reply">
+          <p class="who">Ananya Rao Design replied</p>
+          <p class="pre">Yes, it holds up to 8 kg.</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>
+<section aria-labelledby="rows-head">
+  <h2 id="rows-head">Rows</h2>
+  <p class="quiet">Plain lists for queues, clients and quiet projects.</p>
+  <ul class="rows">
+    <li class="row">
+      <a class="row-title" href="extra-waiting.html">Sangeet stage, marigold backdrop</a>
+      <span class="quiet">Meera Iyer, expires tomorrow</span>
+      <span class="row-end"><b class="money">₹64,000</b></span>
+    </li>
+    <li class="row">
+      <a class="row-title" href="project.html">Greenleaf Yoga studio</a>
+      <span class="quiet">Kavya Nair</span>
+      <span class="row-end quiet">Now <b class="figure">₹1,04,500</b></span>
+    </li>
+  </ul>
+</section>
+<section aria-labelledby="empty-head">
+  <h2 id="empty-head">Empty box</h2>
+  <p class="quiet">Shown when a list has no items yet.</p>
+  <div class="empty">
+    <p>No extras yet. The total is just the agreed price.</p>
+  </div>
+</section>
+<section aria-labelledby="menu-head">
+  <h2 id="menu-head">Menu</h2>
+  <p class="quiet">See any owner page.</p>
+</section>
+</main>
+</body>
+</html>

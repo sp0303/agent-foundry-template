@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings (sample)</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+</head>
+<body class="has-dock">
+<svg hidden>
+<symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="bar-in"><a class="wordmark" href="home.html">VachanDesk</a></div>
+  <nav class="menu" aria-label="Main">
+    <a href="home.html"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg><span>Home</span></a>
+    <a href="clients.html"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Clients</span></a>
+    <a href="settings.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></a>
+    <a class="new-extra" href="extra-new.html"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New extra</span></a>
+  </nav>
+</header>
+<main id="main" tabindex="-1" class="read">
+<h1>Settings</h1>
+<div class="settings">
+  <section aria-labelledby="business-head">
+    <h2 id="business-head">Business details</h2>
+    <form method="post">
+      <div class="field">
+  <label for="f-business_name">Business name</label>
+<input id="f-business_name" name="business_name" type="text" value="Ananya Rao Design" autocomplete="organization" maxlength="120" required></div>
+      <div class="field">
+  <label for="f-phone">Phone</label>
+<p class="hint" id="f-phone-hint">10 digits, or + and the country code</p><input id="f-phone" name="phone" type="tel" value="98000 00000" aria-describedby="f-phone-hint" autocomplete="tel" maxlength="20" required></div>
+      <div class="field">
+  <label for="f-gstin">GSTIN (optional)</label>
+<input id="f-gstin" name="gstin" type="text" value="29ABCDE1234F1Z5" autocapitalize="characters" maxlength="15"></div>
+      <fieldset class="field" id="f-gst_mode">
+        <legend>Prices are</legend>
+        <label class="check"><input type="radio" name="gst_mode" value="excluding" checked> <span>excluding GST</span></label>
+        <label class="check"><input type="radio" name="gst_mode" value="including"> <span>including GST</span></label>
+      </fieldset>
+      <button class="btn btn--primary">Save</button>
+    </form>
+  </section>
+  <section aria-labelledby="plan-head">
+    <h2 id="plan-head">Plan: Free</h2>
+    <div class="meter"><span>Clients</span><span>6 of 200</span><progress max="200" value="6" aria-label="Clients used">6 of 200</progress></div>
+    <div class="meter"><span>Projects</span><span>7 of 100</span><progress max="100" value="7" aria-label="Projects used">7 of 100</progress></div>
+    <div class="meter"><span>Extras</span><span>23 of 500</span><progress max="500" value="23" aria-label="Extras used">23 of 500</progress></div>
+  </section>
+  <section aria-labelledby="data-head">
+    <h2 id="data-head">Your data</h2>
+    <p class="quiet">Everything in your workspace, as JSON and CSV files.</p>
+    <a class="btn" href="#">Download all my data</a>
+  </section>
+  <section aria-labelledby="signin-head">
+    <h2 id="signin-head">Signing in</h2>
+    <p class="quiet">Signed in as ananya</p>
+    <a class="btn" href="#">Change password</a>
+    <div class="choices">
+      <details class="confirm">
+        <summary>Get a new recovery code<svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+        <form method="post">
+          <p>The old code stops working.</p>
+          <div class="field">
+  <label for="f-code_password">Password</label>
+<input id="f-code_password" name="code_password" type="password" value="" autocomplete="current-password" maxlength="128" required></div>
+          <button class="btn btn--primary">Get a new recovery code</button>
+        </form>
+      </details>
+    </div>
+    <form method="post" class="one-button"><button class="btn btn--quiet">Sign out</button></form>
+  </section>
+  <section aria-labelledby="delete-head">
+    <h2 id="delete-head">Delete workspace</h2>
+    <p>All data goes and client links stop working.</p>
+    <a class="btn btn--danger" href="#">Delete workspace</a>
+  </section>
+</div>
+<p class="quiet"><a class="more-link" href="#">Privacy</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your tally (sample)</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../app.css">
+</head>
+<body class="has-dock">
+<svg hidden>
+<symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="bar-in"><a class="wordmark" href="home.html">VachanDesk</a></div>
+  <nav class="menu" aria-label="Main">
+    <a href="home.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg><span>Home</span></a>
+    <a href="clients.html"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Clients</span></a>
+    <a href="settings.html"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></a>
+    <a class="new-extra" href="extra-new.html"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New extra</span></a>
+  </nav>
+</header>
+<main id="main" tabindex="-1" class="page">
+<div class="home">
+  <div class="home-top">
+    <div>
+      <h1>Your tally</h1>
+      <p class="headline"><b>₹1,57,550</b><span>agreed, not billed yet</span><span class="quiet">across 5 extras, excluding GST</span></p>
+      <p class="quiet">₹2,000 of this is noted by you, not confirmed by the client</p>
+    </div>
+    <div class="facts">
+      <p><b>₹1,22,800</b><span>4 waiting for a yes, <a href="#questions">1 question</a></span></p>
+      <p><b>₹14,000</b><span>in work you didn't charge for</span></p>
+    </div>
+    <div class="first">
+      <section id="questions" aria-labelledby="questions-head">
+        <h2 id="questions-head"><svg class="i" aria-hidden="true"><use href="#i-message-circle"/></svg>Questions to answer</h2>
+        <ul class="rows">
+          <li class="row">
+            <span class="row-title">Dr Sameer Kulkarni, Two more ceiling lights</span>
+            <span class="quote">“Will these match the ones at reception?”</span>
+            <span class="row-end"><a class="btn btn--primary btn--small" href="extra-question.html">Reply</a></span>
+          </li>
+        </ul>
+      </section>
+      <section aria-labelledby="soon-head">
+        <h2 id="soon-head"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Expires today or tomorrow</h2>
+        <ul class="rows">
+          <li class="row">
+            <a class="row-title" href="extra-waiting.html">Sangeet stage, marigold backdrop</a>
+            <span class="quiet">Meera Iyer, expires tomorrow</span>
+            <span class="row-end"><b class="money">₹64,000</b></span>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </div>
+  <ul class="jobs" role="list" id="jobs">
+  <li class="job">
+  <div class="job-head">
+    <h3 class="job-name"><a href="project.html">Kulkarni Dental reception</a></h3>
+    <p class="job-who">Dr Sameer Kulkarni</p>
+    <p class="job-now">Now <b class="figure">₹2,40,000</b></p>
+    <p class="job-more"><span class="job-agreed">Agreed ₹2,40,000, </span>₹12,800 more if they say yes</p>
+  </div>
+  <ul class="tower">
+<li class="block block--asked step-1">
+  <p class="block-title"><a href="extra-question.html">Two more ceiling lights</a></p>
+  <p class="block-note">Asked you a question</p>
+<b class="money">₹12,800</b>  
+</li>
+  <li class="block block--base step-3">
+  <p class="block-title"><span>Agreed price</span></p>
+  <b class="money">₹2,40,000</b>
+</li>
+  </ul>
+</li>
+  <li class="job">
+  <div class="job-head">
+    <h3 class="job-name"><a href="project.html">Iyer and Fernandes wedding</a></h3>
+    <p class="job-who">Meera Iyer</p>
+    <p class="job-now">Now <b class="figure">₹4,38,500</b></p>
+    <p class="job-more"><span class="job-agreed">Agreed ₹4,20,000, </span>₹64,000 more if they say yes</p>
+  </div>
+  <ul class="tower">
+<li class="block block--wait step-2">
+  <p class="block-title"><a href="extra-waiting.html">Sangeet stage, marigold backdrop</a></p>
+  <p class="block-note">Expires tomorrow</p>
+<b class="money">₹64,000</b>  <a class="btn btn--small block-do" href="#">Nudge</a>
+</li>
+<li class="block block--yes step-1">
+  <p class="block-title"><a href="extra-yes.html">Extra mehendi seating for 40</a></p>
+  <p class="block-note">Said yes on 20 December</p>
+<b class="money">₹18,500</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+  <li class="block block--base step-3">
+  <p class="block-title"><span>Agreed price</span></p>
+  <b class="money">₹4,20,000</b>
+</li>
+  </ul>
+</li>
+  <li class="job">
+  <div class="job-head">
+    <h3 class="job-name"><a href="project.html">Mehta residence, Flat 1204</a></h3>
+    <p class="job-who">Rohan Mehta</p>
+    <p class="job-now">Now <b class="figure">₹10,25,950</b></p>
+    <p class="job-more"><span class="job-agreed">Agreed ₹8,41,000, </span>₹38,500 more if they say yes</p>
+  </div>
+  <ul class="tower">
+<li class="block block--wait step-2">
+  <p class="block-title"><a href="extra-waiting.html">Pooja unit with brass inlay</a></p>
+  <p class="block-note">Expires in 3 days</p>
+<b class="money">₹38,500</b>  <a class="btn btn--small block-do" href="#">Nudge</a>
+</li>
+<li class="block block--yes step-3">
+  <p class="block-title"><a href="extra-yes.html">Modular wardrobe, second bedroom</a></p>
+  <p class="block-note">Said yes on 18 December</p>
+<b class="money">₹1,23,450</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+<li class="block block--billed block--fold">
+  <details>
+    <summary class="step-2">
+      <span class="block-title"><span>3 billed extras</span></span>
+      <b class="money">₹61,500</b>
+      <svg class="i turn" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </summary>
+    <ul class="fold-rows">
+      <li>
+        <a class="row-title" href="extra-yes.html">False ceiling in the study</a>
+        <p class="block-note">Said yes on 6 December</p>
+        <b class="money">₹38,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Chimney duct rework</a>
+        <p class="block-note">Said yes on 28 November</p>
+        <b class="money">₹14,500</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+      <li>
+        <a class="row-title" href="extra-yes.html">Study desk drawer unit</a>
+        <p class="block-note">Said yes on 22 November</p>
+        <b class="money">₹9,000</b>
+        <form class="block-do one-button" method="post"><button class="link-btn">Undo billed</button></form>
+      </li>
+    </ul>
+  </details>
+</li>
+  <li class="block block--base step-4">
+  <p class="block-title"><span>Agreed price</span></p>
+  <b class="money">₹8,41,000</b>
+</li>
+  </ul>
+</li>
+  <li class="job">
+  <div class="job-head">
+    <h3 class="job-name"><a href="project.html">Bluepeak Cafe</a></h3>
+    <p class="job-who">Imran Qureshi</p>
+    <p class="job-now">Now <b class="figure">₹1,89,600</b></p>
+    <p class="job-more"><span class="job-agreed">Agreed ₹1,80,000</span></p>
+  </div>
+  <ul class="tower">
+<li class="block block--yes step-1">
+  <p class="block-title"><a href="extra-yes.html">Outdoor menu board</a></p>
+  <p class="block-note">Said yes on 12 December</p>
+<b class="money">₹9,600</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+  <li class="block block--base step-3">
+  <p class="block-title"><span>Agreed price</span></p>
+  <b class="money">₹1,80,000</b>
+</li>
+  </ul>
+</li>
+  <li class="job">
+  <div class="job-head">
+    <h3 class="job-name"><a href="project.html">Sharma Foods store</a></h3>
+    <p class="job-who">Neha Sharma</p>
+    <p class="job-now">Now <b class="figure">₹56,000</b></p>
+    <p class="job-more"><span class="job-agreed">Agreed ₹50,000, </span>₹7,500 more if they say yes</p>
+  </div>
+  <ul class="tower">
+<li class="block block--wait step-1">
+  <p class="block-title"><a href="extra-waiting.html">Festive gift box artwork</a></p>
+  <p class="block-note">Expires in 6 days</p>
+<b class="money">₹7,500</b>  <a class="btn btn--small block-do" href="#">Nudge</a>
+</li>
+<li class="block block--yes step-1">
+  <p class="block-title"><a href="extra-yes.html">One more window display</a></p>
+  <p class="block-note">Said yes on 22 December</p>
+<b class="money">₹4,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+<li class="block block--yes step-1 block--two">
+  <p class="block-title"><a href="extra-yes.html">Menu card design</a></p>
+  <p class="block-note">Noted by you, not confirmed by the client</p>
+<b class="money">₹2,000</b>  <form class="block-do one-button" method="post"><button class="btn btn--small">Mark billed</button></form>
+</li>
+  <li class="block block--base step-2">
+  <p class="block-title"><span>Agreed price</span></p>
+  <b class="money">₹50,000</b>
+</li>
+  </ul>
+</li>
+  </ul>
+  <div class="home-below">
+    <section aria-labelledby="quiet-head">
+      <h2 id="quiet-head">Nothing to do on these</h2>
+      <ul class="rows">
+        <li class="row"><a class="row-title" href="project.html">Greenleaf Yoga studio</a><span class="quiet">Kavya Nair</span><span class="row-end quiet">Now <b class="figure">₹1,04,500</b></span></li>
+      </ul>
+      <p><a class="more-link" href="clients.html">All clients</a></p>
+    </section>
+    <section aria-labelledby="closed-head">
+      <h2 id="closed-head">Recently closed</h2>
+      <ul class="rows">
+        <li class="row"><a class="row-title" href="#">Balcony wooden deck</a><span class="quiet">Mehta residence, ₹46,000</span><span class="quiet">Declined on 9 December</span><span class="row-end"><form method="post" class="one-button"><button class="btn btn--quiet">Send again</button></form></span></li>
+      </ul>
+      <p><a class="more-link" href="#">Download unbilled list (CSV)</a></p>
+    </section>
+  </div>
+</div>
+</main>
+</body>
+</html>
