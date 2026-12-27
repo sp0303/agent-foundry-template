@@ -82,6 +82,107 @@ def test_a_new_yes_offers_only_what_was_not_billed_before(owner, price, owed):
     assert not_billed(owner, project) == int(price)
 
 
+def revised_yes(owner, item, price):
+    new = item_in(owner.ok(owner.post(f"/items/{item}/revise")))
+    owner.ok(owner.post(f"/items/{new}/edit", {
+        "title": "Logo tweak", "price": price, "extra_days": "0",
+        "valid_until": "2026-06-27", "do": "send"}))
+    assert visit(owner, new).approve().status_code == 303
+    return new
+
+
+def billing_of(owner, item):
+    return str(owner.one("SELECT id FROM billings WHERE item_id=?", item))
+
+
+def undo_buttons(owner, project, *ids):
+    """Every billing that some page offers to undo."""
+    paths = ["/", f"/projects/{project}", *(f"/items/{i}" for i in ids)]
+    return {b for path in paths for b in re.findall(
+        r'name="billing" value="(\d+)"', owner.get(path).get_data(as_text=True))}
+
+
+@pytest.mark.parametrize("start", ["extra", "note", "note set aside"])
+def test_billings_on_the_same_work_are_undone_newest_first(owner, start):
+    project = owner.project()
+    ids = []
+    if start == "extra":
+        first = owner.extra(project, "Logo tweak", "2000")
+        assert visit(owner, first).approve().status_code == 303
+        owner.ok(owner.post(f"/items/{first}/billed"))
+        stale = billing_of(owner, first)  # a form drawn before anything else was billed
+        owner.ok(owner.post(f"/items/{first}/set-aside", {"reason": "not them"}))
+        later = revised_yes(owner, first, "3000")
+        ids = [first, later]
+    else:
+        first = owner.noted(project)
+        ask = item_in(owner.ok(owner.post(f"/items/{first}/confirm")))
+        owner.ok(owner.post(f"/items/{first}/billed"))
+        stale = billing_of(owner, first)
+        owner.ok(owner.post(f"/items/{ask}/edit", {
+            "title": "Logo tweak", "price": "3000", "extra_days": "0",
+            "valid_until": "2026-06-27", "do": "send"}))
+        assert visit(owner, ask).approve().status_code == 303
+        later = ask
+        ids = [first, ask]
+    owner.ok(owner.post(f"/items/{later}/billed"))  # the ₹1,000 difference
+    if start == "note set aside":
+        owner.ok(owner.post(f"/items/{later}/set-aside", {"reason": "not them"}))
+    newest = billing_of(owner, later)
+    assert undo_buttons(owner, project, *ids) == {newest}
+    response = owner.post(f"/items/{first}/unbilled", {"billing": stale, "from": "home"})
+    assert response.status_code == 409
+    assert "Not undone. Undo the later billing first." in text_of(response)
+    assert f'href="/items/{later}"' in response.get_data(as_text=True)
+    assert owner.one("SELECT COUNT(*) FROM billings") == 2
+    if start == "extra":  # the same billing, named from the other version's page
+        assert owner.post(f"/items/{later}/unbilled", {"billing": stale}).status_code in (303, 409)
+        assert owner.one("SELECT COUNT(*) FROM billings") == 2
+    if start == "note set aside":
+        for path in ("/", f"/items/{first}", f"/projects/{project}"):
+            assert "You billed ₹1,000 for this" in owner.text(path), path
+            assert "You billed ₹3,000" not in owner.text(path), path
+    owner.ok(owner.undo(later))
+    assert undo_buttons(owner, project, *ids) == {stale}
+    if start != "note set aside":
+        assert not_billed(owner, project) == 1000
+    owner.ok(owner.post(f"/items/{first}/unbilled", {"billing": stale}))
+    assert owner.one("SELECT COUNT(*) FROM billings") == 0
+    assert not_billed(owner, project) == (2000 if start == "note set aside" else 3000)
+
+
+def test_a_refused_notes_billing_is_not_removed_from_under_a_later_one(owner):
+    project, note, ask = confirmation_billed_and_set_aside(owner)
+    again = item_in(owner.ok(owner.post(f"/items/{ask}/send-again")))
+    assert visit(owner, again).decline().status_code == 303
+    owner.sql_billing = None
+    conn_count = owner.one("SELECT COUNT(*) FROM billings")
+    assert conn_count == 1
+    owner.ok(owner.post(f"/items/{note}/remove"))  # only one billing here, on the confirmation
+
+
+@pytest.mark.parametrize("price,more", [("3000", ""), ("2000", ""), ("1500", "₹500")])
+def test_a_new_yes_settles_the_warning(owner, price, more):
+    project = owner.project()
+    old = owner.extra(project, "Logo tweak", "2000")
+    assert visit(owner, old).approve().status_code == 303
+    owner.ok(owner.post(f"/items/{old}/billed"))
+    owner.ok(owner.post(f"/items/{old}/set-aside", {"reason": "not them"}))
+    new = revised_yes(owner, old, price)
+    csv_words = owner.get("/unbilled.csv").get_data().decode("utf-8-sig")
+    for words in (owner.text("/"), owner.text(f"/projects/{project}"),
+                  owner.text(f"/items/{new}"), csv_words):
+        assert "answer was set aside" not in words and "bill it twice" not in words
+    fact = "You billed ₹2,000 for this, and that answer was set aside"
+    assert fact in owner.text(f"/items/{old}")
+    later = owner.text(f"/items/{new}")
+    if more:
+        for words in (owner.text("/"), later, owner.text(f"/projects/{project}"), csv_words):
+            assert f"You billed {more} more than agreed" in words
+    else:
+        assert "₹2,000 of this is already billed" in later and "more than agreed" not in later
+
+
 class Model:
     """The same work, kept with nothing but lists: the note (if any), its versions, and the money
     that has really been asked for."""
