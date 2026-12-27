@@ -342,6 +342,13 @@ delete triggers), `busy_timeout=5000`, `journal_mode=WAL`, `synchronous=FULL`, `
 | GSTIN | 15 letters and digits, upper-cased; not verified |
 | Request body | 256 KiB, else 413 |
 
+**`002_set_asides.sql`** (K16). `set_asides` (item, workspace, reason, when) marks an answer the owner says was not their client's. It is
+insert-only, needs an approved or declined item whose current link is already cut, and stops fresh links for that item. The item and approval
+rows are never touched. The view `items_now` is what the app reads: there a marked item has status `set_aside`, with `answer` holding what it
+was, so code asking for `approved` or `declined` leaves it out by itself. Writes still go to `items`; raw reads stay only in `cli.py` and
+`links.py`, held by a source-scan test. The `one_scope` index is dropped, because an index cannot look at `set_asides`: the trigger
+`items_keep_id` alone now allows one live scope, and `projects_locked` ignores set-aside yeses.
+
 ## 4. Routes
 
 Paths sit under the optional URL prefix. "Owner" = logged in; every id is looked up inside that workspace. POST success answers 303 unless
@@ -358,7 +365,7 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 | GET, POST | `/login` | public | Sign in | 400, same message for unknown name and wrong password; 429 |
 | GET, POST | `/recover` | public | Login name, recovery code, new password; shows a new code once (200) | 400 generic; 429 |
 | GET | `/goodbye` | public | After workspace deletion | |
-| GET | `/c/<token>` | link holder | Client page in any state (5.2). Writes nothing | 404; 410 cut off (POSTs too) |
+| GET | `/c/<token>` | link holder | Client page in any state (5.2). Writes nothing | 404; 410 cut off or set aside (POSTs too) |
 | POST | `/c/<token>/approve` | link holder | `name`, `shown` (5.4) | 400 name; 403 sender; 409 not open, or figures changed |
 | POST | `/c/<token>/decline` | link holder | `reason` optional | 403; 409 not open |
 | POST | `/c/<token>/question` | link holder | `text` | 400; 403; 409 not open; 429 |
@@ -381,7 +388,9 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 | POST | `/items/<id>/send` | owner | Draft → sent | 400 price missing or date passed; 409 not a draft |
 | GET | `/items/<id>/share` | owner | Send sheet; `?m=nudge` or `?m=answered` picks the message | 409 never sent |
 | POST | `/items/<id>/withdraw` | owner | Open → withdrawn | 409 not open |
-| POST | `/items/<id>/wrong-person` | owner | Cut off every link sent so far; a fresh link for the same version | 409 never sent |
+| POST | `/items/<id>/wrong-person` | owner | Cut off every link sent so far; a fresh link for the same version, up to 20 | 409 never sent, or the newest sent version is set aside |
+| POST | `/items/<id>/set-aside` | owner | `reason`. Stop counting an answer; cut every link (5.5). Pressed twice: nothing changes | 400 no reason; 409 not answered |
+| POST | `/items/<id>/send-again` | owner | New version of a set-aside extra, sent, valid 7 days; its send sheet. Twice: the version already open | 409 not set aside, a newer version, note removed, or a limit |
 | POST | `/items/<id>/revise` | owner | New draft version; withdraws an open one in the same step | 409 approved, noted, scope, already replaced, or a limit |
 | POST | `/items/<id>/delete` | owner | Delete a draft | 409 not a draft |
 | POST | `/items/<id>/confirm` | owner | Draft asking the client to confirm a noted extra | 409 not noted, or asked already |
@@ -402,6 +411,11 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 Pure functions in `tally.py`, used by every page, statement and CSV. An item **counts** when it is an `extra` with status `approved`, or
 `noted`, unless an item with that `confirms_id` is `approved` or `declined`: once the client answers, the answer replaces the note. While the
 question is open, expired or withdrawn, the note still counts.
+
+A **set-aside** item counts nowhere: not in a total, goodwill, delivery date, unbilled list or client figure, and a note it was asked about
+counts again. If it had been billed, the billing stays: Home, project, item page and CSV ("Answer set aside", 0.00) say "You billed ₹X for
+this, and that answer was set aside" until it is undone, and every later version's page says not to bill it twice. If its note was billed
+first, ₹X is only what was billed on top of the note.
 
 ```
 total      = agreed_paise + sum(price_paise of counted)
@@ -442,6 +456,7 @@ client said yes just before a withdraw or revise, the owner gets 409 "They've ju
 `view_state(item, now)`, the first that fits:
 
 ```
+set aside                              -> set_aside
 approved                               -> approved
 a later version has been sent          -> replaced
 declined                               -> declined
@@ -468,6 +483,8 @@ that has been sent, whatever its state.
 - business name and phone, project title, kind, version, title, details (or included / not included), price, no-charge and value, extra days, GST label, valid until;
 - for an extra: total so far, new total, delivery so far, new delivery, and the sum of noted extras inside the total so far;
 - the question thread; the exact sentence under the button ("You're saying yes to ₹4,000 (excluding GST).");
+- `set_aside`, only when an earlier version's answer was set aside: the answer, when it was given, price and no-charge, oldest first. Never the
+  typed name or reason. Being part of the offer it is covered by `shown` and frozen into a later yes; pages without it keep their fingerprint.
 - `v: 1`, the layout number. Later releases must still render old layouts.
 
 | | Wording, price, days, GST label, valid until | Totals, delivery, thread, business and project name |
@@ -520,7 +537,14 @@ the hash of every link sent so far in `dead_links`
 (insert-only) and gives the newest sent version a fresh link **in place** (`fresh_links`): no new version, nothing counted towards a limit, and
 the version stays open, approved or declined, so the fresh link shows the same page. A dead link answers 410 with only "This link no longer
 works. Ask the business for a new one": no title, price or name, for GET and every POST. A POST already on its way is checked again inside the
-write transaction. It works for a scope too.
+write transaction. It works for a scope too. One extra or scope has at most 20 fresh links, all versions together; after that a press still
+cuts, makes no fresh link and withdraws an open version, so nothing waits on a dead link.
+
+**Setting an answer aside** cuts every link sent for every version in the same transaction, and a newer sent version gets a fresh link in
+place. A dead link cut at or before the set-aside, for that version or an earlier one, says more than other dead links: "An answer about this
+was set aside on {date}. The business says it wasn't from its client. If it was you, please ask whoever sent you this link." Still no title,
+price or name. A link never proved who said yes, so an owner could set aside a real client's yes: this leaves that visible (old links, the
+next version's page, the statement, the kept record), not impossible.
 
 Lower-case letters and digits only: WhatsApp would mangle `_`, `*` or a trailing `-`. Links use `PUBLIC_URL`, never the request's host.
 
@@ -530,7 +554,7 @@ page shows no buttons ("This is what your client sees") and POSTs answer 403. Th
 ### 5.6 Messages
 
 `messages.py` builds the texts of spec section 9 and picks by item: scope, no charge, new version or normal; `?m=` only for nudge and
-answered. No-charge with value 0 drops the bracket.
+answered. No-charge with value 0 drops the bracket. A set-aside extra sent again unchanged uses the normal message, not "I've updated".
 
 - WhatsApp: `https://wa.me/<digits>?text=<…>`, without the digits if there is no phone. Email: `mailto:<address>?subject=<…>&body=<…>`, newlines as `%0D%0A`.
 - Encode every value with `urllib.parse.quote(value, safe="")`; `quote_plus` would show plus signs.
@@ -547,6 +571,9 @@ with the words "Noted by you, not confirmed by the client". It has a price above
   total and count covers all rows.
 - **Home** follows the spec. When the headline includes noted money, its label becomes "agreed, not billed yet", with a second line
   "₹2,000 of this is noted by you, not confirmed by the client". "Recently closed" means 30 days and no later version.
+- **Set aside:** Home's "Recently closed" keeps one with no later version for 30 days. The statement ends with "Answers set aside by
+  {business}, not counted" (title, yes or no, amount, date answered, date set aside; no names or reasons) until a later version has an answer
+  that stands. The timeline keeps the answer and adds "Set aside".
 - **Project page:** approved and noted extras are separate tally lines. The timeline is worked out from stored times, not an event table.
 - **Statement:** approved rows come from `shown_json`. Noted rows follow in their own table, "Noted by {business}, not confirmed by link",
   without an "Approved by" column. Pages the client can see name the business; "you" is only used on the owner's screens. This replaces the spec's "Only approved extras appear" (K14).
@@ -586,7 +613,7 @@ exceptions. `/c/` templates get only the offer dict and the state, never a row.
 
 ### 5.11 Export and deletion
 
-- **Export:** one at a time per workspace (a file lock; 429 for a second), written row by row in one read transaction to an unlinked file in `DATA_DIR` and streamed from it: a ZIP with `data.json` and `csv/<table>.csv` for `workspaces` and every table with a `workspace_id`. Left out: hashes, nonces, sessions, form keys.
+- **Export:** one at a time per workspace (a file lock; 429 for a second), written row by row in one read transaction to an unlinked file in `DATA_DIR` and streamed from it: a ZIP with `data.json` and `csv/<table>.csv` for `workspaces` and every table with a `workspace_id` (items as `items_now` shows them, and `set_asides` with the reason). Left out: hashes, nonces, sessions, form keys.
 - **Deletion:** the page offers the export and says client links and records go too. After business name and password, `DELETE FROM workspaces` cascades; then
   `wal_checkpoint(TRUNCATE)`, clear the cookie, `/goodbye`. All or nothing: an owner cannot drop one awkward record.
 - The client's confirmed page therefore says "This link works as long as {business} keeps its account here. Print or save your own copy." instead of
@@ -683,6 +710,7 @@ it works whether or not the proxy strips it. All links use `url_for`.
 | Decision | Instead of | Why, and the cost |
 |---|---|---|
 | One `items` table for scope, extra and noted | Three tables | One state machine, one client page; some columns serve one kind |
+| A set-aside row beside the item, read through a view | Editing the status; deleting | The record stays byte for byte; a forgotten query undercounts instead of reviving a stranger's yes |
 | A row per version | Edit plus history | Sent rows can be frozen by triggers |
 | Live totals while open, frozen at the yes, checked by `shown` | Totals frozen at sending; or trusting the form | No yes to a stale total; rarely, a client must tap twice |
 | Expiry worked out, not stored | Nightly job | Exact at midnight, nothing to fail |
