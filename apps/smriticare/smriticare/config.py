@@ -44,6 +44,15 @@ DEFAULTS = {
     "AI_MONTHLY_BUDGET_INR": "500",
     "AI_MAX_COST_INR": "5",
     "AI_TIMEOUT_S": "40",
+    "GOOGLE_CLIENT_ID": "",
+    "ADMIN_EMAILS": "",
+    "GEMINI_API_KEY": "",
+    "GEMINI_TEXT_MODEL": "gemini-3.1-flash-lite",
+    "GEMINI_SPEECH_MODEL": "gemini-3.8-flash-lite-tts",
+    "GEMINI_LIVE_MODEL": "gemini-3.8-live",
+    "CHAT_DAILY": "100",
+    "VOICE_SECONDS_DAILY": "300",
+    "LIVE_STARTS_DAILY": "8",
 }
 
 
@@ -90,6 +99,10 @@ def _plans(value: str) -> dict:
         raise ConfigError("PLANS_JSON must map plan names to whole numbers 'people' and "
                           "'storage_mb', and contain 'free'") from None
     return plans
+
+
+def _admin_emails(value: str) -> frozenset[str]:
+    return frozenset(part.strip().lower() for part in value.split(",") if part.strip())
 
 
 def _loopback(host: str) -> bool:
@@ -162,8 +175,15 @@ def load(overrides: dict | None = None) -> dict:
         MIN_FREE_MB=_number("MIN_FREE_MB", raw["MIN_FREE_MB"], 0, 10**8),
         BACKUP_DAYS=_number("BACKUP_DAYS", raw["BACKUP_DAYS"], 1, 3650),
         MAX_RECORDS=_number("MAX_RECORDS", raw["MAX_RECORDS"], 1, 1_000_000),
-        # Not an environment setting: tests pass a cheap method to stay fast.
-        PASSWORD_METHOD="scrypt:32768:8:3",
+        GOOGLE_CLIENT_ID=raw["GOOGLE_CLIENT_ID"].strip(),
+        ADMIN_EMAILS=_admin_emails(raw["ADMIN_EMAILS"]),
+        GEMINI_API_KEY=raw["GEMINI_API_KEY"].strip(),
+        GEMINI_TEXT_MODEL=raw["GEMINI_TEXT_MODEL"].strip(),
+        GEMINI_SPEECH_MODEL=raw["GEMINI_SPEECH_MODEL"].strip(),
+        GEMINI_LIVE_MODEL=raw["GEMINI_LIVE_MODEL"].strip(),
+        CHAT_DAILY=_number("CHAT_DAILY", raw["CHAT_DAILY"], 0, 10**6),
+        VOICE_SECONDS_DAILY=_number("VOICE_SECONDS_DAILY", raw["VOICE_SECONDS_DAILY"], 0, 10**6),
+        LIVE_STARTS_DAILY=_number("LIVE_STARTS_DAILY", raw["LIVE_STARTS_DAILY"], 0, 10**6),
     )
     config.update(_ai(config))
     config.update(overrides)

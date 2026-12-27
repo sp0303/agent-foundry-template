@@ -12,18 +12,45 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from PIL import Image
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from smriticare import clock, create_app, db  # noqa: E402
+from smriticare import clock, create_app, db, google  # noqa: E402
 
 IST = ZoneInfo("Asia/Kolkata")
-PASSWORD = "a long test password"
+TEST_CLIENT_ID = "test-client-id.apps.googleusercontent.com"
+_TEST_PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+_TEST_PUBLIC_KEY = _TEST_PRIVATE_KEY.public_key()
 PDF = b"%PDF-1.4\n% made-up test file\n"
+
+
+def sign_google_token(nonce, sub="sub-meera", email="meera@example.test", name="Meera",
+                      aud=TEST_CLIENT_ID, iss="https://accounts.google.com",
+                      email_verified=True, exp_offset=300, key=_TEST_PRIVATE_KEY,
+                      algorithm="RS256", extra=None):
+    import time
+    now = int(time.time())
+    payload = {
+        "iss": iss,
+        "aud": aud,
+        "sub": sub,
+        "email": email,
+        "email_verified": email_verified,
+        "name": name,
+        "iat": now,
+        "exp": now + exp_offset,
+    }
+    if nonce is not None:
+        payload["nonce"] = nonce
+    if extra:
+        payload.update(extra)
+    return jwt.encode(payload, key, algorithm=algorithm)
 TEST_MONGO_URL = os.environ.get("TEST_MONGO_URL", "mongodb://127.0.0.1:27117")
 _SHARED_CLIENT = None
 
@@ -89,9 +116,11 @@ def now(monkeypatch):
 @pytest.fixture
 def make_app(tmp_path, now, monkeypatch, mongo_client):
     for name in list(os.environ):
-        if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ") \
-                or name.startswith(("AI_", "MONGO_")):
+        if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ",
+                    "GOOGLE_CLIENT_ID", "ADMIN_EMAILS") \
+                or name.startswith(("AI_", "MONGO_", "GEMINI_")):
             monkeypatch.delenv(name)
+    monkeypatch.setattr(google, "signing_key", lambda _credential: _TEST_PUBLIC_KEY)
 
     run = uuid.uuid4().hex[:12]
     used = set()
@@ -108,7 +137,7 @@ def make_app(tmp_path, now, monkeypatch, mongo_client):
             "DATA_DIR": data_dir,
             "MONGO_URL": TEST_MONGO_URL,
             "MONGO_DB": name,
-            "PASSWORD_METHOD": "pbkdf2:sha256:1",
+            "GOOGLE_CLIENT_ID": TEST_CLIENT_ID,
             "MIN_FREE_MB": 0,
             "TESTING": True,
             **config,
@@ -407,17 +436,48 @@ class Browser:
         """Open an edit form and save it."""
         return self.ok(path, {"base": self.base(form_page or path, path), **data}, status=status)
 
+    def nonce(self, path="/login"):
+        response = self.http.get(path)
+        found = re.search(r'name="nonce" value="([^"]+)"', text(response))
+        if found:
+            return found[1]
+        return None
+
+    def google_creds(self, path="/login", login="meera", sub=None, email=None, name=None, **token_kw):
+        n = self.nonce(path)
+        assert n is not None, f"no nonce on {path}"
+        token = sign_google_token(
+            n,
+            sub=sub or f"sub-{login.lower()}",
+            email=email or f"{login.lower()}@example.test",
+            name=name or login.title(),
+            **token_kw,
+        )
+        return {"nonce": n, "credential": token}
+
     # --- journeys ---
     def signup(self, login="meera", family="Kulkarni", code="", **extra):
-        response = self.post("/signup", {
-            "display_name": login.title(), "family_name": family, "login_name": login, "password": PASSWORD,
-            "consent": "1", "code": code, **extra})
-        assert response.status_code == 200, text(response)
-        self.recovery_code = re.search(r'id="code">([^<]+)<', text(response))[1].strip()
+        path = f"/login?code={code}" if code else "/login"
+        creds = self.google_creds(path, login=login, email=extra.pop("email", None),
+                                  sub=extra.pop("sub", None), name=extra.pop("name", None))
+        resp = self.post("/login", {**creds, "code": code})
+        assert resp.status_code == 303, (resp.status_code, text(resp)[:2000])
+        if resp.headers["Location"].endswith("/login/finish"):
+            finish = self.post("/login/finish", {
+                "display_name": login.title(),
+                "family_name": family,
+                "consent": "1",
+                "code": code,
+                **extra,
+            })
+            assert finish.status_code == 303, (finish.status_code, text(finish)[:2000])
         return self
 
-    def login(self, login, password=PASSWORD):
-        return self.post("/login", {"login_name": login, "password": password})
+    def login(self, login="meera", sub=None, email=None, name=None, next_url=None, **token_kw):
+        creds = self.google_creds("/login", login=login, sub=sub, email=email, name=name, **token_kw)
+        if next_url:
+            creds["next"] = next_url
+        return self.post("/login", creds)
 
     def add_person(self, name="Savitri", **fields):
         self.ok("/people/new", {"name": name, "adult": "1", "consent_basis": "patient_agreed",
@@ -477,9 +537,28 @@ class Browser:
         assert response.status_code == 200
         return re.search(r'/join/([A-Za-z0-9_-]+)', text(response))[1]
 
-    def join(self, token, login="rohan"):
-        return self.post(f"/join/{token}", {"display_name": login.title(), "login_name": login,
-                                            "password": PASSWORD, "consent": "1"})
+    def join(self, token, login="rohan", sub=None, email=None):
+        page = self.http.get(f"/join/{token}")
+        if page.status_code != 200:
+            return page
+        found = re.search(r'name="nonce" value="([^"]+)"', text(page))
+        if not found:
+            return page
+        n = found[1]
+        cred = sign_google_token(
+            n,
+            sub=sub or f"sub-{login.lower()}",
+            email=email or f"{login.lower()}@example.test",
+            name=login.title(),
+        )
+        resp = self.post(f"/join/{token}", {"nonce": n, "credential": cred})
+        if resp.status_code == 303 and resp.headers.get("Location", "").endswith(f"/join/{token}/finish"):
+            return self.post(f"/join/{token}/finish", {"display_name": login.title(), "consent": "1"})
+        return resp
+
+    def delete_family(self, family_name="Kulkarni", login="meera", status=303):
+        creds = self.google_creds("/family/delete", login=login)
+        return self.ok("/family/delete", {"family_name": family_name, **creds}, status=status)
 
 
 def text(response):

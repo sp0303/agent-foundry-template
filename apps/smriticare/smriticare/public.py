@@ -49,7 +49,8 @@ def privacy():
     config = current_app.config
     return page("privacy.html", operator=config["OPERATOR_NAME"], contact=config["OPERATOR_CONTACT"],
                 country=config["OPERATOR_COUNTRY"], backup_days=config["BACKUP_DAYS"] + 1,
-                ai=config["AI_NOTICE"] if slip.available() else None)
+                ai=config["AI_NOTICE"] if slip.available() else None,
+                helper_on=bool(config["GEMINI_API_KEY"]))
 
 
 @bp.get("/goodbye")

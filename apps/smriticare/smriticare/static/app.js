@@ -210,4 +210,45 @@
       }
     });
   }
+
+  /* Google Identity Services button: posts the ID token in a normal form. */
+  function initGoogleButtons() {
+    var nodes = all('[data-google-button]');
+    if (!nodes.length || !window.google || !window.google.accounts || !window.google.accounts.id) {
+      return;
+    }
+    nodes.forEach(function (node) {
+      var clientId = node.getAttribute('data-client-id');
+      var nonce = node.getAttribute('data-nonce');
+      var formId = node.getAttribute('data-form');
+      var submit = node.getAttribute('data-submit') !== '0';
+      if (!clientId || !nonce || !formId) { return; }
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        nonce: nonce,
+        ux_mode: 'popup',
+        callback: function (response) {
+          var form = document.getElementById(formId);
+          var input = form && form.querySelector('input[name="credential"]');
+          if (!form || !input || !response || !response.credential) { return; }
+          input.value = response.credential;
+          if (submit) {
+            form.submit();
+          } else {
+            var status = node.getAttribute('data-ready-text') || 'Google account confirmed.';
+            var label = form.querySelector('[data-google-status]');
+            if (label) { label.textContent = status; }
+            var btn = form.querySelector('button[type=submit]');
+            if (btn) { btn.disabled = false; }
+          }
+        }
+      });
+      window.google.accounts.id.renderButton(node, {
+        theme: 'outline',
+        size: 'large',
+        width: Math.min(320, Math.max(220, node.clientWidth || 280))
+      });
+    });
+  }
+  window.addEventListener('load', initGoogleButtons);
 }());

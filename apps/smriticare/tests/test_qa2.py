@@ -335,7 +335,7 @@ def test_no_id_route_fails_on_an_unusable_number(make_app, value):
     owner.opt_in()
     checked = 0
     for rule in app.url_map.iter_rules():
-        if not rule.arguments or rule.rule in ("/static/<path:filename>", "/join/<token>"):
+        if not rule.arguments or rule.rule in ("/static/<path:filename>", "/join/<token>", "/join/<token>/finish"):
             continue
         path = re.sub(r"<(?:\w+:)?\w+>", value, rule.rule)
         for method in rule.methods & {"GET", "POST"}:

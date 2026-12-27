@@ -1,10 +1,10 @@
-"""Sessions, CSRF, throttling and the account pages (architecture.md 5.9, 8).
+"""Sessions, CSRF, Google login, throttling, operator acting and account pages.
 
-Sessions and throttling live in MongoDB; family and user rows live in the family DB."""
+Sessions, throttling, nonces, pending logins and blocked emails live in MongoDB;
+family and user rows live in the family DB."""
 import hashlib
 import hmac
 import ipaddress
-import logging
 import re
 import secrets
 import sqlite3
@@ -13,33 +13,30 @@ from urllib.parse import urlsplit
 from flask import Blueprint, abort, current_app, g, redirect, request, url_for
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
-from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import clock, db
-from .forms import Form, clean
+from . import clock, db, google
+from .forms import Form
 from .text import t
-from .web import go, owner_required, page, saved
+from .web import go, page, saved
 
 bp = Blueprint("auth", __name__)
 
 CONSENT_VERSION = "2026-12"
 SESSION_COOKIE = "smriticare_session"
 ANON_COOKIE = "smriticare_anon"
+NONCE_COOKIE = "smriticare_nonce"
+PENDING_COOKIE = "smriticare_pending"
 IDLE = 30 * 86400
 LIFETIME = 90 * 86400
+NONCE_LIFE = 600
+PENDING_LIFE = 900
 INVITE_LIFE = 7 * 86400
-CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 # throttle kind: (limit, window in seconds)
-LIMITS = {"pair": (8, 900), "ip": (60, 900), "name": (50, 3600), "signup": (10, 3600)}
-log = logging.getLogger("smriticare")
+LIMITS = {"ip": (60, 900), "code_ip": (10, 900), "code_pending": (5, 900)}
 
 
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
-def hash_password(password: str) -> str:
-    return generate_password_hash(password, method=current_app.config["PASSWORD_METHOD"])
 
 
 # --- cookies, sessions, CSRF ------------------------------------------------
@@ -50,10 +47,77 @@ def cookie_settings() -> dict:
             "samesite": "Lax"}
 
 
+def is_blocked(email: str | None, sub: str | None = None) -> bool:
+    clean_email = (email or "").strip().lower()
+    clean_sub = (sub or "").strip()
+    clauses = []
+    if clean_email:
+        clauses.append({"_id": clean_email})
+    if clean_sub:
+        clauses.append({"subs": clean_sub})
+    if not clauses:
+        return False
+    query = clauses[0] if len(clauses) == 1 else {"$or": clauses}
+    return db.mongo()["blocked"].find_one(query, {"_id": 1}) is not None
+
+
+def set_blocked(email: str, blocked: bool, sub: str | None = None) -> None:
+    """Block or unblock an email address (and its Google sub). Blocking ends all of that person's sessions."""
+    clean_email = (email or "").strip().lower()
+    clean_sub = (sub or "").strip()
+    if not clean_email:
+        return
+    mdb = db.mongo()
+    if not blocked:
+        mdb["blocked"].delete_one({"_id": clean_email})
+        return
+    subs = {clean_sub} if clean_sub else set()
+    to_end = []
+    for doc in mdb["families"].find({"tables.users.email": clean_email}, {"_id": 1, "tables.users": 1}):
+        for user in (doc.get("tables") or {}).get("users") or []:
+            if (user.get("email") or "").strip().lower() == clean_email:
+                if user.get("google_sub"):
+                    subs.add(user["google_sub"])
+                to_end.append((user["id"], doc["_id"]))
+    record = {"_id": clean_email, "at": clock.now()}
+    if subs:
+        record["subs"] = sorted(subs)
+    mdb["blocked"].replace_one({"_id": clean_email}, record, upsert=True)
+    for user_id, family_id in to_end:
+        mdb["sessions"].delete_many({"user_id": user_id, "family_id": family_id})
+
+
+def is_admin() -> bool:
+    """True when the real signed-in person's verified Google email is in ADMIN_EMAILS."""
+    real = g.get("real_user")
+    if not real:
+        return False
+    email = (real.get("email") or "").strip().lower()
+    return bool(email and email in current_app.config["ADMIN_EMAILS"])
+
+
+def who() -> dict | None:
+    """Identity summary for the signed-in person, or None."""
+    real = g.get("real_user")
+    user = g.get("user")
+    if not real or not user:
+        return None
+    return {
+        "email": (real.get("email") or "").strip().lower(),
+        "owner_id": user["family_id"],
+        "person_id": real["id"],
+        "admin": is_admin(),
+        "acting": bool(g.get("acting")),
+    }
+
+
 def load_session() -> None:
     """Join the session in MongoDB to its user on every request, so removal takes effect at once."""
     g.user = None
+    g.real_user = None
     g.session = None
+    g.acting = False
+    g.acting_family = None
     g.dead_session = False
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -77,18 +141,89 @@ def load_session() -> None:
         db.close()
         g.dead_session = True
         return
-    merged = dict(user)
-    merged.update(
-        token_hash=session_doc["_id"],
-        csrf_token=session_doc["csrf_token"],
-        flash=session_doc.get("flash"),
-        session_created=session_doc["created_at"],
-        last_seen_at=session_doc["last_seen_at"],
-    )
-    g.user = merged
-    g.session = merged
+    real = dict(user)
+    if is_blocked(real.get("email"), real.get("google_sub")):
+        db.close()
+        g.dead_session = True
+        return
+    session_meta = {
+        "token_hash": session_doc["_id"],
+        "user_id": session_doc["user_id"],
+        "family_id": session_doc["family_id"],
+        "csrf_token": session_doc["csrf_token"],
+        "flash": session_doc.get("flash"),
+        "session_created": session_doc["created_at"],
+        "last_seen_at": session_doc["last_seen_at"],
+        "acting": session_doc.get("acting"),
+    }
+    g.real_user = real
+    g.session = session_meta
+
+    acting_id = session_doc.get("acting")
+    if acting_id is not None and is_admin():
+        target_conn = db.open(int(acting_id))
+        if target_conn is not None:
+            owner_row = target_conn.execute(
+                "SELECT * FROM users WHERE family_id=? AND role='owner'",
+                (int(acting_id),),
+            ).fetchone()
+            if owner_row is not None:
+                merged = dict(owner_row)
+                merged["display_name"] = "Support"
+                merged.update(
+                    token_hash=session_doc["_id"],
+                    csrf_token=session_doc["csrf_token"],
+                    flash=session_doc.get("flash"),
+                    session_created=session_doc["created_at"],
+                    last_seen_at=session_doc["last_seen_at"],
+                )
+                g.user = merged
+                g.acting = True
+                g.acting_family = target_conn.execute(
+                    "SELECT * FROM families WHERE id=?", (int(acting_id),)
+                ).fetchone()
+            else:
+                db.open(session_doc["family_id"])
+        else:
+            db.open(session_doc["family_id"])
+
+    if g.user is None:
+        merged = dict(real)
+        merged.update(
+            token_hash=session_doc["_id"],
+            csrf_token=session_doc["csrf_token"],
+            flash=session_doc.get("flash"),
+            session_created=session_doc["created_at"],
+            last_seen_at=session_doc["last_seen_at"],
+        )
+        g.user = merged
+
     if now - session_doc["last_seen_at"] >= 3600:
         sessions.update_one({"_id": session_doc["_id"]}, {"$set": {"last_seen_at": now}})
+
+
+def act_as(owner_id: int) -> None:
+    """Start acting as the owner of owner_id (family_id) and rotate CSRF token."""
+    new_csrf = secrets.token_urlsafe(32)
+    db.mongo()["sessions"].update_one(
+        {"_id": g.session["token_hash"]},
+        {"$set": {"acting": int(owner_id), "csrf_token": new_csrf}},
+    )
+    g.session["acting"] = int(owner_id)
+    g.session["csrf_token"] = new_csrf
+    g.user["csrf_token"] = new_csrf
+
+
+def stop_acting() -> None:
+    """Stop acting as an operator and rotate CSRF token."""
+    new_csrf = secrets.token_urlsafe(32)
+    db.mongo()["sessions"].update_one(
+        {"_id": g.session["token_hash"]},
+        {"$unset": {"acting": ""}, "$set": {"csrf_token": new_csrf}},
+    )
+    g.session["acting"] = None
+    g.session["csrf_token"] = new_csrf
+    g.user["csrf_token"] = new_csrf
 
 
 def start_session(user_id: int, flash: str | None = None, family_id: int | None = None) -> None:
@@ -160,6 +295,80 @@ def safe_next(target: str | None) -> str | None:
     return target
 
 
+# --- Google nonce and pending login -----------------------------------------
+
+def issue_nonce() -> str:
+    """Create a one-time nonce for a Google sign-in button; its hash lives in an HttpOnly cookie."""
+    nonce = secrets.token_urlsafe(32)
+    g.new_nonce_hash = digest(nonce)
+    g.nonce = nonce
+    return nonce
+
+
+def consume_nonce(sent_nonce: str) -> bool:
+    """Verify the nonce matches this browser's cookie and has never been used before."""
+    g.clear_nonce_cookie = True
+    cookie_hash = request.cookies.get(NONCE_COOKIE, "")
+    if not sent_nonce or not cookie_hash:
+        return False
+    nonce_hash = digest(sent_nonce)
+    if not hmac.compare_digest(nonce_hash, cookie_hash):
+        return False
+    try:
+        db.mongo()["used_nonces"].insert_one({"_id": nonce_hash, "at": clock.now()})
+    except DuplicateKeyError:
+        return False
+    return True
+
+
+def _save_pending(identity: dict, kind: str, **extra) -> None:
+    token = secrets.token_urlsafe(32)
+    db.mongo()["pending_logins"].insert_one({
+        "_id": digest(token),
+        "sub": identity["sub"],
+        "email": identity["email"],
+        "name": identity["name"],
+        "kind": kind,
+        "expires_at": clock.now() + PENDING_LIFE,
+        **extra,
+    })
+    g.new_pending_token = token
+
+
+def _load_pending(kind: str):
+    token = request.cookies.get(PENDING_COOKIE, "")
+    if not token:
+        return None
+    doc = db.mongo()["pending_logins"].find_one({"_id": digest(token), "kind": kind})
+    if doc is None or doc["expires_at"] <= clock.now():
+        if doc is not None:
+            db.mongo()["pending_logins"].delete_one({"_id": doc["_id"]})
+        g.clear_pending_cookie = True
+        return None
+    return doc
+
+
+def _drop_pending(doc) -> None:
+    if doc is not None:
+        db.mongo()["pending_logins"].delete_one({"_id": doc["_id"]})
+    g.clear_pending_cookie = True
+
+
+def fresh_google(credential: str) -> bool:
+    """True when the Google ID token is for the signed-in person and passes verify."""
+    real = g.get("real_user")
+    if not real:
+        return False
+    nonce = request.form.get("nonce", "")
+    if not consume_nonce(nonce):
+        return False
+    try:
+        identity = google.verify(credential, nonce)
+    except google.Refused:
+        return False
+    return hmac.compare_digest(identity["sub"], real["google_sub"])
+
+
 # --- throttling -------------------------------------------------------------
 
 def client_ip() -> str:
@@ -228,81 +437,20 @@ def throttle(*checks: tuple, scope: str = "") -> list[tuple[str, str]]:
     return recorded
 
 
-def throttle_password(name: str, scope: str = "") -> list[tuple[str, str]]:
-    """The name is counted only for tries the address limits let through, so one address
-    cannot lock somebody out. Logging in, recovery and confirmation are counted apart."""
-    ip = client_ip()
-    tries = throttle(("pair", f"{name}|{ip}"), ("ip", ip), scope=scope)
-    return tries + throttle(("name", name), scope=scope)
-
-
 def forgive(entries: list[tuple[str, str]]) -> None:
     """A successful try is not counted against anyone."""
     _unhit(entries)
 
 
-def still_holds(conn, user_id: int, password_hash: str) -> bool:
-    """Inside a transaction: is the password that was just checked still the stored one?
-    Another request may have changed or reset it while we were hashing."""
-    return conn.execute("SELECT 1 FROM users WHERE id=? AND password_hash=?",
-                        (user_id, password_hash)).fetchone() is not None
+# --- shared helpers ---------------------------------------------------------
 
-
-def confirm_password(password: str) -> bool:
-    """Re-check the logged-in user's password, throttled like a login."""
-    tries = throttle_password(g.user["login_name"], "confirm-")
-    if not check_password_hash(g.user["password_hash"], password):
-        return False
-    forgive(tries)
-    return True
-
-
-# --- shared field rules -----------------------------------------------------
-
-def read_login_name(form: Form) -> str:
-    name = (clean(form.data.get("login_name")) or "").lower()
-    if not re.fullmatch(r"[a-z0-9._-]{3,30}", name):
-        form.fail("login_name", "auth.error.login_name")
-    return name
-
-
-def read_password(form: Form, field: str, login_name: str) -> str:
-    password = form.data.get(field, "")
-    if not 10 <= len(password) <= 128:
-        form.fail(field, "auth.error.password_length")
-    elif password.lower() == login_name:
-        form.fail(field, "auth.error.password_is_name")
-    return password
-
-
-def read_new_member(form: Form) -> dict:
-    display_name = form.text("display_name", required=True)
-    login_name = read_login_name(form)
-    password = read_password(form, "password", login_name)
-    form.ticked("consent")
-    return {"display_name": display_name, "login_name": login_name, "password": password}
-
-
-def new_recovery_code() -> str:
-    code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(20))
-    return "-".join(code[i:i + 4] for i in range(0, 20, 4))
-
-
-def recovery_digest(code: str) -> str:
-    return digest(re.sub(r"[\s-]", "", code).upper())
-
-
-def insert_user(conn, family_id: int, member: dict, password_hash: str, role: str,
-                recovery_hash: str | None = None) -> int:
+def insert_user(conn, family_id: int, google_sub: str, display_name: str, email: str, role: str) -> int:
     now = clock.now()
     return conn.execute(
-        "INSERT INTO users (family_id, login_name, display_name, password_hash, role, recovery_hash, "
-        "consent_version, consented_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-        (family_id, member["login_name"], member["display_name"], password_hash, role, recovery_hash,
-         CONSENT_VERSION, now, now)).lastrowid
+        "INSERT INTO users (family_id, google_sub, display_name, email, role, "
+        "consent_version, consented_at, created_at) VALUES (?,?,?,?,?,?,?,?)",
+        (family_id, google_sub, display_name, email, role, CONSENT_VERSION, now, now)).lastrowid
 
-
-# --- sign-up, login, logout, recovery ---------------------------------------
 
 def sign_up_channel(code: str) -> str | None:
     """The channel label of a sign-up code, or None if it is not one we know."""
@@ -314,76 +462,141 @@ def sign_up_channel(code: str) -> str | None:
     return found
 
 
-@bp.route("/signup", methods=["GET", "POST"])
+def _needs_code(email: str) -> bool:
+    if current_app.config["OPEN_SIGNUP"]:
+        return False
+    return (email or "").strip().lower() not in current_app.config["ADMIN_EMAILS"]
+
+
+# --- sign-up, login, logout -------------------------------------------------
+
+@bp.get("/signup")
 def signup():
-    if g.user:
-        return go("home.home")
-    values, errors = {"code": request.args.get("code", "")[:40]}, {}
-    if request.method == "POST":
-        throttle(("signup", client_ip()))
-        values = request.form
-        form = Form(request.form)
-        member = read_new_member(form)
-        family_name = form.text("family_name", required=True)
-        channel = sign_up_channel(request.form.get("code", ""))
-        if channel is None and not current_app.config["OPEN_SIGNUP"]:
-            form.fail("code", "auth.error.code")
-        if not form.errors:
-            password_hash = hash_password(member["password"])
-            code = new_recovery_code()
-            now = clock.now()
-            created = db.create_family(
-                {"name": family_name, "channel": channel or "none", "created_at": now},
-                {
-                    "login_name": member["login_name"],
-                    "display_name": member["display_name"],
-                    "password_hash": password_hash,
-                    "role": "owner",
-                    "recovery_hash": recovery_digest(code),
-                    "consent_version": CONSENT_VERSION,
-                    "consented_at": now,
-                    "created_at": now,
-                },
-            )
-            if created is None:
-                form.fail("login_name", "auth.error.name_taken")
-            else:
-                family_id, user_id = created
-                start_session(user_id, family_id=family_id)
-                return page("recovery_code.html", code=code, next_url=url_for("start.start"))
-        errors = form.errors
-    return page("signup.html", 400 if errors else 200, values=values, errors=errors,
-                need_code=not current_app.config["OPEN_SIGNUP"])
+    code = request.args.get("code", "")[:40]
+    if code:
+        return redirect(url_for("auth.login", code=code), 303)
+    return go("auth.login")
+
+
+def _render_login(status=200, error=None, next_url=None, code="", logged_out=False):
+    g.google_page = True
+    nonce = issue_nonce()
+    return page(
+        "login.html",
+        status,
+        nonce=nonce,
+        google_client_id=current_app.config["GOOGLE_CLIENT_ID"],
+        error=error,
+        next=next_url,
+        code=code,
+        logged_out=logged_out,
+    )
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if g.user:
         return go("home.home")
-    values, errors = {}, {}
+    next_url = safe_next(request.values.get("next"))
+    code = (request.values.get("code") or "")[:40]
     if request.method == "POST":
-        values = request.form
-        name = (clean(request.form.get("login_name")) or "").lower()[:30]
-        password = request.form.get("password", "")[:128]
-        tries = throttle_password(name)
-        found = db.by_login(name)
-        family_id, user = found if found is not None else (None, None)
-        stored = user["password_hash"] if user else current_app.config["DUMMY_HASH"]
-        ok = check_password_hash(stored, password) and user is not None
-        if ok:
-            with db.tx(family_id) as conn:
-                ok = still_holds(conn, user["id"], stored)
-                if ok:
-                    start_session(user["id"], family_id=family_id)
-        if ok:
-            forgive(tries)
-            target = safe_next(request.form.get("next"))
-            return redirect(request.script_root + target, 303) if target else go("home.home")
-        errors = {"login_name": t("auth.error.login")}
+        tries = throttle(("ip", client_ip()))
+        nonce = request.form.get("nonce", "")
+        credential = request.form.get("credential", "")
+        if not consume_nonce(nonce):
+            return _render_login(400, t("auth.error.google"), next_url, code)
+        try:
+            identity = google.verify(credential, nonce)
+        except google.Refused:
+            return _render_login(400, t("auth.error.google"), next_url, code)
+        if is_blocked(identity["email"], identity["sub"]):
+            return _render_login(403, t("auth.error.blocked"), next_url, code)
+        forgive(tries)
+        found = db.by_sub(identity["sub"])
+        if found is not None:
+            family_id, user = found
+            if (user.get("email") or "").strip().lower() != identity["email"]:
+                with db.tx(family_id) as conn:
+                    conn.execute("UPDATE users SET email=? WHERE id=?", (identity["email"], user["id"]))
+            start_session(user["id"], family_id=family_id)
+            return redirect(request.script_root + next_url, 303) if next_url else go("home.home")
+        _save_pending(identity, "signup", code=code, next=next_url)
+        return go("auth.signup_finish")
     if g.dead_session:
         g.clear_session_cookie = True
-    return page("login.html", 400 if errors else 200, values=values, errors=errors,
-                next=safe_next(request.values.get("next")), logged_out=g.dead_session)
+    return _render_login(200, None, next_url, code, logged_out=g.dead_session)
+
+
+@bp.route("/login/finish", methods=["GET", "POST"])
+def signup_finish():
+    if g.user:
+        return go("home.home")
+    pending = _load_pending("signup")
+    if pending is None:
+        return go("auth.login")
+    if is_blocked(pending["email"], pending["sub"]):
+        _drop_pending(pending)
+        return _render_login(403, t("auth.error.blocked"))
+    need_code = _needs_code(pending["email"])
+    values = {
+        "display_name": pending["name"],
+        "family_name": "",
+        "code": pending.get("code", ""),
+    }
+    errors = {}
+    if request.method == "POST":
+        values = request.form
+        form = Form(request.form)
+        display_name = form.text("display_name", required=True)
+        family_name = form.text("family_name", required=True)
+        form.ticked("consent")
+        code_tries = None
+        if need_code:
+            code_tries = throttle(
+                ("code_ip", client_ip()),
+                ("code_pending", str(pending["_id"])),
+                scope="signup_code:",
+            )
+        channel = sign_up_channel(request.form.get("code", ""))
+        if need_code:
+            if channel is None:
+                form.fail("code", "auth.error.code")
+            else:
+                forgive(code_tries)
+        if not form.errors:
+            now = clock.now()
+            created = db.create_family(
+                {"name": family_name, "channel": channel or "none", "created_at": now},
+                {
+                    "google_sub": pending["sub"],
+                    "display_name": display_name,
+                    "email": pending["email"],
+                    "role": "owner",
+                    "consent_version": CONSENT_VERSION,
+                    "consented_at": now,
+                    "created_at": now,
+                },
+            )
+            _drop_pending(pending)
+            if created is None:
+                found = db.by_sub(pending["sub"])
+                if found is not None:
+                    family_id, user = found
+                    start_session(user["id"], family_id=family_id)
+                    return go("home.home")
+                return _render_login(409, t("auth.error.already_in_family"))
+            family_id, user_id = created
+            start_session(user_id, family_id=family_id)
+            return go("start.start")
+        errors = form.errors
+    return page(
+        "signup_finish.html",
+        400 if errors else 200,
+        email=pending["email"],
+        values=values,
+        errors=errors,
+        need_code=need_code,
+    )
 
 
 @bp.post("/logout")
@@ -391,44 +604,6 @@ def logout():
     db.mongo()["sessions"].delete_one({"_id": g.session["token_hash"]})
     g.clear_session_cookie = True
     return go("public.welcome")
-
-
-@bp.route("/recover", methods=["GET", "POST"])
-def recover():
-    values, errors = {}, {}
-    if request.method == "POST":
-        values = request.form
-        name = (clean(request.form.get("login_name")) or "").lower()[:30]
-        tries = throttle_password(name, "recover-")
-        sent = recovery_digest(request.form.get("code", "")[:64])
-        found = db.by_login(name)
-        family_id, user = found if found is not None else (None, None)
-        if user and user["role"] != "owner":
-            user = None
-        matches = hmac.compare_digest(user["recovery_hash"] if user else digest(""), sent)
-        if user and matches:
-            form = Form(request.form)
-            password = read_password(form, "password", name)
-            if form.errors:
-                forgive(tries)
-                errors = form.errors
-            else:
-                password_hash, code = hash_password(password), new_recovery_code()
-                with db.tx(family_id) as conn:
-                    changed = conn.execute(
-                        "UPDATE users SET password_hash=?, recovery_hash=?, must_change_password=0 "
-                        "WHERE id=? AND recovery_hash=?",
-                        (password_hash, recovery_digest(code), user["id"], sent)).rowcount
-                    if changed:
-                        db.mongo()["sessions"].delete_many({"user_id": user["id"]})
-                        start_session(user["id"], family_id=family_id)
-                if changed:
-                    forgive(tries)
-                    return page("recovery_code.html", code=code, next_url=url_for("home.home"))
-                errors = {"login_name": t("auth.error.recover")}
-        else:
-            errors = {"login_name": t("auth.error.recover")}
-    return page("recover.html", 400 if errors else 200, values=values, errors=errors)
 
 
 # --- joining with an invite -------------------------------------------------
@@ -445,47 +620,114 @@ class _Gone(Exception):
     pass
 
 
+def _render_join(invite, status=200, error=None):
+    g.google_page = True
+    nonce = issue_nonce()
+    return page(
+        "join.html",
+        status,
+        invite=invite,
+        nonce=nonce,
+        google_client_id=current_app.config["GOOGLE_CLIENT_ID"],
+        error=error,
+    )
+
+
 @bp.route("/join/<token>", methods=["GET", "POST"])
 def join(token):
     if g.user:
         return page("join_logged_in.html")
     family_id = db.by_invite(digest(token))
     if family_id is None:
+        throttle(("code_ip", client_ip()), scope="invite:")
         return page("join_unusable.html", 410)
     conn = db.open(family_id)
     if conn is None:
+        throttle(("code_ip", client_ip()), scope="invite:")
         return page("join_unusable.html", 410)
     invite = _invite(conn, token)
     if invite is None:
+        throttle(("code_ip", client_ip()), scope="invite:")
         return page("join_unusable.html", 410)
-    values, errors = {}, {}
+    if request.method == "POST":
+        tries = throttle(("ip", client_ip()))
+        nonce = request.form.get("nonce", "")
+        credential = request.form.get("credential", "")
+        if not consume_nonce(nonce):
+            return _render_join(invite, 400, t("auth.error.google"))
+        try:
+            identity = google.verify(credential, nonce)
+        except google.Refused:
+            return _render_join(invite, 400, t("auth.error.google"))
+        if is_blocked(identity["email"], identity["sub"]):
+            return _render_join(invite, 403, t("auth.error.blocked"))
+        forgive(tries)
+        if db.by_sub(identity["sub"]) is not None:
+            return page("join_already_in.html", 409)
+        _save_pending(identity, "join", invite_token=token)
+        return go("auth.join_finish", token=token)
+    return _render_join(invite)
+
+
+@bp.route("/join/<token>/finish", methods=["GET", "POST"])
+def join_finish(token):
+    if g.user:
+        return page("join_logged_in.html")
+    pending = _load_pending("join")
+    if pending is None or pending.get("invite_token") != token:
+        return go("auth.join", token=token)
+    if is_blocked(pending["email"], pending["sub"]):
+        _drop_pending(pending)
+        return page("join_unusable.html", 403)
+    family_id = db.by_invite(digest(token))
+    if family_id is None:
+        _drop_pending(pending)
+        return page("join_unusable.html", 410)
+    conn = db.open(family_id)
+    if conn is None:
+        _drop_pending(pending)
+        return page("join_unusable.html", 410)
+    invite = _invite(conn, token)
+    if invite is None:
+        _drop_pending(pending)
+        return page("join_unusable.html", 410)
+    values = {"display_name": pending["name"]}
+    errors = {}
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
-        member = read_new_member(form)
+        display_name = form.text("display_name", required=True)
+        form.ticked("consent")
         if not form.errors:
-            password_hash = hash_password(member["password"])
+            if db.by_sub(pending["sub"]) is not None:
+                _drop_pending(pending)
+                return page("join_already_in.html", 409)
             try:
-                with db.tx(family_id) as conn:
+                with db.tx(family_id) as tx_conn:
                     now = clock.now()
-                    used = conn.execute(
+                    used = tx_conn.execute(
                         "UPDATE invites SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?",
                         (now, digest(token), now)).rowcount
                     if used != 1:
                         raise _Gone()
-                    user_id = insert_user(conn, invite["family_id"], member, password_hash, "member")
-                    conn.execute(
+                    user_id = insert_user(tx_conn, invite["family_id"], pending["sub"], display_name,
+                                          pending["email"], "member")
+                    tx_conn.execute(
                         "UPDATE families SET second_member_at=? WHERE id=? AND second_member_at IS NULL "
                         "AND (SELECT COUNT(*) FROM users WHERE family_id=families.id)=2",
                         (now, invite["family_id"]))
+                _drop_pending(pending)
                 start_session(user_id, flash="flash.joined", family_id=family_id)
                 return go("home.home")
             except _Gone:
+                _drop_pending(pending)
                 return page("join_unusable.html", 410)
             except (sqlite3.IntegrityError, DuplicateKeyError):
-                form.fail("login_name", "auth.error.name_taken")
+                _drop_pending(pending)
+                return page("join_already_in.html", 409)
         errors = form.errors
-    return page("join.html", 400 if errors else 200, invite=invite, values=values, errors=errors)
+    return page("join_finish.html", 400 if errors else 200, invite=invite, email=pending["email"],
+                values=values, errors=errors)
 
 
 # --- my account -------------------------------------------------------------
@@ -503,63 +745,3 @@ def account():
             return saved("flash.saved", "auth.account")
         errors = form.errors
     return page("account.html", 400 if errors else 200, values=values, errors=errors)
-
-
-@bp.route("/account/password", methods=["GET", "POST"])
-def password():
-    errors = {}
-    if request.method == "POST":
-        form = Form(request.form)
-        new_password = read_password(form, "password", g.user["login_name"])
-        if not confirm_password(request.form.get("current", "")[:128]):
-            form.fail("current", "auth.error.current_password")
-        if not form.errors:
-            password_hash = hash_password(new_password)
-            with db.tx(g.user["family_id"]) as conn:
-                if not still_holds(conn, g.user["id"], g.user["password_hash"]):
-                    return go("auth.login")
-                conn.execute("UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?",
-                             (password_hash, g.user["id"]))
-                db.mongo()["sessions"].delete_many({
-                    "user_id": g.user["id"],
-                    "_id": {"$ne": g.session["token_hash"]},
-                })
-            return saved("flash.password_changed", "home.home")
-        errors = form.errors
-    return page("password.html", 400 if errors else 200, errors=errors,
-                forced=bool(g.user["must_change_password"]))
-
-
-@bp.post("/account/recovery-code")
-@owner_required
-def recovery_code():
-    if not confirm_password(request.form.get("password", "")[:128]):
-        return page("account.html", 400, values={"display_name": g.user["display_name"]},
-                    errors={"code_password": t("auth.error.current_password")})
-    code = new_recovery_code()
-    with db.tx(g.user["family_id"]) as conn:
-        if not still_holds(conn, g.user["id"], g.user["password_hash"]):
-            return go("auth.login")
-        conn.execute("UPDATE users SET recovery_hash=? WHERE id=?", (recovery_digest(code), g.user["id"]))
-    return page("recovery_code.html", code=code, next_url=url_for("auth.account"))
-
-
-def temporary_password() -> tuple[str, str]:
-    """A temporary password and its hash, made before any write lock is taken."""
-    temporary = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12))
-    return temporary, hash_password(temporary)
-
-
-def apply_temporary(conn, user_id: int, password_hash: str) -> None:
-    """Inside a transaction: it must be changed at next login, and all sessions end."""
-    conn.execute("UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?",
-                 (password_hash, user_id))
-    db.mongo()["sessions"].delete_many({"user_id": user_id})
-
-
-def set_temporary_password(user_id: int) -> str:
-    """For the owner resetting a member; the caller has checked the family."""
-    temporary, password_hash = temporary_password()
-    with db.tx(g.user["family_id"]) as conn:
-        apply_temporary(conn, user_id, password_hash)
-    return temporary

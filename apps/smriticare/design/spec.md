@@ -15,18 +15,20 @@ Scope: `docs/prd.md`. Look: `screens/`, `components.html`, `app.css`. Values: `t
 
 ## 2. Structure
 
-**Logged out:** Landing, Sample brief, Sign up, Recovery code, Log in, Reset with recovery code, Join a family, Privacy.
+**Logged out:** Landing, Sample brief, Log in (Google), Finish sign-up, Join a family (Google), Privacy.
 **Logged in:** bottom bar (left rail from 60rem), icon plus word:
 
 - **Home**: one person at a time, plus anything overdue for the others.
 - **Files**: one row per person. **Person's file** is a contents page of large rows with live lines ("8 taking now, 1 to buy soon"): Visits, Medicines, Questions, Reports, Details. No tabs; they do not fit 360px with large text.
-- **Family**: members, follow-ups, download, password, privacy, log out, delete.
+- **Assistant**: Gemini-powered helper page (only sends data after agreement).
+- **Family**: members, follow-ups, download, account, privacy, log out, delete.
+- **Admin** (only for `ADMIN_EMAILS`): operator views and acting bar.
 
 Inner screens have a named back link ("Back to Savitri's file"). Brief, wrap-up and First visit hide the bottom bar. Every page ends with a quiet centred footer line ("A Sharat Patnayakuni product"), hidden in print.
 
 ## 3. Flows
 
-- **First use to brief (A17):** Landing > Sign up > Recovery code > "Is a doctor's visit coming up?" > **I have a visit soon** (or *Look around first*) > First visit, 4 steps > Brief.
+- **First use to brief (A17):** Landing > Log in (Google) > Finish sign-up > "Is a doctor's visit coming up?" > **I have a visit soon** (or *Look around first*) > First visit, 4 steps > Brief.
 - **At the clinic:** Home > **Open the brief**.
 - **Wrap-up, fast (A15):** Home > **After the visit** > **Take a photo of the prescription** > **Save photo**.
 - **Wrap-up, full:** same page; each part saves separately, so lost signal costs one part. Ends with *For next time*, then **Copy for WhatsApp**.

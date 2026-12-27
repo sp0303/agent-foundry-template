@@ -1,0 +1,313 @@
+/* Super admin styles using existing SmritiCare design tokens. */
+
+.admin-page {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--line) solid var(--rule);
+}
+
+.admin-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--hush);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.admin-nav a:hover {
+  background: var(--hush-hover);
+}
+
+.admin-nav a[aria-current="page"] {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.admin-stat {
+  min-width: 0;
+  background: var(--hush);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+}
+
+.admin-stat-label {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.admin-stat-value {
+  display: block;
+  color: var(--ink);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  margin-top: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.admin-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin: var(--space-4) 0;
+  min-width: 0;
+}
+
+.admin-search .field {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.admin-search input,
+.admin-search select {
+  min-height: 2.75rem;
+}
+
+.admin-table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  margin: var(--space-4) 0 var(--space-5);
+  border: var(--line) solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--slip);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-s);
+  text-align: left;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: var(--space-3);
+  border-bottom: var(--line) solid var(--rule);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.admin-table code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-table th {
+  background: var(--hush);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.admin-table tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-table a {
+  color: var(--pen);
+  font-weight: var(--weight-medium);
+}
+
+.admin-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.admin-actions .btn,
+.admin-table .btn {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-badge {
+  display: inline-block;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-round);
+  font-size: var(--text-s);
+  font-weight: var(--weight-medium);
+  background: var(--hush);
+  color: var(--ink);
+}
+
+.admin-badge-alert {
+  background: var(--alert-wash);
+  color: var(--alert);
+}
+
+.admin-badge-ok {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.admin-badge-soon {
+  background: var(--soon-wash);
+  color: var(--soon);
+}
+
+.admin-note {
+  background: var(--hush);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.admin-note p + p {
+  margin-top: var(--space-2);
+}
+
+.admin-cell-block {
+  min-width: 0;
+}
+
+.admin-diff {
+  display: block;
+  margin: var(--space-1) 0;
+  padding: var(--space-2);
+  background: var(--hush);
+  border-radius: var(--radius-control);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin-confirm-card {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--width-read);
+  background: var(--slip);
+  border: var(--line) solid var(--rule);
+  border-radius: var(--radius-slip);
+  padding: var(--space-5);
+  margin: var(--space-4) 0;
+}
+
+@media (max-width: 600px) {
+  .admin-page {
+    padding: var(--space-2) 0;
+  }
+
+  .admin-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  }
+
+  .admin-confirm-card {
+    padding: var(--space-4);
+  }
+
+  .admin-table-wrap {
+    border: none;
+    background: transparent;
+    overflow-x: visible;
+  }
+
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-table tr {
+    margin-bottom: var(--space-3);
+    border: var(--line) solid var(--rule);
+    border-radius: var(--radius-control);
+    background: var(--slip);
+    overflow: hidden;
+  }
+
+  .admin-table tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .admin-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: start;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: var(--line) solid var(--rule);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-table td:last-child {
+    border-bottom: none;
+  }
+
+  .admin-table td::before {
+    content: attr(data-label);
+    color: var(--ink-2);
+    font-weight: var(--weight-medium);
+    font-size: var(--text-s);
+  }
+
+  .admin-table td.admin-num {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .admin-table td.admin-cell-block {
+    display: block;
+  }
+
+  .admin-table td.admin-cell-block::before {
+    display: block;
+    margin-bottom: var(--space-1);
+  }
+
+  .admin-table .admin-actions {
+    margin: 0;
+  }
+}

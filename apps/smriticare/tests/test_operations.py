@@ -1,10 +1,9 @@
-"""Restart, init, backup and restore, the operator's report and reset (A11, A18)."""
+"""Restart, init, backup and restore, migrations and the operator's report (A11, A18)."""
 import pytest
 import sqlite3
 import gzip
 import json
 import os
-import re
 import shutil
 from pathlib import Path
 
@@ -127,27 +126,109 @@ def test_an_upgrade_copies_the_database_first_and_stops_on_bad_sql(make_app, now
     assert db.version(mdb) == start + 1 and list(mdb.families.find()) == before
 
 
-def test_reset_owner(make_app, now):
+@pytest.mark.parametrize("old_ver", [1, 2, 3, 4])
+def test_filled_old_database_upgrades_to_latest_with_rows(make_app, now, old_ver):
+    from smriticare import db
+    available = {num for num, _file in db.migrations()}
+    if old_ver not in available:
+        pytest.skip(f"migration {old_ver} not present")
     app = make_app()
-    owner = Browser(app).signup()
-    member = Browser(app)
-    member.join(owner.invite(), "rohan")
-    old_code = owner.recovery_code
-    for login in ("rohan", "nobody"):
-        result = run(app, "reset-owner", login)
-        assert result.exit_code != 0 and "owner" in result.output
-    result = run(app, "reset-owner", "Meera")
-    assert result.exit_code == 0, result.output
-    temporary = re.search(r"Temporary password: (\S+)", result.output)[1]
-    code = re.search(r"New recovery code:\s+(\S+)", result.output)[1]
-    assert code != old_code
-    assert owner.get("/people").status_code == 303
-    assert member.get("/people").status_code == 200
-    fresh = Browser(app)
-    fresh.login("meera", temporary)
-    assert fresh.get("/").headers["Location"] == "/account/password"
-    stale = Browser(app).post("/recover", {"login_name": "meera", "code": old_code, "password": "another password"})
-    assert stale.status_code == 400
+    mdb = db.mongo(app.config)
+    latest = db.latest_version()
+    blob, triggers, tables = db._build_template(max_version=old_ver)
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.deserialize(blob)
+        conn.execute("PRAGMA foreign_keys=ON")
+        for sql in triggers:
+            conn.execute(sql)
+        fid = 1
+        ts = now.at
+        conn.execute(
+            "INSERT INTO families (id, name, channel, created_at) VALUES (?,?,?,?)",
+            (fid, "Kulkarni", "clinic", ts),
+        )
+        user_cols = set(tables["users"])
+        if "login_name" in user_cols:
+            conn.execute(
+                "INSERT INTO users (id, family_id, login_name, display_name, password_hash, role, "
+                "recovery_hash, must_change_password, consent_version, consented_at, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (1000001, fid, "meera", "Meera", "old-hash", "owner", "old-rec", 0, "2026-12", ts, ts),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO users (id, family_id, google_sub, display_name, email, role, "
+                "consent_version, consented_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                (1000001, fid, "meera", "Meera", "meera@example.test", "owner", "2026-12", ts, ts),
+            )
+        conn.execute(
+            "INSERT INTO persons (id, family_id, name, consent_basis, consent_by, consent_version, "
+            "consent_at, created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (1000001, fid, "Savitri", "patient_agreed", "Meera", "2026-12", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO medicines (id, family_id, person_id, name, strength, pattern, units_milli, "
+            "start_date, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (1000001, fid, 1000001, "Metformin", "500 mg", "1-0-1", 2000, now.day(-10), "current", ts),
+        )
+        conn.execute(
+            "INSERT INTO medicine_events (id, family_id, medicine_id, kind, event_date, name, strength, "
+            "pattern, units_milli, start_date, source, recorded_by, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (1000001, fid, 1000001, "started", now.day(-10), "Metformin", "500 mg", "1-0-1", 2000,
+             now.day(-10), "typed", "Meera", ts),
+        )
+        conn.execute(
+            "INSERT INTO doctors (id, family_id, name, name_key, created_at) VALUES (?,?,?,?,?)",
+            (1000001, fid, "Dr Sudha Menon", "sudha menon", ts),
+        )
+        conn.execute(
+            "INSERT INTO visits (id, family_id, person_id, doctor_id, visit_date, status, created_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (1000001, fid, 1000001, 1000001, now.day(2), "planned", ts),
+        )
+        conn.execute(
+            "INSERT INTO questions (id, family_id, person_id, text, asked_by, created_at) VALUES (?,?,?,?,?,?)",
+            (1000001, fid, 1000001, "Why are feet swelling?", "Meera", ts),
+        )
+        conn.execute(
+            "INSERT INTO follow_ups (id, family_id, person_id, task, owner_name, due_date, created_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (1000001, fid, 1000001, "Book eye check", "Meera", now.day(5), ts),
+        )
+        if "sessions" in tables:
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, last_seen_at) "
+                "VALUES (?,?,?,?,?)",
+                ("tok-hash", 1000001, "csrf-tok", ts, ts),
+            )
+        doc = db._dump(conn, fid, rev=1, schema_version=old_ver, tables=tables)
+    finally:
+        conn.close()
+
+    mdb["families"].drop_indexes()
+    mdb["families"].insert_one(doc)
+    mdb["meta"].replace_one({"_id": "schema"}, {"_id": "schema", "version": old_ver}, upsert=True)
+    mdb["meta"].replace_one({"_id": "family_id"}, {"_id": "family_id", "value": 1}, upsert=True)
+
+    db.migrate(app.config)
+    assert db.version(mdb) == latest
+    upgraded = mdb["families"].find_one({"_id": fid})
+    assert upgraded["schema"] == latest
+    user = upgraded["tables"]["users"][0]
+    assert user["google_sub"] == "meera"
+    assert user["display_name"] == "Meera"
+    assert user["role"] == "owner"
+    assert "login_name" not in user and "password_hash" not in user and "recovery_hash" not in user
+    assert [r["name"] for r in upgraded["tables"]["persons"]] == ["Savitri"]
+    assert [r["name"] for r in upgraded["tables"]["medicines"]] == ["Metformin"]
+    assert len(upgraded["tables"]["medicine_events"]) == 1
+    assert [r["name"] for r in upgraded["tables"]["doctors"]] == ["Dr Sudha Menon"]
+    assert [r["visit_date"] for r in upgraded["tables"]["visits"]] == [now.day(2)]
+    assert [r["text"] for r in upgraded["tables"]["questions"]] == ["Why are feet swelling?"]
+    assert [r["task"] for r in upgraded["tables"]["follow_ups"]] == ["Book eye check"]
 
 
 def brief(browser, now, person, offset=1, doctor="Dr A"):
@@ -192,3 +273,51 @@ def test_report_counts_per_channel_and_nothing_else(make_app, now):
     before = run(app, "report", "--signed-up-before", "2027-01-04").output
     assert "clinic" not in before
     assert "clinic" in run(app, "report", "--signed-up-before", "2027-01-05").output
+
+
+def test_cleanup_removes_old_helper_and_admin_log_rows(make_app, now):
+    from smriticare import cli, db
+
+    app = make_app()
+    mdb = db.mongo(app.config)
+    ts = now.at
+    day = 86400
+
+    mdb["chats"].insert_many([
+        {"_id": "old-chat", "updated_at": ts - day},
+        {"_id": "new-chat", "updated_at": ts - day + 60},
+    ])
+    mdb["helper_cards"].insert_many([
+        {"_id": "old-card", "created_at": ts - day},
+        {"_id": "new-card", "created_at": ts - day + 60},
+    ])
+    mdb["helper_photos"].insert_many([
+        {"_id": "old-photo", "created_at": ts - day},
+        {"_id": "new-photo", "created_at": ts - day + 60},
+    ])
+    mdb["ai_grants"].insert_many([
+        {"_id": "old-grant", "started_at": ts - 40 * day},
+        {"_id": "new-grant", "started_at": ts - 40 * day + 60},
+    ])
+    mdb["admin_log"].insert_many([
+        {"_id": "old-log", "at": ts - 365 * day},
+        {"_id": "new-log", "at": ts - 365 * day + 60},
+    ])
+
+    cli.clean_up(app.config, app.config["BACKUP_DAYS"])
+
+    assert [d["_id"] for d in mdb["chats"].find()] == ["new-chat"]
+    assert [d["_id"] for d in mdb["helper_cards"].find()] == ["new-card"]
+    assert [d["_id"] for d in mdb["helper_photos"].find()] == ["new-photo"]
+    assert [d["_id"] for d in mdb["ai_grants"].find()] == ["new-grant"]
+    assert [d["_id"] for d in mdb["admin_log"].find()] == ["new-log"]
+
+
+def test_privacy_page_states_required_facts(anon):
+    body = text(anon.get("/privacy")).lower()
+    assert "assistant is optional" in body
+    assert "google's gemini service" in body
+    assert "chats are deleted after 24 hours" in body
+    assert "each entry and every change" in body
+    assert "open a family's file to help" in body
+    assert "name, verified email address and an account number" in body

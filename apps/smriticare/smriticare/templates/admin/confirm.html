@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  <div class="admin-confirm-card">
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <form method="post" action="{{ action_url }}">
+      {{ csrf() }}
+      {% for name, value in (hidden or {}).items() %}
+      <input type="hidden" name="{{ name }}" value="{{ value }}">
+      {% endfor %}
+      {% if select_name %}
+      <div class="field">
+        <label for="f-{{ select_name }}">{{ select_label }}</label>
+        <select id="f-{{ select_name }}" name="{{ select_name }}" required>
+          {% for val, label in select_options %}
+          <option value="{{ val }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="admin-actions">
+        <button class="btn btn-main" type="submit">{{ t('admin.confirm.yes') }}</button>
+        <a class="btn btn-second" href="{{ cancel_url }}">{{ t('admin.confirm.cancel') }}</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

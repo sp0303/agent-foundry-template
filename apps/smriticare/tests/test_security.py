@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from conftest import FAKE, PASSWORD, Browser, text
+from conftest import FAKE, Browser, TEST_CLIENT_ID, sign_google_token, text
 from smriticare import create_app
 
 
@@ -31,17 +31,17 @@ def test_every_post_route_needs_the_csrf_token(make_app, token):
     data = {} if token is None else {"csrf": token}
     for rule in routes:
         browser = Browser(app) if rule.endpoint.startswith("auth.") and rule.rule in (
-            "/signup", "/login", "/recover", "/join/<token>") else owner
+            "/login", "/login/finish", "/join/<token>", "/join/<token>/finish") else owner
         response = browser.http.post(fill(rule), data=data)
         assert response.status_code == 400, rule.rule
         assert "out of date" in text(response), rule.rule
 
 
-def test_logged_out_login_throttle_and_expiry(owner, app, now):
+def test_login_throttle_and_expiry(owner, app, now):
     browser = Browser(app)
-    for _ in range(8):
-        assert browser.login("meera", "wrong password!").status_code == 400
-    assert browser.login("meera").status_code == 429
+    for _ in range(60):
+        assert browser.post("/login", {"nonce": "bad", "credential": "bad"}).status_code == 400
+    assert browser.post("/login", {"nonce": "bad", "credential": "bad"}).status_code == 429
     now.advance(seconds=901)
     assert browser.login("meera").status_code == 303
 
@@ -49,39 +49,6 @@ def test_logged_out_login_throttle_and_expiry(owner, app, now):
 def test_successful_logins_are_not_counted(owner, app):
     for _ in range(12):
         assert Browser(app).login("meera").status_code == 303
-
-
-def test_per_address_and_per_name_limits(owner, app, now):
-    browser = Browser(app)
-    for number in range(60):
-        assert browser.login(f"user{number}", "wrong password!").status_code == 400
-    assert browser.login("meera").status_code == 429
-    now.advance(seconds=3601)
-    for number in range(50):
-        response = browser.post("/login", {"login_name": "meera", "password": "wrong password!"},
-                                environ_base={"REMOTE_ADDR": f"10.0.{number}.1"})
-        assert response.status_code == 400
-    blocked = browser.post("/login", {"login_name": "meera", "password": PASSWORD},
-                           environ_base={"REMOTE_ADDR": "10.9.9.9"})
-    assert blocked.status_code == 429
-    now.advance(seconds=3601)
-    assert browser.login("meera").status_code == 303
-
-
-def test_sign_up_throttle(app, now):
-    browser = Browser(app)
-    for _ in range(10):
-        assert browser.post("/signup", {}).status_code == 400
-    assert browser.post("/signup", {}).status_code == 429
-    now.advance(seconds=3601)
-    assert browser.post("/signup", {}).status_code == 400
-
-
-def test_password_confirmations_are_throttled(owner):
-    for _ in range(8):
-        owner.ok("/family/delete", {"family_name": "Kulkarni", "password": "wrong"}, status=400)
-    owner.ok("/family/delete", {"family_name": "Kulkarni", "password": PASSWORD}, status=429)
-    assert owner.value("SELECT COUNT(*) FROM families") == 1
 
 
 def test_sessions_end_after_30_idle_days_and_90_in_total(owner, app, now):
@@ -116,7 +83,7 @@ def test_page_headers(owner, anon):
 def test_https_sets_secure_cookie_and_hsts(make_app):
     app = make_app(PUBLIC_URL="https://example.in")
     browser = Browser(app)
-    response = browser.http.get("https://example.in/signup")
+    response = browser.http.get("https://example.in/login")
     assert response.headers["Strict-Transport-Security"] == "max-age=31536000"
     cookie = response.headers["Set-Cookie"]
     for part in ("smriticare_anon=", "Secure", "HttpOnly", "SameSite=Lax", "Path=/"):
@@ -133,16 +100,22 @@ def test_url_prefix_with_and_without_stripping(make_app, now, strips):
     assert browser.get(f"{base}/people").headers["Location"] == "/smriticare/login?next=/people"
     page = browser.page(f"{base}/welcome")
     assert 'href="/smriticare/static/app.css"' in page and 'href="/smriticare/signup"' in page
-    browser.http.get(f"{base}/login")
+    login_page = browser.http.get(f"{base}/login")
     anon = next(c for c in browser.http._cookies.values() if c.key == "smriticare_anon")
     assert anon.path == "/smriticare"
+    import re
+    nonce_val = re.search(r'name="nonce" value="([^"]+)"', text(login_page))[1]
+    nonce_cookie = next(c for c in browser.http._cookies.values() if c.key == "smriticare_nonce")
 
     token = browser.cookie("smriticare_anon") or anon.value
+    cred = sign_google_token(nonce_val, sub="sub-meera", email="meera@example.test", name="Meera")
     # A proxy that strips the prefix still receives the cookie the browser holds for it.
-    response = app.test_client(use_cookies=False).post(f"{base}/signup", data={
-        "csrf": token, "display_name": "Meera", "family_name": "K", "login_name": "meera",
-        "password": PASSWORD, "consent": "1"}, headers={"Cookie": f"smriticare_anon={token}"})
-    assert response.status_code == 200 and 'action="/smriticare/start"' in text(response)
+    response = app.test_client(use_cookies=False).post(
+        f"{base}/login",
+        data={"csrf": token, "nonce": nonce_val, "credential": cred},
+        headers={"Cookie": f"smriticare_anon={token}; smriticare_nonce={nonce_cookie.value}"},
+    )
+    assert response.status_code == 303 and response.headers["Location"] == "/smriticare/login/finish"
     assert "Path=/smriticare" in response.headers["Set-Cookie"]
 
 
@@ -150,11 +123,13 @@ def test_prefixed_pages_have_no_unprefixed_links(make_app, now):
     import re
     app = make_app(PUBLIC_URL="http://localhost/smriticare")
     browser = Browser(app)
-    browser.http.get("/smriticare/signup")
+    login_page = browser.http.get("/smriticare/login")
     anon = next(c for c in browser.http._cookies.values() if c.key == "smriticare_anon")
-    browser.http.post("/smriticare/signup", data={
-        "csrf": anon.value, "display_name": "Meera", "family_name": "K", "login_name": "meera",
-        "password": PASSWORD, "consent": "1"})
+    nonce_val = re.search(r'name="nonce" value="([^"]+)"', text(login_page))[1]
+    cred = sign_google_token(nonce_val, sub="sub-meera", email="meera@example.test", name="Meera")
+    browser.http.post("/smriticare/login", data={"csrf": anon.value, "nonce": nonce_val, "credential": cred})
+    browser.http.post("/smriticare/login/finish", data={
+        "csrf": anon.value, "display_name": "Meera", "family_name": "K", "consent": "1"})
     for path in ("/", "/people", "/family", "/people/new", "/account", "/start/person", "/follow-ups", "/sample"):
         response = browser.http.get(f"/smriticare{path}")
         assert response.status_code == 200, path
@@ -163,13 +138,16 @@ def test_prefixed_pages_have_no_unprefixed_links(make_app, now):
 
 
 def test_invite_link_uses_public_url(make_app, now):
+    import re
     app = make_app(PUBLIC_URL="http://localhost/smriticare")
     browser = Browser(app)
-    browser.http.get("/smriticare/signup")
+    login_page = browser.http.get("/smriticare/login")
     anon = next(c for c in browser.http._cookies.values() if c.key == "smriticare_anon")
-    browser.http.post("/smriticare/signup", data={
-        "csrf": anon.value, "display_name": "Meera", "family_name": "K", "login_name": "meera",
-        "password": PASSWORD, "consent": "1"})
+    nonce_val = re.search(r'name="nonce" value="([^"]+)"', text(login_page))[1]
+    cred = sign_google_token(nonce_val, sub="sub-meera", email="meera@example.test", name="Meera")
+    browser.http.post("/smriticare/login", data={"csrf": anon.value, "nonce": nonce_val, "credential": cred})
+    browser.http.post("/smriticare/login/finish", data={
+        "csrf": anon.value, "display_name": "Meera", "family_name": "K", "consent": "1"})
     token = browser.value("SELECT csrf_token FROM sessions")
     page = text(browser.http.post("/smriticare/family/invites", data={"csrf": token}))
     assert "http://localhost/smriticare/join/" in page

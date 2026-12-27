@@ -11,7 +11,7 @@ import zipfile
 
 from flask import Blueprint, abort, current_app, g, render_template, request, send_file, url_for
 
-from . import auth, clock, db, files
+from . import auth, clock, db, files, helper
 from .forms import Form, clean
 from .people import person_count, plan_limits
 from .text import t
@@ -22,7 +22,7 @@ bp = Blueprint("family", __name__)
 # Every table with a family_id except invites and used_forms, plus the family itself.
 EXPORT_TABLES = ("families", "users", "persons", "doctors", "visits", "medicines", "medicine_events",
                  "reports", "visit_reports", "questions", "follow_ups", "edits", "ai_consents", "ai_family_days", "slip_reads")
-LEFT_OUT = ("password_hash", "recovery_hash")
+LEFT_OUT = ()
 log = logging.getLogger("smriticare")
 
 
@@ -92,18 +92,13 @@ def _member(user_id: int):
 def remove(user_id):
     member = _member(user_id)
     if request.method == "POST":
+        family_id = g.store.family_id
         with g.store.tx():
-            auth.end_user_sessions(user_id, g.store.family_id)
+            auth.end_user_sessions(user_id, family_id)
             g.store.delete("users", user_id)
+        helper.forget(family_id, member["email"])
         return saved("flash.member_removed", "family.index")
     return page("member_remove.html", member=member)
-
-
-@bp.post("/family/members/<int:user_id>/reset-password")
-@owner_required
-def reset_password(user_id):
-    member = _member(user_id)
-    return page("temp_password.html", member=member, password=auth.set_temporary_password(member["id"]))
 
 
 # --- download everything ----------------------------------------------------
@@ -208,6 +203,8 @@ def export():
 # --- delete everything ------------------------------------------------------
 
 def _delete_page(status=200, errors=None):
+    g.google_page = True
+    nonce = auth.issue_nonce()
     row = g.store.one(
         "SELECT (SELECT COUNT(*) FROM persons WHERE family_id=:fid) AS people, "
         "(SELECT COUNT(*) FROM medicines WHERE family_id=:fid) AS medicines, "
@@ -215,24 +212,30 @@ def _delete_page(status=200, errors=None):
         "(SELECT COUNT(*) FROM reports WHERE family_id=:fid) AS reports, "
         "(SELECT COUNT(*) FROM users WHERE family_id=:fid) AS logins")
     return page("family_delete.html", status, family=g.store.family(), errors=errors or {},
-                backup_days=current_app.config["BACKUP_DAYS"] + 1, **dict(row))
+                backup_days=current_app.config["BACKUP_DAYS"] + 1,
+                nonce=nonce, google_client_id=current_app.config["GOOGLE_CLIENT_ID"], **dict(row))
 
 
 @bp.route("/family/delete", methods=["GET", "POST"])
 @owner_required
 def delete():
+    if g.get("acting"):
+        abort(403)
     if request.method == "GET":
         return _delete_page()
     errors = {}
     if clean(request.form.get("family_name")) != g.store.family()["name"]:
         errors["family_name"] = t("family.error.name_mismatch")
-    if not auth.confirm_password(request.form.get("password", "")[:128]):
-        errors["password"] = t("auth.error.current_password")
+    if not auth.fresh_google(request.form.get("credential", "")):
+        errors["google"] = t("auth.error.google")
     if errors:
         return _delete_page(400, errors)
     family_id = g.store.family_id
     with g.store.tx():
         g.store.delete_family()
+    helper.forget(family_id)
+    from . import admin
+    admin.strip_family_log(family_id)
     shutil.rmtree(os.path.join(current_app.config["DATA_DIR"], "uploads", str(family_id)), ignore_errors=True)
     g.store.checkpoint()
     g.clear_session_cookie = True

@@ -12,10 +12,22 @@
     <a class="btn btn-second" href="{{ url_for('family.index') }}">{{ t('delete.keep') }}</a>
   </div>
   {{ m.errors_summary(errors) }}
-  <form method="post">
+  <form id="delete-family-form" method="post">
     {{ m.csrf() }}
+    <input type="hidden" name="nonce" value="{{ nonce }}">
+    <input type="hidden" name="credential" value="">
     {{ m.field('family_name', t('delete.type_name'), {}, errors, required=true, autocomplete='off') }}
-    {{ m.field('password', t('delete.password'), {}, errors, type='password', required=true, maxlength=128, autocomplete='current-password') }}
+    <div class="field{% if errors.get('google') %} has-error{% endif %}" id="f-google">
+      <p>{{ t('delete.google') }}</p>
+      {% if errors.get('google') %}<p class="field-error" id="e-google">{{ m.icon('circle-alert') }}<span>{{ errors['google'] }}</span></p>{% endif %}
+      {% if google_client_id %}
+      <noscript><p class="notice">{{ t('auth.google_js') }}</p></noscript>
+      <div class="google-btn" data-google-button data-client-id="{{ google_client_id }}" data-nonce="{{ nonce }}" data-form="delete-family-form" data-submit="0"></div>
+      <p class="status" role="status" data-google-status></p>
+      {% else %}
+      <p class="notice">{{ t('auth.google_unavailable') }}</p>
+      {% endif %}
+    </div>
     <button class="btn btn-danger" type="submit">{{ t('delete.button') }}</button>
   </form>
 </div>

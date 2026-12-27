@@ -12,10 +12,9 @@
       <span class="initial" aria-hidden="true">{{ member['display_name'][:1] }}</span>
       <div class="row-body">
         <span class="row-title">{{ member['display_name'] }}</span>
-        <span class="row-line">{{ t('family.role.' ~ member['role']) }}, {{ member['login_name'] }}</span>
+        <span class="row-line">{{ t('family.role.' ~ member['role']) }}{% if member['email'] %}, {{ member['email'] }}{% endif %}</span>
         {% if owner and member['role'] != 'owner' %}
         <div class="actions">
-          {{ m.post_button(url_for('family.reset_password', user_id=member['id']), t('family.reset'), 'btn-second small') }}
           <a class="btn btn-second small" href="{{ url_for('family.remove', user_id=member['id']) }}">{{ t('family.remove') }}</a>
         </div>
         {% endif %}
@@ -23,7 +22,6 @@
     </li>
     {% endfor %}
   </ul>
-  {% if owner and members|length > 1 %}<p class="hint">{{ t('family.reset_hint') }}</p>{% endif %}
 </section>
 
 {% if owner %}

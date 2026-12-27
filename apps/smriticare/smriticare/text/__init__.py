@@ -1,5 +1,9 @@
 """All interface text. Hindi later means text/hi.py and a way to choose it."""
+from . import admin_en, helper_en
 from .en import APP_NAME, DAYS, MONTHS, TEXT
+
+TEXT.update(helper_en.TEXT)
+TEXT.update(admin_en.TEXT)
 
 
 def t(key: str, **values) -> str:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import JPG, PASSWORD, PDF, Browser, text
+from conftest import JPG, PDF, Browser, text
 from smriticare.wrapup import said_hash
 from test_isolation import populate
 
@@ -88,8 +88,8 @@ def test_delete_family_leaves_the_other_untouched(app, now):
     owner = Browser(app).signup("meera", "Kulkarni")
     other = Browser(app).signup("other", "Rao")
     full_family(other, now)
-    ours = owner.value("SELECT family_id FROM users WHERE login_name='meera'")
-    theirs = owner.value("SELECT family_id FROM users WHERE login_name='other'")
+    ours = owner.value("SELECT family_id FROM users WHERE google_sub='sub-meera'")
+    theirs = owner.value("SELECT family_id FROM users WHERE google_sub='sub-other'")
     full_family(owner, now)
     member = Browser(app)
     member.join(owner.invite(), "rohan")
@@ -97,11 +97,11 @@ def test_delete_family_leaves_the_other_untouched(app, now):
 
     page = owner.page("/family/delete")
     assert "Delete the Kulkarni family file?" in page and "within 8 days" in page
-    assert member.post("/family/delete", {"family_name": "Kulkarni", "password": PASSWORD}).status_code == 403
-    owner.ok("/family/delete", {"family_name": "wrong", "password": PASSWORD}, status=400)
+    assert member.post("/family/delete", {"family_name": "Kulkarni"}).status_code == 403
+    owner.delete_family("wrong", login="meera", status=400)
     assert rows_of(owner, ours)["persons"] == 1
 
-    response = owner.ok("/family/delete", {"family_name": "Kulkarni", "password": PASSWORD})
+    response = owner.delete_family("Kulkarni", login="meera")
     assert response.headers["Location"] == "/goodbye"
     assert "has been deleted" in owner.page("/goodbye")
     assert not any(rows_of(owner, ours).values())

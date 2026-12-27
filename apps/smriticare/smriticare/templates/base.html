@@ -1,6 +1,6 @@
-{% from "macros.html" import icon %}
+{% from "macros.html" import icon, csrf %}
 {% set user = g.get('user') %}
-{% set show_nav = user and not hide_nav and not user['must_change_password'] %}
+{% set show_nav = user and not hide_nav %}
 {% set back_link = self.back()|trim %}
 <!doctype html>
 <html lang="en">
@@ -12,10 +12,20 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% if g.get('google_page') %}<script src="https://accounts.google.com/gsi/client" async defer></script>{% endif %}
 </head>
 <body class="{{ 'has-nav' if show_nav else 'no-nav' }}{% if back_link %} has-back{% endif %}{% if body_class is defined %} {{ body_class }}{% endif %}">
 <a class="skip" href="#main">{{ t('nav.skip') }}</a>
 {% if config['AI_PROVIDER'] == 'fake' %}<p class="test-banner">{{ t('ai.test_banner') }}</p>{% endif %}
+{% if g.get('acting') and g.get('acting_family') %}
+<div class="acting-bar" role="status">
+  <span>{{ t('acting.banner', name=g.acting_family['name']) }}</span>
+  <form method="post" action="{{ url_for('admin.leave') }}" class="inline">
+    {{ csrf() }}
+    <button class="btn btn-second small" type="submit">{{ t('acting.leave') }}</button>
+  </form>
+</div>
+{% endif %}
 <header class="cover">
   <a class="wordmark" href="{{ url_for('home.home') if user else url_for('public.welcome') }}"><svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg><span>{{ app_name }}</span></a>
   {% block cover_end %}{% endblock %}
@@ -31,11 +41,15 @@
 <footer class="maker">{{ t('footer.maker') }}</footer>
 {% if show_nav %}
 {% set area = request.blueprint %}
-{% set tab = 'home' if area == 'home' else ('files' if area in ('people', 'medicines', 'reports', 'questions', 'doctors', 'visits', 'wrapup', 'slip') and request.endpoint not in ('slip.consent', 'slip.off') else 'family') %}
+{% set tab = 'home' if area == 'home' else ('helper' if area == 'helper' else ('admin' if area == 'admin' else ('files' if area in ('people', 'medicines', 'reports', 'questions', 'doctors', 'visits', 'wrapup', 'slip') and request.endpoint not in ('slip.consent', 'slip.off') else 'family'))) %}
 <nav class="bar" aria-label="{{ t('nav.label') }}">
   <a href="{{ url_for('home.home') }}"{% if tab == 'home' %} aria-current="page"{% endif %}><span class="bar-icon">{{ icon('house') }}</span><span class="bar-word">{{ t('nav.home') }}</span></a>
   <a href="{{ url_for('people.index') }}"{% if tab == 'files' %} aria-current="page"{% endif %}><span class="bar-icon">{{ icon('folder') }}</span><span class="bar-word">{{ t('nav.files') }}</span></a>
+  <a href="{{ url_for('helper.page') }}"{% if tab == 'helper' %} aria-current="page"{% endif %}><span class="bar-icon">{{ icon('message-circle') }}</span><span class="bar-word">{{ t('helper.nav') }}</span></a>
   <a href="{{ url_for('family.index') }}"{% if tab == 'family' %} aria-current="page"{% endif %}><span class="bar-icon">{{ icon('users') }}</span><span class="bar-word">{{ t('nav.family') }}</span></a>
+  {% if is_admin() %}
+  <a href="{{ url_for('admin.index') }}"{% if tab == 'admin' %} aria-current="page"{% endif %}><span class="bar-icon">{{ icon('shield') }}</span><span class="bar-word">{{ t('admin.nav') }}</span></a>
+  {% endif %}
 </nav>
 {% endif %}
 </body>

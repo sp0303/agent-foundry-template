@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.log.title') }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  <nav class="admin-nav" aria-label="{{ t('admin.title') }}">
+    <a href="{{ url_for('admin.index') }}">{{ t('admin.nav.people') }}</a>
+    <a href="{{ url_for('admin.ai') }}">{{ t('admin.nav.ai') }}</a>
+    <a href="{{ url_for('admin.log') }}" aria-current="page">{{ t('admin.nav.log') }}</a>
+  </nav>
+
+  <h1>{{ t('admin.log.title') }}</h1>
+
+  <form method="get" action="{{ url_for('admin.log') }}" class="admin-search">
+    <div class="field">
+      <label for="f-owner_id">{{ t('admin.log.filter_owner') }}</label>
+      <input id="f-owner_id" name="owner_id" type="text" inputmode="numeric" value="{{ owner_filter if owner_filter is not none else '' }}">
+    </div>
+    <button class="btn btn-main" type="submit">{{ t('admin.log.filter_button') }}</button>
+    {% if owner_filter is not none %}<a class="btn btn-second" href="{{ url_for('admin.log') }}">{{ t('admin.log.all') }}</a>{% endif %}
+  </form>
+
+  {% if entries %}
+  <div class="admin-table-wrap" tabindex="0" role="region" aria-label="{{ t('admin.log.title') }}">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.log.col_when') }}</th>
+          <th scope="col">{{ t('admin.log.col_who') }}</th>
+          <th scope="col">{{ t('admin.log.col_family') }}</th>
+          <th scope="col">{{ t('admin.log.col_route') }}</th>
+          <th scope="col">{{ t('admin.log.col_state') }}</th>
+          <th scope="col">{{ t('admin.log.col_changes') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td data-label="{{ t('admin.log.col_when') }}">{% if entry.at %}{{ entry.at|moment }}{% else %}-{% endif %}</td>
+          <td data-label="{{ t('admin.log.col_who') }}">{{ entry.email }}</td>
+          <td data-label="{{ t('admin.log.col_family') }}">
+            <a href="{{ url_for('admin.owner', owner_id=entry.owner_id) }}">
+              {{ family_names.get(entry.owner_id, entry.owner_id) }}
+            </a>
+          </td>
+          <td data-label="{{ t('admin.log.col_route') }}"><code>{{ entry.route }}</code></td>
+          <td data-label="{{ t('admin.log.col_state') }}">
+            {% if entry.get('state') == 'started' %}
+            <span class="admin-badge admin-badge-soon">{{ t('admin.log.state_started') }}</span>
+            {% else %}
+            <span class="admin-badge admin-badge-ok">{{ t('admin.log.state_done') }}</span>
+            {% endif %}
+          </td>
+          <td class="admin-cell-block" data-label="{{ t('admin.log.col_changes') }}">
+            {% for ch in entry.get('changes') or [] %}
+            <div class="admin-diff">
+              <strong>{{ ch.table }} #{{ ch.id }}</strong>
+              {% if ch.before is not none %}<br>{{ t('admin.log.before') }}: {{ ch.before }}{% endif %}
+              {% if ch.after is not none %}<br>{{ t('admin.log.after') }}: {{ ch.after }}{% endif %}
+            </div>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="admin-note">{{ t('admin.log.empty') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

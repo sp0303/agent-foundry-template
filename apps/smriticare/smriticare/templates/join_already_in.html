@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% set hide_nav = true %}
+{% block title %}{{ t('join.already_in_title') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('join.already_in_title') }}</h1>
+  <p>{{ t('join.already_in') }}</p>
+  <p><a class="btn btn-main" href="{{ url_for('auth.login') }}">{{ t('auth.log_in') }}</a></p>
+</div>
+{% endblock %}

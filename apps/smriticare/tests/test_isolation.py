@@ -45,7 +45,7 @@ def two(app, now):
     theirs = Browser(app).signup("other", "Theirfamily")
     their_ids = populate(theirs, now, "Zz")
     Browser(app).join(theirs.invite(), "zzmember")
-    their_ids["user_id"] = theirs.value("SELECT id FROM users WHERE login_name='zzmember'")
+    their_ids["user_id"] = theirs.value("SELECT id FROM users WHERE google_sub='sub-zzmember'")
     our_ids = populate(ours, now, "Aa")
     return ours, our_ids, theirs, their_ids
 
@@ -60,22 +60,23 @@ def snapshot(browser, family):
 
 
 def their_family(browser):
-    return browser.value("SELECT family_id FROM users WHERE login_name='other'")
+    return browser.value("SELECT family_id FROM users WHERE google_sub='sub-other'")
 
 
 def test_every_route_with_an_id_is_not_found_for_another_family(two, app):
     ours, our_ids, theirs, their_ids = two
+    values = {**their_ids, "owner_id": their_family(theirs)}
     before = snapshot(theirs, their_family(theirs))
     checked = 0
     for rule in app.url_map.iter_rules():
-        if rule.rule in ("/static/<path:filename>", "/join/<token>"):
+        if rule.rule in ("/static/<path:filename>", "/join/<token>", "/join/<token>/finish"):
             continue
         if not rule.arguments:
             continue
-        unknown = rule.arguments - set(their_ids)
+        unknown = rule.arguments - set(values)
         assert not unknown, f"{rule.rule}: say which record {unknown} names"
         for method in rule.methods & {"GET", "POST"}:
-            path = fill(rule, their_ids)
+            path = fill(rule, values)
             response = ours.get(path) if method == "GET" else ours.post(path, {"form_key": os.urandom(16).hex()})
             assert response.status_code == 404, (method, path, response.status_code)
             assert "Zz" not in text(response), path
@@ -130,14 +131,18 @@ def test_records_of_another_person_in_the_same_family_are_refused(owner, now):
     assert owner.get(f"/people/{first}/medicines/new?from={medicine}").status_code == 404
 
 
-def test_only_four_modules_use_a_raw_connection():
+def test_only_allowed_modules_use_a_raw_connection():
     raw = re.compile(
         r"\bg\.db\b|\bdb\.connect\b|\bdb\.mongo\b|\bdb\.load\b|\bdb\.open\b|\bdb\.get\b"
         r"|\bsqlite3\.connect\b|\._conn\b"
     )
     forbidden_in_init = re.compile(r"\bg\.db\b|\bdb\.connect\b|\bdb\.mongo\b|\bdb\.load\b|\bsqlite3\.connect\b|\._conn\b")
-    allowed = {"db.py", "store.py", "auth.py", "cli.py", "__init__.py"}
-    for path in [*PACKAGE.glob("*.py"), *PACKAGE.glob("ai/*.py")]:
+    allowed = {
+        "db.py", "store.py", "auth.py", "cli.py", "__init__.py", "admin.py",
+        "helper/__init__.py", "helper/usage.py", "helper/routes.py",
+    }
+    for path in [*PACKAGE.glob("*.py"), *PACKAGE.glob("ai/*.py"), *PACKAGE.glob("helper/*.py")]:
+        rel = path.relative_to(PACKAGE).as_posix()
         content = path.read_text(encoding="utf-8")
         if path == PACKAGE / "__init__.py":
             # closes the request's in-memory connection; never opens a raw one,
@@ -146,9 +151,9 @@ def test_only_four_modules_use_a_raw_connection():
             assert content.count(check) == 1
             content = content.replace(check, "")
             assert not forbidden_in_init.findall(content), forbidden_in_init.findall(content)
-        elif path.parent != PACKAGE or path.name not in allowed:
+        elif rel not in allowed:
             found = raw.findall(content)
-            assert not found, f"{path.name}: {found}"
+            assert not found, f"{rel}: {found}"
 
 
 def test_the_store_refuses_a_query_without_the_family(app):

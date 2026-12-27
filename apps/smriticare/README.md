@@ -55,6 +55,15 @@ All are environment variables. An invalid value stops start-up with one line say
 | `MIN_FREE_MB` | `500` | Uploads stop before free disk falls under this |
 | `BACKUP_DAYS` | `7` | Backups older than this are deleted |
 | `MAX_RECORDS` | `2000` | Most records of one kind a family can hold (visits, medicines, history entries, questions, reports and so on) |
+| `GOOGLE_CLIENT_ID` | empty | Google OAuth 2.0 Web Client ID for Google Identity Services login |
+| `ADMIN_EMAILS` | empty | Comma-separated verified Google emails allowed to use `/admin` (never need a sign-up code) |
+| `GEMINI_API_KEY` | empty | API key for the assistant; empty turns the assistant off |
+| `GEMINI_TEXT_MODEL` | `gemini-3.1-flash-lite` | Model used for assistant text replies |
+| `GEMINI_SPEECH_MODEL` | `gemini-3.8-flash-lite-tts` | Model used for assistant voice playback |
+| `GEMINI_LIVE_MODEL` | `gemini-3.8-live` | Model used for assistant live voice |
+| `CHAT_DAILY` | `100` | Assistant text messages per person per day |
+| `VOICE_SECONDS_DAILY` | `300` | Assistant voice seconds per person per day |
+| `LIVE_STARTS_DAILY` | `8` | Live voice sessions per person per day |
 
 ## Reading prescription photos
 
@@ -231,13 +240,8 @@ flask --app smriticare backup
 flask --app smriticare restore <folder|file> # restore families.jsonl.gz (and uploads) into an empty DB
 flask --app smriticare end-sessions         # after a restore; also turns photo reading off for everyone
 flask --app smriticare check-slips <folder>  # accuracy check for photo reading
-flask --app smriticare reset-owner <login>   # owner lost both password and recovery code
 flask --app smriticare report [--signed-up-before 2027-01-31]
 ```
-
-**`reset-owner`: check who is asking first** (call them back on a number you already know).
-It prints a temporary password and a new recovery code once, ends the owner's sessions and
-refuses a member's login.
 
 **`report`** prints, per sign-up channel: families, first brief opened, first wrap-up,
 second member joined, and second visit's brief opened within 90 days of sign-up. Counts

@@ -441,9 +441,9 @@ def _id_tables(conn):
 
 
 def create_family(family_values, owner_values, database=None):
-    """Create a family and its owner in one save. Returns (family_id, user_id), or None if login_name is taken."""
+    """Create a family and its owner in one save. Returns (family_id, user_id), or None if google_sub exists."""
     database = database if database is not None else mongo()
-    if database["families"].find_one({"tables.users.login_name": owner_values["login_name"]}, {"_id": 1}):
+    if database["families"].find_one({"tables.users.google_sub": owner_values["google_sub"]}, {"_id": 1}):
         return None
     fid = _next_family_id(database)
     blob, triggers, tables = _template()
@@ -481,17 +481,17 @@ def create_family(family_values, owner_values, database=None):
     return (fid, user_id)
 
 
-def by_login(login_name, database=None):
-    """Return (family_id, user_row) for login_name, or None."""
+def by_sub(sub, database=None):
+    """Return (family_id, user_row) for google_sub, or None."""
     database = database if database is not None else mongo()
     doc = database["families"].find_one(
-        {"tables.users.login_name": login_name},
+        {"tables.users.google_sub": sub},
         {"_id": 1, "tables.users": 1},
     )
     if not doc:
         return None
     for user in (doc.get("tables") or {}).get("users") or []:
-        if user.get("login_name") == login_name:
+        if user.get("google_sub") == sub:
             return (doc["_id"], user)
     return None
 
@@ -523,8 +523,15 @@ def healthy():
         return False
 
 
+def _drop_old_login_index(database):
+    for name, info in database["families"].index_information().items():
+        if info.get("key") == [("tables.users.login_name", 1)]:
+            database["families"].drop_index(name)
+
+
 def ensure_indexes(database):
-    database["families"].create_index("tables.users.login_name", unique=True)
+    _drop_old_login_index(database)
+    database["families"].create_index("tables.users.google_sub", unique=True)
     database["families"].create_index(
         "tables.invites.token_hash",
         unique=True,
@@ -532,6 +539,14 @@ def ensure_indexes(database):
     )
     database["sessions"].create_index("user_id")
     database["sessions"].create_index("family_id")
+    database["pending_logins"].create_index("expires_at")
+    database["blocked"].create_index("subs")
+    database["admin_log"].create_index([("owner_id", 1), ("at", -1)])
+    database["admin_log"].create_index("at")
+    database["chats"].create_index("updated_at")
+    database["helper_cards"].create_index("created_at")
+    database["helper_photos"].create_index("created_at")
+    database["ai_grants"].create_index("started_at")
 
 
 def _upgrade_doc(doc, target_version):
@@ -544,8 +559,12 @@ def _upgrade_doc(doc, target_version):
     try:
         conn.row_factory = sqlite3.Row
         _fill_conn(conn, doc, blob, triggers, tables)
+        conn.execute("PRAGMA foreign_keys=OFF")
         for _num, file in pending:
             conn.executescript(file.read_text(encoding="utf-8"))
+        conn.execute("PRAGMA foreign_keys=ON")
+        if conn.execute("PRAGMA foreign_key_check").fetchall():
+            raise RuntimeError(f"foreign key check failed after migrating family {doc.get('_id')}")
         return _dump(conn, doc["_id"], doc["rev"] + 1, target_version)
     finally:
         conn.close()
@@ -563,7 +582,7 @@ def migrate(cfg):
     if newer is not None:
         raise SystemExit("smriticare: the database is newer than this version of the app")
     new_template = _build_template()
-    ensure_indexes(database)
+    _drop_old_login_index(database)
     database["meta"].update_one(
         {"_id": "family_id"},
         {"$setOnInsert": {"value": 0}},
@@ -595,6 +614,7 @@ def migrate(cfg):
                 )
                 if result.matched_count != 1:
                     raise Busy(f"family {fid} changed during migration")
+    ensure_indexes(database)
     database["meta"].replace_one(
         {"_id": "schema"},
         {"_id": "schema", "version": latest},

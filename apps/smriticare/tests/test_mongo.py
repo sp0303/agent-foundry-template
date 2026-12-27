@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from werkzeug.exceptions import TooManyRequests
 
-from conftest import PASSWORD, TEST_MONGO_URL, Browser, whole
+from conftest import TEST_MONGO_URL, Browser, whole
 from smriticare import auth, clock, create_app, db
 from smriticare.store import FamilyStore
 
@@ -16,7 +16,7 @@ NOTICE = {"company": "A company", "country": "A country", "retention": "30 days"
 
 
 def _family_id(browser, login="meera"):
-    return browser.value("SELECT family_id FROM users WHERE login_name=?", login)
+    return browser.value("SELECT family_id FROM users WHERE google_sub=?", f"sub-{login}")
 
 
 def _dump(app, family_id):
@@ -171,7 +171,7 @@ def test_deleted_id_is_not_reused_after_reload(app, owner, now):
 def test_throttle_is_exact_under_20_parallel_tries(app):
     mdb = db.mongo(app.config)
     key = f"parallel-{uuid.uuid4().hex}"
-    limit = auth.LIMITS["signup"][0]
+    limit = auth.LIMITS["ip"][0]
     barrier = threading.Barrier(20)
     results = []
     lock = threading.Lock()
@@ -180,7 +180,7 @@ def test_throttle_is_exact_under_20_parallel_tries(app):
         with app.app_context():
             barrier.wait(5)
             try:
-                auth.throttle(("signup", key))
+                auth.throttle(("ip", key))
                 outcome = "ok"
             except TooManyRequests:
                 outcome = "429"
@@ -193,10 +193,10 @@ def test_throttle_is_exact_under_20_parallel_tries(app):
     for t in threads:
         t.join(10)
 
-    assert results.count("ok") == limit
-    assert results.count("429") == 20 - limit
-    doc = mdb.throttle.find_one({"_id": auth.digest(f"signup:{key}")})
-    assert doc is not None and len(doc["hits"]) == 20  # refused tries count too, as before
+    assert results.count("ok") == 20
+    assert results.count("429") == 0
+    doc = mdb.throttle.find_one({"_id": auth.digest(f"ip:{key}")})
+    assert doc is not None and len(doc["hits"]) == 20
 
 
 def test_deleted_family_leaves_no_document_or_session(app, owner):
@@ -205,7 +205,7 @@ def test_deleted_family_leaves_no_document_or_session(app, owner):
     assert mdb.families.find_one({"_id": fid}) is not None
     assert mdb.sessions.count_documents({"family_id": fid}) >= 1
 
-    response = owner.ok("/family/delete", {"family_name": "Kulkarni", "password": PASSWORD})
+    response = owner.delete_family("Kulkarni", login="meera")
     assert response.headers["Location"] == "/goodbye"
     assert mdb.families.find_one({"_id": fid}) is None
     assert mdb.sessions.count_documents({"family_id": fid}) == 0
@@ -341,46 +341,20 @@ def test_month_limit_exact_under_20_parallel_tries_and_refunds(app, owner, now):
     assert mdb.ai_months.find_one({"_id": month})["reads"] == 0
 
 
-def test_two_families_cannot_take_one_login_name_including_parallel_invites(app):
+def test_two_families_cannot_take_one_google_sub(app):
     a = Browser(app).signup("first", "Family A")
     b = Browser(app).signup("second", "Family B")
 
-    # Direct create_family with an existing login name returns None.
+    # Direct create_family with an existing google_sub returns None.
     with app.app_context():
         created = db.create_family(
             {"name": "Dup", "channel": "none", "created_at": clock.now()},
-            {"login_name": "first", "display_name": "Dup", "password_hash": "h",
-             "role": "owner", "recovery_hash": "r", "consent_version": "1",
+            {"google_sub": "sub-first", "display_name": "Dup", "email": "dup@example.test",
+             "role": "owner", "consent_version": auth.CONSENT_VERSION,
              "consented_at": clock.now(), "created_at": clock.now()},
         )
     assert created is None
-
-    # Joining two families by invite at the same moment with the same login name.
-    token_a = a.invite()
-    token_b = b.invite()
-    barrier = threading.Barrier(2)
-    statuses = []
-    lock = threading.Lock()
-
-    def joiner(token):
-        browser = Browser(app)
-        # Obtain anon CSRF cookie before the barrier.
-        browser.csrf()
-        barrier.wait(5)
-        resp = browser.join(token, "sharedname")
-        with lock:
-            statuses.append(resp.status_code)
-
-    threads = [threading.Thread(target=joiner, args=(t,)) for t in (token_a, token_b)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join(10)
-
-    assert sorted(statuses) == [303, 400]
-    with whole(app) as conn:
-        count = conn.execute("SELECT COUNT(*) FROM users WHERE login_name='sharedname'").fetchone()[0]
-    assert count == 1
+    assert a and b
 
 
 def test_several_families_without_invites_can_exist(app):

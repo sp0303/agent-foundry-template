@@ -1,0 +1,81 @@
+"""English text for the assistant."""
+
+TEXT = {
+    "helper.nav": "Assistant",
+    "helper.title": "Assistant",
+    "helper.subtitle": "Ask a question, read your pages, or prepare a change.",
+    "helper.off": "The assistant is turned off right now.",
+    "helper.acting": "You cannot change anything here while acting as the operator.",
+    "helper.need_agree": "Read and agree to the notice before using the assistant.",
+    "helper.noscript": "The assistant needs JavaScript. Turn it on in your browser to use it.",
+
+    "helper.notice.title": "Before you start",
+    "helper.notice.body": (
+        "What you write, say, or photograph, and the app pages needed to answer, "
+        "are sent to Google's Gemini service. Sound is not kept here. "
+        "The assistant can make mistakes, and it gives no medical or legal advice."
+    ),
+    "helper.notice.agree": "I understand, continue",
+
+    "helper.voice_left": "{seconds} s of voice left today",
+    "helper.voice_none": "No voice time left today",
+
+    "helper.label.input": "Message",
+    "helper.placeholder": "Ask or tell the assistant what you need",
+    "helper.photo": "Add photo",
+    "helper.photo_clear": "Remove photo",
+    "helper.photo_selected": "Photo ready: {name}",
+    "helper.send": "Send",
+    "helper.talk": "Talk",
+    "helper.stop": "Stop",
+    "helper.clear": "Clear chat",
+    "helper.listen": "Listen",
+    "helper.speaking_reply": "Playing...",
+
+    "helper.empty": "Start by typing a message or pressing Talk.",
+    "helper.you": "You",
+    "helper.assistant": "Assistant",
+    "helper.done_label": "Done",
+    "helper.error_label": "Problem",
+
+    "helper.card.title": "Check this change",
+    "helper.card.yes": "Yes, do it",
+    "helper.card.no": "No, cancel",
+    "helper.card.done": "Done.",
+    "helper.card.saved": "Saved: {what}",
+    "helper.card.cancelled": "Cancelled. Nothing was changed.",
+    "helper.card.changed": "This form changed since the card was made. Check the new card below.",
+    "helper.card.gone": "This card is no longer valid.",
+    "helper.card.errors": "The change could not be saved: {errors}",
+    "helper.card.was": "Was",
+    "helper.card.now": "Will be",
+    "helper.card.empty": "(empty)",
+
+    "helper.err.empty": "Write a message or add a photo first.",
+    "helper.err.too_long": "Keep your message under 2000 characters.",
+    "helper.err.photo_off": "Photos are not enabled here.",
+    "helper.err.photo_type": "Use a JPEG, PNG, or WebP photo.",
+    "helper.err.photo_size": "The photo must be 8 MB or smaller.",
+    "helper.err.chat_limit": "You have reached today's chat limit. Try again tomorrow.",
+    "helper.err.voice_limit": "You have used today's voice time. Try again tomorrow.",
+    "helper.err.off": "The assistant is turned off right now.",
+    "helper.err.busy": "The assistant is busy. Wait a moment and try again.",
+    "helper.err.network": "Could not reach the assistant. Check your connection and try again.",
+    "helper.err.refused": "The assistant could not answer that request.",
+    "helper.err.timeout": "The assistant took too long. Try a shorter question.",
+    "helper.err.card_missing": "This card has expired or was already used.",
+    "helper.err.no_reply": "That reply could not be found.",
+    "helper.err.bad_request": "Something was missing in that request.",
+
+    "helper.live.asking_mic": "Asking for the microphone...",
+    "helper.live.connecting": "Connecting...",
+    "helper.live.listening": "Listening",
+    "helper.live.speaking": "Speaking",
+    "helper.live.mic_refused": "Microphone access was refused.",
+    "helper.live.lost": "Connection lost.",
+    "helper.live.time_up": "Voice time is used up.",
+    "helper.live.stopped": "Stopped.",
+    "helper.live.seconds_left": "{seconds} s left",
+    "helper.live.you_said": "You",
+    "helper.live.it_said": "Assistant",
+}

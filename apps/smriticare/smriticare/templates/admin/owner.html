@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "macros.html" import back, csrf %}
+{% block title %}{{ t('admin.owner.title', name=family_name) }}{% endblock %}
+{% block back %}{{ back(url_for('admin.index'), t('admin.owner.back')) }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  <nav class="admin-nav" aria-label="{{ t('admin.title') }}">
+    <a href="{{ url_for('admin.index') }}">{{ t('admin.nav.people') }}</a>
+    <a href="{{ url_for('admin.ai') }}">{{ t('admin.nav.ai') }}</a>
+    <a href="{{ url_for('admin.log') }}">{{ t('admin.nav.log') }}</a>
+  </nav>
+
+  <h1>{{ t('admin.owner.title', name=family_name) }}</h1>
+  <p class="hint">
+    {{ t('admin.owner.plan') }}: {{ family.get('plan', 'free') }}
+    {% if family.get('created_at') %} | {{ t('admin.owner.created') }}: {{ family['created_at']|moment }}{% endif %}
+  </p>
+
+  <div class="admin-actions">
+    <a class="btn btn-main" href="{{ url_for('admin.enter', owner_id=owner_id) }}">{{ t('admin.owner.enter') }}</a>
+    <a class="btn btn-second" href="{{ url_for('admin.log', owner_id=owner_id) }}">{{ t('admin.owner.log') }}</a>
+  </div>
+
+  <h2>{{ t('admin.owner.records') }}</h2>
+  <div class="admin-stats">
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_persons') }}</span><span class="admin-stat-value">{{ counts.persons }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_visits') }}</span><span class="admin-stat-value">{{ counts.visits }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_medicines') }}</span><span class="admin-stat-value">{{ counts.medicines }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_reports') }}</span><span class="admin-stat-value">{{ counts.reports }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_questions') }}</span><span class="admin-stat-value">{{ counts.questions }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_follow_ups') }}</span><span class="admin-stat-value">{{ counts.follow_ups }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_doctors') }}</span><span class="admin-stat-value">{{ counts.doctors }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.owner.stat_invites') }}</span><span class="admin-stat-value">{{ counts.invites }}</span></div>
+  </div>
+
+  <h2>{{ t('admin.owner.ai') }} ({{ month }})</h2>
+  <div class="admin-stats">
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.calls') }}</span><span class="admin-stat-value">{{ ai_usage.calls }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.cost_usd') }}</span><span class="admin-stat-value">{{ usd(ai_usage.micro_usd) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.cost_inr') }}</span><span class="admin-stat-value">{{ inr(ai_usage.micro_usd) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.voice_minutes') }}</span><span class="admin-stat-value">{{ '%.1f'|format(ai_usage.seconds / 60) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.failures') }}</span><span class="admin-stat-value">{{ ai_usage.failures }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.unknown_cost') }}</span><span class="admin-stat-value">{{ ai_usage.unknown }}</span></div>
+  </div>
+
+  <h2>{{ t('admin.owner.people') }}</h2>
+  <div class="admin-table-wrap" tabindex="0" role="region" aria-label="{{ t('admin.owner.people') }}">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.index.col_email') }}</th>
+          <th scope="col">{{ t('admin.index.col_name') }}</th>
+          <th scope="col">{{ t('admin.index.col_role') }}</th>
+          <th scope="col">{{ t('admin.index.col_last_seen') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.index.col_calls') }}</th>
+          <th scope="col">{{ t('admin.index.col_cost') }}</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td data-label="{{ t('admin.index.col_email') }}">
+            {{ u.email }}
+            {% if u.blocked %}<span class="admin-badge admin-badge-alert">{{ t('admin.index.blocked') }}</span>{% endif %}
+          </td>
+          <td data-label="{{ t('admin.index.col_name') }}">{{ u.display_name }}</td>
+          <td data-label="{{ t('admin.index.col_role') }}">{{ t('admin.owner.role_owner') if u.role == 'owner' else t('admin.owner.role_member') }}</td>
+          <td data-label="{{ t('admin.index.col_last_seen') }}">{% if u.last_seen_at %}{{ u.last_seen_at|moment }}{% else %}{{ t('admin.index.never') }}{% endif %}</td>
+          <td class="admin-num" data-label="{{ t('admin.index.col_calls') }}">{{ u.calls }}</td>
+          <td data-label="{{ t('admin.index.col_cost') }}">{{ usd(u.micro_usd) }} / {{ inr(u.micro_usd) }}</td>
+          <td class="admin-cell-block" data-label="Actions">
+            <div class="admin-actions">
+              {% if u.blocked %}
+              <a class="btn btn-second" href="{{ url_for('admin.unblock', owner_id=owner_id, email=u.email) }}">{{ t('admin.owner.unblock') }}</a>
+              {% else %}
+              <a class="btn btn-second" href="{{ url_for('admin.block', owner_id=owner_id, email=u.email) }}">{{ t('admin.owner.block') }}</a>
+              {% endif %}
+              {% if u.role != 'owner' %}
+              <a class="btn btn-second" href="{{ url_for('admin.make_owner', owner_id=owner_id, user_id=u.id) }}">{{ t('admin.owner.make_owner') }}</a>
+              {% if other_families %}
+              <a class="btn btn-second" href="{{ url_for('admin.move_member', owner_id=owner_id, user_id=u.id) }}">{{ t('admin.owner.move') }}</a>
+              {% endif %}
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

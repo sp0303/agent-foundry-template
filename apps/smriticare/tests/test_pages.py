@@ -30,13 +30,15 @@ def app(ai_app):
 def test_every_get_page(owner, app, now):
     ids = populate(owner, now, "Aa")
     Browser(app).join(owner.invite(), "rohan")
-    ids["user_id"] = owner.value("SELECT id FROM users WHERE login_name='rohan'")
+    ids["user_id"] = owner.value("SELECT id FROM users WHERE email LIKE 'rohan%'")
     anon = Browser(app)
     token = owner.invite()
     seen = set()
     for rule in app.url_map.iter_rules():
         if "GET" not in rule.methods or rule.endpoint in NOT_PAGES:
             continue
+        if rule.endpoint.startswith("admin."):
+            continue  # 404 for everyone else: tests/test_admin.py walks these
         path = rule.rule.replace("<token>", token)
         for name in rule.arguments - {"token"}:
             path = path.replace(f"<int:{name}>", str(ids[name]))

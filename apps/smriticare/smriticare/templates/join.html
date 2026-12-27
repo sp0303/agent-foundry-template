@@ -5,20 +5,18 @@
 {% block content %}
 <div class="slip">
   <h1>{{ t('join.title', owner=invite['owner_name'], family=invite['family_name']) }}</h1>
-  {{ m.errors_summary(errors) }}
-  <form method="post">
+  {% if error %}<div class="notice notice-problem" role="alert">{{ error }}</div>{% endif %}
+  <p>{{ t('auth.google_note') }}</p>
+  {% if google_client_id %}
+  <noscript><p class="notice">{{ t('auth.google_js') }}</p></noscript>
+  <form id="google-join-form" method="post">
     {{ m.csrf() }}
-    {{ m.field('display_name', t('auth.your_name'), values, errors, required=true, autocomplete='name') }}
-    {{ m.field('login_name', t('auth.login_name'), values, errors, required=true, maxlength=30, autocomplete='username', hint=t('auth.login_hint')) }}
-    {{ m.field('password', t('auth.password'), values, errors, type='password', required=true, maxlength=128, autocomplete='new-password', hint=t('auth.password_hint')) }}
-    <label class="tick js-only"><input type="checkbox" data-show="f-password"> <span>{{ t('auth.show_password') }}</span></label>
-    <div class="slip block">
-      <h2>{{ t('consent.title') }}</h2>
-      {% include "consent_text.html" %}
-      {{ m.tick('consent', t('consent.agree'), values, errors) }}
-      <p><a class="quiet" href="{{ url_for('public.privacy') }}">{{ t('consent.read_full') }}</a></p>
-    </div>
-    <button class="btn btn-main" type="submit">{{ t('join.button') }}</button>
+    <input type="hidden" name="nonce" value="{{ nonce }}">
+    <input type="hidden" name="credential" value="">
+    <div class="google-btn" data-google-button data-client-id="{{ google_client_id }}" data-nonce="{{ nonce }}" data-form="google-join-form"></div>
   </form>
+  {% else %}
+  <p class="notice">{{ t('auth.google_unavailable') }}</p>
+  {% endif %}
 </div>
 {% endblock %}

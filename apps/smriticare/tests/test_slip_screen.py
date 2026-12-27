@@ -267,8 +267,6 @@ def test_a_draft_expires_after_seven_days(owner, now):
     slip = Slip(owner, now)
     data = slip.form(**ticked(0))
     now.advance(days=8)
-    owner.login("meera")
-    data.pop("csrf", None)
     assert "Read this slip for me" in slip.page()
     slip.save({}, 409, data=data)
     assert medicines(owner) == []

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}{{ t('admin.index.title') }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  <nav class="admin-nav" aria-label="{{ t('admin.title') }}">
+    <a href="{{ url_for('admin.index') }}"{% if active_nav == 'people' %} aria-current="page"{% endif %}>{{ t('admin.nav.people') }}</a>
+    <a href="{{ url_for('admin.ai') }}"{% if active_nav == 'ai' %} aria-current="page"{% endif %}>{{ t('admin.nav.ai') }}</a>
+    <a href="{{ url_for('admin.log') }}"{% if active_nav == 'log' %} aria-current="page"{% endif %}>{{ t('admin.nav.log') }}</a>
+  </nav>
+
+  <h1>{{ t('admin.index.title') }}</h1>
+
+  <div class="admin-stats">
+    <div class="admin-stat">
+      <span class="admin-stat-label">{{ t('admin.index.owners') }}</span>
+      <span class="admin-stat-value">{{ owners_count }}</span>
+    </div>
+    <div class="admin-stat">
+      <span class="admin-stat-label">{{ t('admin.index.members') }}</span>
+      <span class="admin-stat-value">{{ members_count }}</span>
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('admin.index') }}" class="admin-search">
+    <div class="field">
+      <label for="f-q">{{ t('admin.index.search_label') }}</label>
+      <input id="f-q" name="q" type="search" value="{{ query }}">
+    </div>
+    <button class="btn btn-main" type="submit">{{ t('admin.index.search_button') }}</button>
+    {% if query %}<a class="btn btn-second" href="{{ url_for('admin.index') }}">{{ t('admin.index.clear') }}</a>{% endif %}
+  </form>
+
+  {% if people %}
+  <div class="admin-table-wrap" tabindex="0" role="region" aria-label="{{ t('admin.index.title') }}">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('admin.index.col_email') }}</th>
+          <th scope="col">{{ t('admin.index.col_name') }}</th>
+          <th scope="col">{{ t('admin.index.col_family') }}</th>
+          <th scope="col">{{ t('admin.index.col_role') }}</th>
+          <th scope="col">{{ t('admin.index.col_created') }}</th>
+          <th scope="col">{{ t('admin.index.col_last_seen') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.index.col_calls') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.index.col_cost') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in people %}
+        <tr>
+          <td data-label="{{ t('admin.index.col_email') }}">
+            {{ p.email }}
+            {% if p.blocked %}<span class="admin-badge admin-badge-alert">{{ t('admin.index.blocked') }}</span>{% endif %}
+          </td>
+          <td data-label="{{ t('admin.index.col_name') }}">{{ p.name }}</td>
+          <td data-label="{{ t('admin.index.col_family') }}"><a href="{{ url_for('admin.owner', owner_id=p.owner_id) }}">{{ p.family_name }}</a></td>
+          <td data-label="{{ t('admin.index.col_role') }}">{{ t('admin.owner.role_owner') if p.role == 'owner' else t('admin.owner.role_member') }}</td>
+          <td data-label="{{ t('admin.index.col_created') }}">{% if p.created_at %}{{ p.created_at|moment }}{% else %}-{% endif %}</td>
+          <td data-label="{{ t('admin.index.col_last_seen') }}">{% if p.last_seen_at %}{{ p.last_seen_at|moment }}{% else %}{{ t('admin.index.never') }}{% endif %}</td>
+          <td class="admin-num" data-label="{{ t('admin.index.col_calls') }}">{{ p.calls }}</td>
+          <td class="admin-num" data-label="{{ t('admin.index.col_cost') }}">
+            {{ usd(p.micro_usd) }} / {{ inr(p.micro_usd) }}
+            {% if p.unknown %}<span class="admin-badge admin-badge-soon">{{ t('admin.ai.unknown_cost') }}: {{ p.unknown }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="admin-note">{{ t('admin.index.empty') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

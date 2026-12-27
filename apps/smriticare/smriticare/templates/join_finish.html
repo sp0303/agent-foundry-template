@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set hide_nav = true %}
+{% block title %}{{ t('join.button') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('join.title', owner=invite['owner_name'], family=invite['family_name']) }}</h1>
+  <p class="sub">{{ t('auth.signed_in_as', email=email) }}</p>
+  {{ m.errors_summary(errors) }}
+  <form method="post">
+    {{ m.csrf() }}
+    {{ m.field('display_name', t('auth.your_name'), values, errors, required=true, autocomplete='name') }}
+    <div class="slip block">
+      <h2>{{ t('consent.title') }}</h2>
+      {% include "consent_text.html" %}
+      {{ m.tick('consent', t('consent.agree'), values, errors) }}
+      <p><a class="quiet" href="{{ url_for('public.privacy') }}">{{ t('consent.read_full') }}</a></p>
+    </div>
+    <button class="btn btn-main" type="submit">{{ t('join.button') }}</button>
+  </form>
+</div>
+{% endblock %}

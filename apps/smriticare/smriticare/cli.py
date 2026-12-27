@@ -42,6 +42,13 @@ def clean_up(cfg: dict, backup_days: int) -> None:
         ]
     })
     database["throttle"].delete_many({"last": {"$lte": now - DAY}})
+    database["pending_logins"].delete_many({"expires_at": {"$lte": now}})
+    database["used_nonces"].delete_many({"at": {"$lte": now - 3600}})
+    database["chats"].delete_many({"updated_at": {"$lte": now - DAY}})
+    database["helper_cards"].delete_many({"created_at": {"$lte": now - DAY}})
+    database["helper_photos"].delete_many({"created_at": {"$lte": now - DAY}})
+    database["ai_grants"].delete_many({"started_at": {"$lte": now - 40 * DAY}})
+    database["admin_log"].delete_many({"at": {"$lte": now - 365 * DAY}})
     cutoff_day = (clock.today() - timedelta(days=30)).isoformat()
     families = set()
     stored = set()
@@ -239,6 +246,7 @@ def register(app) -> None:
         """Log everybody out and withdraw open invites. Run after restoring a backup."""
         database = db.mongo(current_app.config)
         ended = database["sessions"].delete_many({}).deleted_count
+        database["pending_logins"].delete_many({})
         invites = 0
         consents = 0
         now = clock.now()
@@ -253,7 +261,7 @@ def register(app) -> None:
                 conn.execute("DELETE FROM slip_reads")
         click.echo(f"Ended {ended} sessions and withdrew {invites} open invites.")
         click.echo(f"Turned photo reading off for {consents} families and deleted unsaved drafts.")
-        click.echo("Passwords and members are as they were at the backup: repeat later removals and resets.")
+        click.echo("Members are as they were at the backup: repeat later removals.")
 
     @app.cli.command("check-slips")
     @click.argument("folder", type=click.Path(exists=True, file_okay=False))
@@ -297,27 +305,6 @@ def register(app) -> None:
         click.echo("\n".join(lines))
         if not passed:
             raise SystemExit(1)
-
-    @app.cli.command("reset-owner")
-    @click.argument("login")
-    def reset_owner(login):
-        """Give a locked-out owner a temporary password and a new recovery code.
-
-        Check who is asking before you run this."""
-        temporary, password_hash = auth.temporary_password()
-        code = auth.new_recovery_code()
-        database = db.mongo(current_app.config)
-        found = db.by_login(login.strip().lower(), database=database)
-        if found is None or found[1]["role"] != "owner":
-            raise click.ClickException("that is not the login name of a family's owner")
-        family_id, user = found
-        with db.tx(family_id, database=database) as conn:
-            auth.apply_temporary(conn, user["id"], password_hash)
-            conn.execute("UPDATE users SET recovery_hash=? WHERE id=?",
-                         (auth.recovery_digest(code), user["id"]))
-        click.echo("Shown once. Pass these to the owner safely.")
-        click.echo(f"Temporary password: {temporary}")
-        click.echo(f"New recovery code:  {code}")
 
     @app.cli.command("report")
     @click.option("--signed-up-before", type=click.DateTime(["%Y-%m-%d"]),

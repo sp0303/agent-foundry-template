@@ -13,7 +13,6 @@ from flask import Flask, Request, current_app, g, redirect, render_template, req
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.routing import IntegerConverter, RequestRedirect, ValidationError
-from werkzeug.security import generate_password_hash
 
 from . import auth, clock, config as settings, db, fmt
 from .forms import Stale, new_form_key, row_id
@@ -22,12 +21,21 @@ from .text import APP_NAME, t
 
 __version__ = "1.0.0"
 PUBLIC = {"static", "healthz", "public.welcome", "public.sample", "public.privacy", "public.goodbye",
-          "auth.signup", "auth.login", "auth.recover", "auth.join"}
+          "auth.signup", "auth.login", "auth.signup_finish", "auth.join", "auth.join_finish"}
 MAX_REQUEST = 25 * 1024 * 1024
 MAX_FORM = 1024 * 1024  # every route that takes no file
-UPLOAD_ROUTES = {"reports.new", "wrapup.part_photo"}
+MAX_HELPER_BODY = 9 * 1024 * 1024
+UPLOAD_ROUTES = {"reports.new", "wrapup.part_photo", "helper.say"}
 PAGE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
             "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+GOOGLE_CSP = ("default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; "
+              "style-src 'self' https://accounts.google.com/gsi/style; img-src 'self'; font-src 'self'; "
+              "connect-src 'self' https://accounts.google.com/gsi/; "
+              "frame-src https://accounts.google.com/gsi/; "
+              "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+HELPER_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+              "connect-src 'self' wss://generativelanguage.googleapis.com; media-src blob:; "
+              "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 log = logging.getLogger("smriticare")
 
 
@@ -71,7 +79,6 @@ def create_app(config: dict | None = None) -> Flask:
     app.request_class = UploadRequest
     app.config.update(values)
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST
-    app.config["DUMMY_HASH"] = generate_password_hash("no such user", method=values["PASSWORD_METHOD"])
     clock.configure(values["APP_TZ"])
     _set_up_logging()
 
@@ -101,17 +108,20 @@ def _set_up_logging() -> None:
 
 
 def _register(app: Flask) -> None:
-    from . import (brief, cli, doctors, family, follow_ups, home, medicines, people, public, questions,
-                   reports, slip, start, visits, wrapup)
+    from . import (admin, brief, cli, doctors, family, follow_ups, home, medicines, people, public,
+                   questions, reports, slip, start, visits, wrapup)
+    from .helper import routes as helper_routes
 
     for module in (public, auth, home, start, people, medicines, reports, questions, doctors, visits,
-                   wrapup, follow_ups, family, slip):
+                   wrapup, follow_ups, family, slip, admin):
         app.register_blueprint(module.bp)
+    app.register_blueprint(helper_routes.bp)
     app.add_url_rule("/healthz", "healthz", public.healthz)
     cli.register(app)
 
     app.jinja_env.globals.update(t=t, typed_words=fmt.typed_words, app_name=APP_NAME, csrf_token=auth.csrf_token,
                                  form_key=new_form_key, pop_flash=auth.pop_flash,
+                                 is_admin=auth.is_admin,
                                  who_line=brief.who_line, since_line=brief.since_line,
                                  dose_cells=medicines.dose_cells, slip_words=slip.link_for,
                                  slip_offer=slip.offer_for, ai_state=slip.family_state)
@@ -135,12 +145,21 @@ def _register(app: Flask) -> None:
 
 # --- every request ----------------------------------------------------------
 
+def _is_acting_change() -> bool:
+    return (request.method == "POST" and bool(g.get("acting"))
+            and not (request.endpoint or "").startswith("admin."))
+
+
 def _before_request():
     g.started = time.perf_counter()
     if request.endpoint in ("static", "healthz"):
         return None
     auth.load_session()
-    if request.endpoint not in UPLOAD_ROUTES:
+    if request.endpoint == "helper.say":
+        request.max_content_length = MAX_HELPER_BODY
+        if (request.content_length or 0) > MAX_HELPER_BODY:
+            return _error_page(413)
+    elif request.endpoint not in UPLOAD_ROUTES:
         # Refused from the declared length, before any of the body is read.
         request.max_content_length = MAX_FORM
         if (request.content_length or 0) > MAX_FORM:
@@ -154,10 +173,12 @@ def _before_request():
         return redirect(url_for("auth.login", next=wanted), 303)
     if g.user is not None:
         g.store = FamilyStore(g.user["family_id"], current_app.config["MAX_RECORDS"])
-        if g.user["must_change_password"] and request.endpoint not in ("auth.password", "auth.logout"):
-            return redirect(url_for("auth.password"), 303)
     if request.method == "POST" and request.endpoint is not None and not auth.csrf_ok():
         return _error_page(400, "error.csrf")
+    if _is_acting_change():
+        from . import admin
+        admin.before_change()
+        g._acting_logged = True
     return None
 
 
@@ -172,14 +193,27 @@ def _can_get() -> bool:
 
 
 def _after_request(response):
+    if g.get("_acting_logged"):
+        from . import admin
+        admin.after_change(response)
     app_config = current_app.config
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "private, no-store"
+    google_page = bool(g.get("google_page"))
+    helper_page = request.endpoint == "helper.page"
     if response.mimetype == "text/html":
-        response.headers["Content-Security-Policy"] = PAGE_CSP
+        if google_page:
+            response.headers["Content-Security-Policy"] = GOOGLE_CSP
+        elif helper_page:
+            response.headers["Content-Security-Policy"] = HELPER_CSP
+        else:
+            response.headers["Content-Security-Policy"] = PAGE_CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "same-origin"
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin" if google_page else "same-origin"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(self), geolocation=()" if helper_page
+        else "camera=(), microphone=(), geolocation=()"
+    )
     if app_config["PUBLIC_URL"].startswith("https:"):
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
 
@@ -191,6 +225,14 @@ def _after_request(response):
             response.delete_cookie(auth.SESSION_COOKIE, **cookie)
         if g.get("anon_token") and g.anon_token != request.cookies.get(auth.ANON_COOKIE):
             response.set_cookie(auth.ANON_COOKIE, g.anon_token, **cookie)
+        if g.get("new_nonce_hash"):
+            response.set_cookie(auth.NONCE_COOKIE, g.new_nonce_hash, max_age=auth.NONCE_LIFE, **cookie)
+        elif g.get("clear_nonce_cookie"):
+            response.delete_cookie(auth.NONCE_COOKIE, **cookie)
+        if g.get("new_pending_token"):
+            response.set_cookie(auth.PENDING_COOKIE, g.new_pending_token, max_age=auth.PENDING_LIFE, **cookie)
+        elif g.get("clear_pending_cookie"):
+            response.delete_cookie(auth.PENDING_COOKIE, **cookie)
         _log_request(response.status_code)
     return response
 

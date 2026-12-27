@@ -1,135 +1,48 @@
-"""Findings of the security review: races, slow and large bodies, lock-out, exports,
-restore, clean-up and odd input."""
-import io
+"""Findings of the security review: confirmation tokens, large bodies, address limits,
+exports, restore, clean-up and odd input."""
 import os
-import re
-import threading
 from pathlib import Path
 
-import pytest
-
-from conftest import PASSWORD, PDF, Browser, text
-from smriticare import auth
-
-NEW = "a brand new password"
-
-
-def interleave(monkeypatch, competitor):
-    """Run `competitor` right after the first password check and before its write."""
-    real = auth.check_password_hash
-    state = {"fired": False, "errors": []}
-
-    def check(stored, password):
-        result = real(stored, password)
-        if not state["fired"]:
-            state["fired"] = True
-
-            def run():
-                try:
-                    competitor()
-                except BaseException as error:  # reported by the assert below
-                    state["errors"].append(error)
-
-            thread = threading.Thread(target=run)
-            thread.start()
-            thread.join()
-        return result
-
-    monkeypatch.setattr(auth, "check_password_hash", check)
-    return state
+from conftest import PDF, Browser, sign_google_token, text
 
 
 def logged_in(browser):
     return browser.get("/account").status_code == 200
 
 
-def sessions(browser, login):
-    return browser.value("SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.login_name=?",
-                         login)
+# --- H1: destructive confirmation requires a fresh token for this owner -------
 
+def test_delete_family_refuses_other_person_old_or_reused_google_token(owner, app):
+    # 1. Another person's valid Google token is refused.
+    other_creds = owner.google_creds("/family/delete", login="other", sub="sub-other", email="other@example.test")
+    resp_other = owner.post("/family/delete", {"family_name": "Kulkarni", **other_creds})
+    assert resp_other.status_code == 400
+    assert logged_in(owner) and owner.value("SELECT COUNT(*) FROM families") == 1
 
-def works(app, login, password):
-    return Browser(app).login(login, password).status_code == 303
+    # 2. Reusing an already-consumed nonce is refused.
+    resp_reused = owner.post("/family/delete", {"family_name": "Kulkarni", **other_creds})
+    assert resp_reused.status_code == 400
+    assert logged_in(owner) and owner.value("SELECT COUNT(*) FROM families") == 1
 
+    # 3. An expired Google token for the owner is refused.
+    nonce = owner.nonce("/family/delete")
+    expired = sign_google_token(nonce, sub="sub-meera", email="meera@example.test", exp_offset=-60)
+    resp_old = owner.post("/family/delete", {"family_name": "Kulkarni", "nonce": nonce, "credential": expired})
+    assert resp_old.status_code == 400
+    assert logged_in(owner) and owner.value("SELECT COUNT(*) FROM families") == 1
 
-def cli_temporary(app, login="meera"):
-    result = app.test_cli_runner().invoke(args=["reset-owner", login])
-    assert result.exit_code == 0, result.output
-    return re.search(r"Temporary password: (\S+)", result.output)[1]
-
-
-# --- H1: an old password must not survive a change that races with it ---------
-
-def test_login_racing_a_password_change_gets_no_session(owner, app, monkeypatch):
-    thief = Browser(app)
-    state = interleave(monkeypatch, lambda: owner.ok("/account/password",
-                                                     {"current": PASSWORD, "password": NEW}))
-    response = thief.login("meera", PASSWORD)
-    assert state["fired"] and not state["errors"]
-    assert response.status_code == 400 and not logged_in(thief)
-    assert sessions(owner, "meera") == 1
-
-
-def test_login_racing_a_recovery_gets_no_session(owner, app, monkeypatch):
-    thief, rescuer = Browser(app), Browser(app)
-    state = interleave(monkeypatch, lambda: rescuer.ok(
-        "/recover", {"login_name": "meera", "code": owner.recovery_code, "password": NEW}, status=200))
-    response = thief.login("meera", PASSWORD)
-    assert state["fired"] and not state["errors"]
-    assert response.status_code == 400 and not logged_in(thief)
-
-
-def test_login_racing_reset_owner_gets_no_session(owner, app, monkeypatch):
-    thief = Browser(app)
-    state = interleave(monkeypatch, lambda: cli_temporary(app))
-    response = thief.login("meera", PASSWORD)
-    assert state["fired"] and not state["errors"]
-    assert response.status_code == 400 and not logged_in(thief)
-
-
-def test_password_change_racing_an_owner_reset_changes_nothing(owner, app, monkeypatch):
-    member = Browser(app)
-    member.join(owner.invite(), "rohan")
-    user_id = owner.value("SELECT id FROM users WHERE login_name='rohan'")
-    given = {}
-
-    def reset():
-        response = owner.ok(f"/family/members/{user_id}/reset-password", status=200)
-        given["temporary"] = re.search(r'id="temp">([^<]+)<', text(response))[1].strip()
-
-    state = interleave(monkeypatch, reset)
-    response = member.post("/account/password", {"current": PASSWORD, "password": NEW})
-    assert state["fired"] and not state["errors"]
-    assert response.headers["Location"] == "/login" and not logged_in(member)
-    assert not works(app, "rohan", NEW)
-    assert works(app, "rohan", given["temporary"])
-
-
-def test_password_change_racing_reset_owner_changes_nothing(owner, app, monkeypatch):
-    given = {}
-    state = interleave(monkeypatch, lambda: given.update(temporary=cli_temporary(app)))
-    response = owner.post("/account/password", {"current": PASSWORD, "password": NEW})
-    assert state["fired"] and not state["errors"]
-    assert response.headers["Location"] == "/login"
-    assert not works(app, "meera", NEW) and works(app, "meera", given["temporary"])
-
-
-def test_new_recovery_code_racing_reset_owner_is_refused(owner, app, monkeypatch):
-    state = interleave(monkeypatch, lambda: cli_temporary(app))
-    owner.value("SELECT 1")
-    after = {}
-    monkey_response = owner.post("/account/recovery-code", {"password": PASSWORD})
-    assert state["fired"] and not state["errors"]
-    after["hash"] = owner.value("SELECT recovery_hash FROM users WHERE login_name='meera'")
-    assert monkey_response.status_code == 303
-    assert 'id="code"' not in text(monkey_response)
+    # 4. A fresh Google token for the owner deletes the family and ends the session.
+    fresh_creds = owner.google_creds("/family/delete", login="meera")
+    resp_ok = owner.ok("/family/delete", {"family_name": "Kulkarni", **fresh_creds})
+    assert resp_ok.headers["Location"] == "/goodbye"
+    assert not logged_in(owner) and owner.value("SELECT COUNT(*) FROM families") == 0
 
 
 # --- H2: large bodies are refused early ---------------------------------------
 
 def test_form_routes_refuse_a_large_body(owner, app):
     big = "x" * (2 * 1024 * 1024)
-    assert Browser(app).post("/login", {"login_name": big}).status_code == 413
+    assert Browser(app).post("/login", {"credential": big}).status_code == 413
     person = owner.add_person()
     assert owner.post(f"/people/{person}/questions", {"text": big}).status_code == 413
     owner.upload(person, PDF + b"x" * (3 * 1024 * 1024))  # uploads keep their own, higher cap
@@ -137,31 +50,21 @@ def test_form_routes_refuse_a_large_body(owner, app):
 
 # --- M1: one address cannot lock someone out -----------------------------------
 
-def attempt(app, ip, password="wrong password here", path="/login", **extra):
-    data = {"login_name": "meera", "password": password, **extra}
+def attempt(app, ip, path="/login", **extra):
+    data = {"nonce": "bad", "credential": "bad", **extra}
     return Browser(app).post(path, data, environ_overrides={"REMOTE_ADDR": ip}).status_code
 
 
 def test_one_address_cannot_lock_a_login(owner, app):
-    codes = [attempt(app, "203.0.113.1") for _ in range(80)]
-    assert codes[:8] == [400] * 8 and set(codes[8:]) == {429}
-    assert attempt(app, "198.51.100.7", PASSWORD) == 303
-
-
-def test_distributed_guessing_is_still_stopped_and_recovery_is_separate(owner, app):
-    for host in range(7):
-        for _ in range(8):
-            attempt(app, f"203.0.113.{host}")
-    assert attempt(app, "198.51.100.7", PASSWORD) == 429
-    assert attempt(app, "198.51.100.8", NEW, "/recover", code=owner.recovery_code) == 200
-    for host in range(7):
-        for _ in range(8):
-            attempt(app, f"192.0.2.{host}", NEW, "/recover", code="WRONG")
-    assert attempt(app, "198.51.100.9", NEW, "/recover", code="WRONG") == 429
+    codes = [attempt(app, "203.0.113.1") for _ in range(65)]
+    assert codes[:60] == [400] * 60 and set(codes[60:]) == {429}
+    other = Browser(app)
+    creds = other.google_creds("/login", login="meera")
+    assert other.post("/login", creds, environ_overrides={"REMOTE_ADDR": "198.51.100.7"}).status_code == 303
 
 
 def test_ipv6_is_throttled_by_its_64(owner, app):
-    for n in range(8):
+    for n in range(60):
         assert attempt(app, f"2001:db8:1:2::{n + 1}") == 400
     assert attempt(app, "2001:db8:1:2:ffff::9") == 429
     assert attempt(app, "2001:db8:1:3::1") == 400

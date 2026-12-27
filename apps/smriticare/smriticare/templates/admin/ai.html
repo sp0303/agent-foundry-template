@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.ai.title') }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  <nav class="admin-nav" aria-label="{{ t('admin.title') }}">
+    <a href="{{ url_for('admin.index') }}">{{ t('admin.nav.people') }}</a>
+    <a href="{{ url_for('admin.ai') }}" aria-current="page">{{ t('admin.nav.ai') }}</a>
+    <a href="{{ url_for('admin.log') }}">{{ t('admin.nav.log') }}</a>
+  </nav>
+
+  <h1>{{ t('admin.ai.title') }}</h1>
+
+  <form method="get" action="{{ url_for('admin.ai') }}" class="admin-search">
+    <div class="field">
+      <label for="f-month">{{ t('admin.ai.month_label') }}</label>
+      <input id="f-month" name="month" type="month" value="{{ month }}">
+    </div>
+    <button class="btn btn-main" type="submit">{{ t('admin.ai.month_button') }}</button>
+  </form>
+
+  {% set total = report.get('total', {}) %}
+  <div class="admin-stats">
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.calls') }}</span><span class="admin-stat-value">{{ total.get('calls', 0) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.tokens') }}</span><span class="admin-stat-value">{{ total.get('tokens', 0) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.voice_minutes') }}</span><span class="admin-stat-value">{{ '%.1f'|format((total.get('seconds') or 0) / 60) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.cost_usd') }}</span><span class="admin-stat-value">{{ usd(total.get('micro_usd', 0)) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.cost_inr') }}</span><span class="admin-stat-value">{{ inr(total.get('micro_usd', 0)) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.failures') }}</span><span class="admin-stat-value">{{ total.get('failures', 0) }}</span></div>
+    <div class="admin-stat"><span class="admin-stat-label">{{ t('admin.ai.unknown_cost') }}</span><span class="admin-stat-value">{{ total.get('unknown_cost', 0) }}</span></div>
+  </div>
+
+  {% if total.get('unknown_cost', 0) > 0 %}
+  <p class="notice notice-problem" role="status">{{ t('admin.ai.unknown_note', count=total.get('unknown_cost', 0)) }}</p>
+  {% endif %}
+
+  <div class="admin-note">
+    <p><b>{{ t('admin.ai.source_title') }}:</b> {{ t('admin.ai.source_body') }}</p>
+    <p>{{ t('admin.ai.rate_note', rate=inr_rate) }} {{ t('admin.ai.speech_in_note') }}</p>
+    <p>Live voice cost is an estimate based on call duration.</p>
+  </div>
+
+  {% macro usage_table(heading, label_col, rows) %}
+  <h2>{{ heading }}</h2>
+  {% if rows %}
+  <div class="admin-table-wrap" tabindex="0" role="region" aria-label="{{ heading }}">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ label_col }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.calls') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.tokens') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.voice_minutes') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.cost_usd') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.cost_inr') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.unknown_cost') }}</th>
+          <th scope="col" class="admin-num">{{ t('admin.ai.failures') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for key, row in rows.items() %}
+        <tr>
+          <td data-label="{{ label_col }}">{{ key }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.calls') }}">{{ row.get('calls', 0) }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.tokens') }}">{{ row.get('tokens', 0) }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.voice_minutes') }}">{{ '%.1f'|format((row.get('seconds') or 0) / 60) }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.cost_usd') }}">{{ usd(row.get('micro_usd', 0)) }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.cost_inr') }}">{{ inr(row.get('micro_usd', 0)) }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.unknown_cost') }}">{{ row.get('unknown_cost', 0) }}</td>
+          <td class="admin-num" data-label="{{ t('admin.ai.failures') }}">{{ row.get('failures', 0) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="admin-note">{{ t('admin.ai.none') }}</p>
+  {% endif %}
+  {% endmacro %}
+
+  {{ usage_table(t('admin.ai.by_person'), t('admin.ai.col_person'), report.get('by_person', {})) }}
+  {{ usage_table(t('admin.ai.by_model'), t('admin.ai.col_model'), report.get('by_model', {})) }}
+  {{ usage_table(t('admin.ai.by_kind'), t('admin.ai.col_kind'), report.get('by_kind', {})) }}
+  {{ usage_table(t('admin.ai.by_day'), t('admin.ai.col_day'), report.get('by_day', {})) }}
+</div>
+{% endblock %}

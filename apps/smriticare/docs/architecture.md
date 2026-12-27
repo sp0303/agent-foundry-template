@@ -43,15 +43,19 @@ SQLite never touches disk.
 
 MongoDB collections:
 - `families`: `{_id: int, rev, schema, tables: {name: [row, ...]}, seq: {name: int}, lease: {token, until}}`.
-  Unique indexes on `tables.users.login_name` and `tables.invites.token_hash` (partial, only where present).
-- `sessions`: `_id` = `token_hash`, `user_id`, `family_id`, `csrf_token`, `flash`, `created_at`, `last_seen_at`.
+  Unique indexes on `tables.users.google_sub` and `tables.invites.token_hash` (partial, only where present).
+- `sessions`: `_id` = `token_hash`, `user_id`, `family_id`, `csrf_token`, `flash`, `created_at`, `last_seen_at`, optional `acting` (family_id).
   Indexes on `user_id` and `family_id`.
-- `throttle`: `{_id: key, hits: [{id, at}], last}` (atomic updates per key).
+- `pending_logins`: `{_id: key_hash, sub, email, name, kind, invite_token?, code?, next?, expires_at}` (15 min lifetime).
+- `used_nonces`: `{_id: nonce_hash, at}` (one-time Google sign-in nonce protection).
+- `blocked`: `{_id: email, at}` (blocked Google emails).
+- `throttle`: `{_id: key, hits: [{id, at}], last}` (atomic updates per key; 60 sign-in attempts per IP in 15 minutes).
 - `ai_months`: `{_id: month, reads}` (atomic increment below limit).
 - `meta`: `{_id: "schema", version}` and `{_id: "family_id", value}`.
 
 Ids of every `AUTOINCREMENT` table except `families` start at `family_id * 1_000_000`. Migration
 `004_mongo.sql` drops `sessions`, `attempts`, and `ai_months` from the SQLite schema (`user_version = 4`).
+Migration `005_google.sql` replaces passwords and recovery codes with Google login (`google_sub`, `email`, `user_version = 5`).
 
 Instants are INTEGER UTC epoch seconds (`*_at`). Calendar dates are local `YYYY-MM-DD` (`*_date`), times
 local `HH:MM`. Quantities are INTEGER thousandths (`*_milli`; half a tablet = 500), so no float rounding
