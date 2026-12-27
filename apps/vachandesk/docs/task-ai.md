@@ -165,7 +165,7 @@ Accept exactly this shape, else `bad_answer`:
 
 Limits: title 120, details 1,000, message 600; strip control and direction-changing characters. `more` shows "There may be more in their message." An empty list: "We found no request", with the normal form.
 
-**Scope quote.** After Unicode NFC, case and space folding, the quote must be at least 8 characters and lie inside one line of the project's **current** scope. "Included" must quote the included list; "extra" may quote either ("5 pages" makes a sixth extra). Otherwise drop it and store `not_sure`. Store and show our whole line, never the AI's copy. A request no line mentions is therefore "not sure", which is a normal result, not a failure. When the project has no scope lists, store `not_sure` whatever the answer and show, instead of a verdict, "Add what's included to get an opinion on this", with a link to the project.
+**Scope quote.** After Unicode NFC, case and space folding, the quote must be at least 8 characters and lie inside one line of the project's **current** scope. "Included" must quote the included list; "extra" may quote either ("5 pages" makes a sixth extra). Otherwise drop it and store `not_sure`. Store and show our whole line, never the AI's copy. A request no line mentions is therefore "not sure", which is a normal result, not a failure. When the project has no scope lists, store `not_sure` whatever the answer and show, instead of a verdict, "Add what's included to get an opinion on this", with a link to the project. If the project is also locked, so nothing can be added, show only "This project has no list of what's included, so there is no opinion here."
 
 **Prices.** The shape has no price field; an unexpected one is `bad_answer`. In AI text, an amount is:
 
