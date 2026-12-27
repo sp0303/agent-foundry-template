@@ -1,0 +1,73 @@
+{% extends "owner.html" %}
+{% block width %}page statement{% endblock %}
+{% block page %}
+<div class="no-print">
+  {{ m.back(url_for('projects.view', project_id=project.id), project.title) }}
+  <button type="button" class="btn btn--primary" data-print hidden>{{ t('action.print') }}</button>
+</div>
+<article class="sheet">
+  <header>
+    <p class="sheet-business">{{ g.workspace.business_name }}</p>
+    <p>{{ phone_display(g.workspace.phone) }}{% if g.workspace.gstin %} · {{ t('statement.gstin', gstin=g.workspace.gstin) }}{% endif %}</p>
+    <h1>{{ t('statement.title') }}</h1>
+    <p>{{ date_text(today) }}</p>
+    <p><strong>{{ client.name }}</strong> ({{ client.contact }})<br>{{ project.title }}</p>
+  </header>
+
+  {% if wording.included or wording.not_included %}
+  <section class="sheet-scope">
+    {% if wording.included %}<h2 class="small-head">{{ t('scope.included') }}</h2><p class="pre">{{ wording.included }}</p>{% endif %}
+    {% if wording.not_included %}<h2 class="small-head">{{ t('scope.not_included') }}</h2><p class="pre">{{ wording.not_included }}</p>{% endif %}
+  </section>
+  {% endif %}
+  <p class="quiet">{% if scope %}{{ t('statement.scope_by', name=scope.name, when=moment(scope.at)) }}{% else %}{{ t('statement.scope_none') }}{% endif %}</p>
+
+  {% if approved %}
+  <table>
+    <thead><tr><th scope="col">{{ t('statement.extra') }}</th><th scope="col">{{ t('statement.by') }}</th><th scope="col">{{ t('statement.when') }}</th><th scope="col" class="num">{{ t('statement.days') }}</th><th scope="col" class="num">{{ t('statement.amount') }}</th></tr></thead>
+    <tbody>
+    {% for r in approved %}
+      <tr>
+        <td data-th="{{ t('statement.extra') }}">{{ r.title }}</td>
+        <td data-th="{{ t('statement.by') }}">{{ r.name }}</td>
+        <td data-th="{{ t('statement.when') }}" class="when">{{ moment(r.at) }}</td>
+        <td data-th="{{ t('statement.days') }}" class="num">{{ r.extra_days }}</td>
+        <td data-th="{{ t('statement.amount') }}" class="num">{% if r.no_charge %}<span class="words">{{ t('statement.no_charge', value=rupees(r.value_paise)) }}</span>{% else %}{{ rupees(r.price_paise) }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>{{ t('statement.empty') }}</p>
+  {% endif %}
+
+  {% if noted %}
+  <h2 class="small-head">{{ t('statement.noted_head', business=g.workspace.business_name) }}</h2>
+  <table>
+    <thead><tr><th scope="col">{{ t('statement.extra') }}</th><th scope="col">{{ t('statement.status') }}</th><th scope="col">{{ t('statement.agreed_on') }}</th><th scope="col" class="num">{{ t('statement.days') }}</th><th scope="col" class="num">{{ t('statement.amount') }}</th></tr></thead>
+    <tbody>
+    {% for r in noted %}
+      <tr>
+        <td data-th="{{ t('statement.extra') }}">{{ r.title }}</td>
+        <td data-th="{{ t('statement.status') }}">{{ t('noted.words_public', business=g.workspace.business_name) }}</td>
+        <td data-th="{{ t('statement.agreed_on') }}" class="when">{{ date_text(r.agreed_on) }}</td>
+        <td data-th="{{ t('statement.days') }}" class="num">{{ r.extra_days }}</td>
+        <td data-th="{{ t('statement.amount') }}" class="num">{{ rupees(r.price_paise) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <dl class="tally sheet-tally">
+    <div><dt>{{ t('project.agreed') }}</dt>{{ m.figure(figures.agreed) }}</div>
+    <div><dt>{{ t('project.approved', count=figures.approved_count) }}</dt>{{ m.figure(figures.approved, '+ ') }}</div>
+    {% if figures.noted_count %}<div><dt>{{ t('statement.noted_line', business=g.workspace.business_name, count=figures.noted_count) }}</dt>{{ m.figure(figures.noted, '+ ') }}</div>{% endif %}
+    <div class="total"><dt>{{ t('statement.total') }}</dt>{{ m.figure(figures.total) }}</div>
+    <div><dt>{{ t('statement.goodwill') }}</dt>{{ m.figure(figures.goodwill) }}</div>
+    {% if figures.delivery %}<div><dt>{{ t('statement.delivery') }}</dt><dd>{{ date_text(figures.delivery) }}</dd></div>{% endif %}
+  </dl>
+  <p>{{ t('statement.gst.' ~ project.gst_mode) }}</p>
+  <p class="quiet">{{ t('honest') }}</p>
+</article>
+{% endblock %}

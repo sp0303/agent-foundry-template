@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="chit">
+  <h1>{{ t('error.head.404' if status == 404 else 'error.head') }}</h1>
+  <p>{{ t(message_key) }}</p>
+</article>
+{% if g.session %}<p><a class="btn btn--primary" href="{{ url_for('home.index') }}">{{ t('action.go_home') }}</a></p>{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "owner.html" %}
+{% block page %}
+{% if client %}{{ m.back(url_for('clients.view', client_id=client.id), client.name) }}{% else %}{{ m.back(url_for('clients.index'), t('nav.clients')) }}{% endif %}
+<h1>{{ t('client_form.edit' if client else 'client_form.new') }}</h1>
+{{ m.summary(errors) }}
+<form method="post">
+  {{ m.csrf() }}
+  {{ m.field('name', 'field.client_name', values, errors, attrs={'maxlength': '120', 'required': 'required'}) }}
+  {{ m.field('contact', 'field.contact', values, errors, attrs={'maxlength': '120', 'required': 'required'}) }}
+  {{ m.field('phone', 'field.client_phone', values, errors, type='tel', hint='field.phone.hint', attrs={'maxlength': '20'}) }}
+  {{ m.field('email', 'field.email', values, errors, type='email', attrs={'maxlength': '200'}) }}
+  <button class="btn btn--primary">{{ t('client_form.save') }}</button>
+</form>
+{% endblock %}

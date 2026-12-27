@@ -1,0 +1,20 @@
+{% extends "owner.html" %}
+{% block page %}
+<h1>{{ t('clients.title') }}</h1>
+{% if rows %}
+<ul class="rows">
+{% for r in rows %}
+  <li class="row">
+    <a class="row-title" href="{{ url_for('clients.view', client_id=r.client.id) }}">{{ r.client.name }}</a>
+    <span class="quiet">{{ r.client.contact }}</span>
+    <span class="quiet">{{ tn('clients.projects', r.projects) }}</span>
+    {% if r.unbilled %}<span class="money">{{ t('clients.to_bill', amount=rupees(r.unbilled)) }}</span>{% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<article class="chit"><p>{{ t('clients.empty') }}</p></article>
+{% endif %}
+<a class="btn btn--primary" href="{{ url_for('clients.new') }}">{{ t('clients.add') }}</a>
+<p><a href="{{ url_for('extras.noted') }}">{{ t('noted.link') }}</a></p>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('home.index'), t('nav.home')) }}
+<h1>{{ t('extra.new') }}</h1>
+{{ m.summary(errors) }}
+<form method="post" class="extra-form" novalidate>
+  {{ m.csrf() }}
+  <input type="hidden" name="form_key" value="{{ values.get('form_key') }}">
+  {% set allow_new = true %}
+  {% include "_project_select.html" %}
+  <fieldset class="new-project{% if not groups %} new-project--only{% endif %}">
+    <legend>{{ t('extra.new_project') }}</legend>
+    {{ m.field('client_name', 'field.client_name', values, errors, attrs={'maxlength': '120'}) }}
+    {{ m.field('contact', 'field.contact', values, errors, attrs={'maxlength': '120'}) }}
+    {{ m.field('phone', 'field.client_phone', values, errors, type='tel', hint='field.phone.hint', attrs={'maxlength': '20'}) }}
+    {{ m.field('project_title', 'field.project_title', values, errors, attrs={'maxlength': '120'}) }}
+    {{ m.field('agreed_price', 'field.agreed_price', values, errors, attrs={'inputmode': 'decimal'}) }}
+  </fieldset>
+  {{ m.field('title', 'field.title', values, errors, attrs={'maxlength': '120', 'placeholder': t('field.title.example'), 'required': 'required'}) }}
+  {% include "_price.html" %}
+  <button class="btn btn--primary" name="do" value="send">{{ t('extra.send') }}</button>
+  {% include "_more.html" %}
+  <button class="btn btn--quiet" name="do" value="draft">{{ t('extra.save_draft') }}</button>
+</form>
+<p><a href="{{ url_for('extras.noted') }}">{{ t('noted.link') }}</a></p>
+{% endblock %}

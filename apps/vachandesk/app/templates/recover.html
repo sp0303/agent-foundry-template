@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{{ m.back(url_for('public.login'), t('login.title')) }}
+<h1>{{ t('recover.title') }}</h1>
+{{ m.summary(errors) }}
+<form method="post">
+  {{ m.csrf() }}
+  {{ m.field('login_name', 'field.login_name', values, errors, attrs={'autocomplete': 'username', 'autocapitalize': 'none', 'maxlength': '30', 'required': 'required'}) }}
+  {{ m.field('code', 'field.recovery', {}, errors, attrs={'autocomplete': 'off', 'autocapitalize': 'characters', 'maxlength': '64', 'required': 'required'}) }}
+  {{ m.field('password', 'field.new_password', {}, errors, type='password', hint='field.password.hint', attrs={'autocomplete': 'new-password', 'maxlength': '128', 'required': 'required'}) }}
+  <button class="btn btn--primary">{{ t('recover.submit') }}</button>
+</form>
+{% endblock %}

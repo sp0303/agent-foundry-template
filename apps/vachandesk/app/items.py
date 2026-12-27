@@ -1,0 +1,427 @@
+"""The state machine. The only writer of items, approvals and billings.
+
+draft --send--> sent --approve--> approved
+                     --decline--> declined
+                     --withdraw or revise--> withdrawn          noted --remove--> removed
+"""
+from datetime import date
+
+from . import clock, links, offer, tally
+from .db import tx
+
+SCOPE_DAYS = 7
+
+
+class Refused(Exception):
+    """A move that is not allowed now. `key` is a text key for the person."""
+
+    def __init__(self, key, status=409):
+        super().__init__(key)
+        self.key = key
+        self.status = status
+        self.over_limit = key.startswith("error.plan.")
+
+
+# ---- reading ---------------------------------------------------------------
+
+def rows(store, project_id=None):
+    if project_id is None:
+        return store.query("SELECT * FROM items WHERE workspace_id=:wid ORDER BY id")
+    return store.query("SELECT * FROM items WHERE workspace_id=:wid AND project_id=:pid ORDER BY id",
+                       {"pid": project_id})
+
+
+def billed(store):
+    """What counts as billed: {item id: when}. A billed note that the client then confirmed for no
+    more than its price makes the confirmation billed too; no second row is written."""
+    found = {r["item_id"]: r["billed_at"]
+             for r in store.query("SELECT item_id, billed_at FROM billings WHERE workspace_id=:wid")}
+    for row in store.query(
+            "SELECT i.id, b.billed_at FROM items i JOIN items n ON n.id=i.confirms_id "
+            "JOIN billings b ON b.item_id=n.id WHERE i.workspace_id=:wid AND i.status='approved' "
+            "AND i.price_paise <= n.price_paise"):
+        found.setdefault(row["id"], row["billed_at"])
+    return found
+
+
+def billing_ids(store):
+    """{item id: the billing an "Undo billed" on it takes back}: its own, or else what was billed
+    on the note it confirms."""
+    found = {r["item_id"]: r["id"]
+             for r in store.query("SELECT item_id, id FROM billings WHERE workspace_id=:wid")}
+    for row in store.query(
+            "SELECT i.id AS item, b.id AS billing FROM items i JOIN billings b "
+            "ON b.item_id=i.confirms_id WHERE i.workspace_id=:wid AND i.status='approved'"):
+        found.setdefault(row["item"], row["billing"])
+    return found
+
+
+def successors(all_rows):
+    return {r["replaces_id"]: r for r in all_rows if r["replaces_id"]}
+
+
+def later_by_id(all_rows):
+    """{id: the later versions that decide its state}: at most one that was sent and one that was
+    not, worked out for every row in a single pass."""
+    by_replaces = successors(all_rows)
+    found = {}
+    for row in sorted(all_rows, key=lambda r: r["id"], reverse=True):  # later versions first
+        after = by_replaces.get(row["id"])
+        if after is None:
+            found[row["id"]] = []
+            continue
+        kept = {v["sent_at"] is None: v for v in found[after["id"]] + [after]}
+        found[row["id"]] = list(kept.values())
+    return found
+
+
+def chain(store, item):
+    """Every version after this one, oldest first."""
+    return store.query(
+        "WITH RECURSIVE after(id) AS ("
+        " SELECT id FROM items WHERE workspace_id=:wid AND replaces_id=:id"
+        " UNION ALL SELECT i.id FROM items i JOIN after a ON i.replaces_id=a.id) "
+        "SELECT * FROM items WHERE workspace_id=:wid AND id IN after ORDER BY id",
+        {"id": item["id"]})
+
+
+def view_state(item, later, now):
+    """The first that fits (architecture 5.2). Expiry is worked out, never stored."""
+    status = item["status"]
+    if status in ("noted", "removed", "draft", "approved"):
+        return status
+    if any(v["sent_at"] is not None for v in later):
+        return "replaced"
+    if status == "declined":
+        return "declined"
+    if status == "withdrawn":
+        return "updating" if any(v["status"] == "draft" for v in later) else "withdrawn"
+    return "open" if now < item["expires_at"] else "expired"
+
+
+def state(store, item, now=None):
+    return view_state(item, chain(store, item), clock.now() if now is None else now)
+
+
+def newest_sent(later):
+    sent = [v for v in later if v["sent_at"] is not None]
+    return sent[-1] if sent else None
+
+
+# ---- limits ----------------------------------------------------------------
+
+def count_extras(store):
+    return store.one("SELECT COUNT(*) AS n FROM items WHERE workspace_id=:wid AND kind<>'scope'")["n"]
+
+
+def check_extra_limit(store, plan):
+    if count_extras(store) >= plan["extras"]:
+        raise Refused("error.plan.extras")
+
+
+def check_version_limit(previous, plan):
+    if previous["version"] >= plan["versions"]:
+        raise Refused("error.plan.versions")
+
+
+# ---- drafts and sending (callers hold the transaction) -----------------------
+
+def create_draft(store, project, fields, form_key=None, **links_to):
+    values = {
+        "project_id": project["id"], "kind": "extra", "status": "draft",
+        "gst_mode": project["gst_mode"], "created_at": clock.now(), "form_key": form_key,
+        **fields, **links_to,
+    }
+    return store.insert("items", values)
+
+
+def update_draft(store, item_id, fields):
+    if not store.update("items", item_id, fields, "AND status='draft'"):
+        raise Refused("error.not_draft")
+
+
+def send(store, item_id):
+    """Freeze the wording and make the link. Inside the caller's transaction."""
+    item = store.get("items", item_id)
+    if item["status"] != "draft":
+        raise Refused("error.not_draft")
+    if item["price_paise"] is None or (not item["no_charge"] and item["price_paise"] <= 0
+                                       and item["kind"] != "scope"):
+        raise Refused("error.price.needed", 400)
+    if item["valid_until"] is None or item["valid_until"] < clock.today().isoformat():
+        raise Refused("error.date.passed", 400)
+    project = store.get("projects", item["project_id"])
+    nonce, digest = links.new()
+    now = clock.now()
+    store.update("items", item_id, {
+        "status": "sent", "sent_at": now, "expires_at": clock.day_after_start(item["valid_until"]),
+        "gst_mode": project["gst_mode"], "link_nonce": nonce, "link_hash": digest})
+    if item["kind"] == "extra":
+        store.stamp_workspace("first_sent_at", now)
+
+
+def relabel_drafts(store, project_id, gst_mode):
+    for item in rows(store, project_id):
+        if item["status"] == "draft":
+            store.update("items", item["id"], {"gst_mode": gst_mode})
+
+
+def delete_draft(store, item_id):
+    with tx():
+        item = store.get("items", item_id)
+        if item["status"] != "draft":
+            raise Refused("error.not_draft")
+        store.delete("items", item_id)
+        if item["replaces_id"] and item["replaces_id"] in dead(store):
+            # Deleting the replacement says this link is not going out again.
+            store.update("items", item["replaces_id"], {"link_dropped_at": clock.now()})
+        return item
+
+
+def send_scope(store, project_id, plan):
+    """Send the starting scope; an open one is reused. Returns the item id."""
+    with tx():
+        project = store.get("projects", project_id)
+        previous = store.one(
+            "SELECT * FROM items WHERE workspace_id=:wid AND project_id=:pid AND kind='scope' "
+            "ORDER BY id DESC LIMIT 1", {"pid": project_id})
+        now = clock.now()
+        if previous and previous["status"] == "approved":
+            raise Refused("error.scope.confirmed")
+        if previous and previous["status"] == "sent":
+            if now < previous["expires_at"]:
+                return previous["id"]
+            store.update("items", previous["id"], {"status": "withdrawn", "closed_at": now})
+        if previous:
+            check_version_limit(previous, plan)
+        today = clock.today()
+        item_id = create_draft(
+            store, project,
+            {"title": project["title"], "included": project["included"],
+             "not_included": project["not_included"], "delivery_date": project["delivery_date"],
+             "price_paise": project["agreed_paise"],
+             "valid_until": date.fromordinal(today.toordinal() + SCOPE_DAYS).isoformat()},
+            kind="scope",
+            version=previous["version"] + 1 if previous else 1,
+            replaces_id=previous["id"] if previous else None)
+        send(store, item_id)
+        return item_id
+
+
+# ---- the client's answer -----------------------------------------------------
+
+def approve(store, item_id, name, shown, link_hash):
+    """Returns (outcome, offer). Outcomes: done, already, closed, noname, changed."""
+    with tx():
+        refuse_dead(store, link_hash)
+        item = store.get("items", item_id)
+        now = clock.now()  # read after the write lock, so waiting cannot let a late yes through
+        if item["status"] == "approved":
+            return "already", None
+        if state(store, item, now) != "open":
+            return "closed", None
+        if name is None:
+            return "noname", None
+        current = offer.build(store, item)
+        if offer.fingerprint(current) != shown:
+            return "changed", current
+        store.insert("approvals", {"item_id": item_id, "approver_name": name, "approved_at": now,
+                                   "shown_json": offer.canonical(current)})
+        if not store.update("items", item_id, {"status": "approved", "closed_at": now},
+                            "AND status='sent' AND expires_at > ?", (now,)):
+            raise RuntimeError("approval raced")  # rolls the insert back
+        if item["kind"] == "extra":
+            store.stamp_workspace("first_approval_at", now)
+        return "done", current
+
+
+def decline(store, item_id, reason, link_hash):
+    """Returns done, already or closed."""
+    with tx():
+        refuse_dead(store, link_hash)
+        item = store.get("items", item_id)
+        now = clock.now()
+        if item["status"] == "declined":
+            return "already"
+        if state(store, item, now) != "open":
+            return "closed"
+        moved = store.update("items", item_id,
+                             {"status": "declined", "closed_at": now, "decline_reason": reason},
+                             "AND status='sent' AND expires_at > ?", (now,))
+        return "done" if moved else "closed"
+
+
+# ---- the owner's moves -------------------------------------------------------
+
+def _withdraw(store, item_id, now):
+    return store.update("items", item_id, {"status": "withdrawn", "closed_at": now},
+                        "AND status='sent' AND expires_at > ?", (now,))
+
+
+def withdraw(store, item_id):
+    with tx():
+        item = store.get("items", item_id)
+        now = clock.now()
+        if item["status"] == "approved":
+            raise Refused("error.said_yes")
+        if not _withdraw(store, item_id, now):
+            raise Refused("error.not_open")
+
+
+def revise(store, item_id, plan):
+    """A new draft version. An open one is withdrawn in the same step."""
+    with tx():
+        item = store.get("items", item_id)
+        now = clock.now()
+        if item["status"] == "approved":
+            raise Refused("error.said_yes")
+        if item["kind"] != "extra" or item["status"] == "draft" or chain(store, item):
+            raise Refused("error.no_revise")
+        check_version_limit(item, plan)
+        check_extra_limit(store, plan)
+        if item["status"] == "sent":
+            _withdraw(store, item_id, now)  # an expired one stays as it is
+        project = store.get("projects", item["project_id"])
+        wording = {name: item[name] for name in
+                   ("title", "details", "price_paise", "no_charge", "value_paise", "extra_days")}
+        today = clock.today().toordinal()
+        wording["valid_until"] = date.fromordinal(today + 7).isoformat()
+        return create_draft(store, project, wording, version=item["version"] + 1,
+                            replaces_id=item_id, confirms_id=item["confirms_id"])
+
+
+def create_noted(store, project, fields, form_key):
+    return store.insert("items", {
+        "project_id": project["id"], "kind": "noted", "status": "noted",
+        "gst_mode": project["gst_mode"], "created_at": clock.now(), "form_key": form_key, **fields})
+
+
+def confirmations(store, note_id):
+    return store.query("SELECT * FROM items WHERE workspace_id=:wid AND confirms_id=:id ORDER BY id",
+                       {"id": note_id})
+
+
+def confirm(store, note_id, plan):
+    """A draft asking the client to confirm a noted extra."""
+    with tx():
+        note = store.get("items", note_id)
+        if note["kind"] != "noted" or note["status"] != "noted":
+            raise Refused("error.not_noted")
+        if confirmations(store, note_id):
+            raise Refused("error.asked_already")
+        check_extra_limit(store, plan)
+        project = store.get("projects", note["project_id"])
+        wording = {name: note[name] for name in ("title", "details", "price_paise", "extra_days")}
+        wording["valid_until"] = date.fromordinal(clock.today().toordinal() + 7).isoformat()
+        return create_draft(store, project, wording, confirms_id=note_id)
+
+
+def remove_noted(store, note_id):
+    with tx():
+        note = store.get("items", note_id)
+        now = clock.now()
+        if note["kind"] != "noted" or note["status"] != "noted":
+            raise Refused("error.not_noted")
+        asked = confirmations(store, note_id)
+        turned_down = tally.refused_billed([note, *asked], billed(store))
+        if turned_down:
+            store.delete("billings", note_id)  # the warning goes with the note
+        elif store.find("billings", note_id):
+            raise Refused("error.remove.billed")
+        elif any(i["status"] in tally.ANSWERED for i in asked):
+            raise Refused("error.remove.answered")
+        # A question still out about a removed note must not be answerable.
+        for ask in reversed(asked):
+            if ask["status"] == "draft":
+                store.delete("items", ask["id"])
+            elif ask["status"] == "sent":
+                _withdraw(store, ask["id"], now)
+        store.update("items", note_id, {"status": "removed", "closed_at": now})
+
+
+def mark_billed(store, item_id, owed=None):
+    """False, and nothing billed, when `owed` (what the button showed) is no longer what is owed."""
+    with tx():
+        item = store.get("items", item_id)
+        everything = rows(store, item["project_id"])
+        live = tally.counted(everything)
+        if item_id not in {i["id"] for i in live} or item["no_charge"]:
+            raise Refused("error.not_billable")
+        done = billed(store)
+        if item_id not in done:
+            already = tally.already_billed(live, everything, done).get(item_id, 0)
+            if owed is not None and owed != str(item["price_paise"] - already):
+                return False
+            now = clock.now()
+            store.insert("billings", {"item_id": item_id, "billed_at": now})
+            store.stamp_workspace("first_billed_at", now)
+        return True
+
+
+def unbill(store, item_id, billing_id):
+    """Takes back one named billing. False when it has gone already."""
+    with tx():
+        item = store.get("items", item_id)
+        row = None
+        if billing_id is not None:
+            row = store.one("SELECT item_id FROM billings WHERE workspace_id=:wid AND id=:id",
+                            {"id": billing_id})
+        allowed = {item_id}
+        if item["status"] == "approved" and item["confirms_id"]:
+            allowed.add(item["confirms_id"])  # what was billed on the note
+        if not row or row["item_id"] not in allowed:
+            return False
+        store.delete("billings", row["item_id"])
+        return True
+
+
+def dead(store):
+    """{item id: when} a restore cut its link."""
+    return {r["item_id"]: r["cut_at"] for r in store.query(
+        "SELECT item_id, cut_at FROM dead_links WHERE workspace_id=:wid AND reason='restore'")}
+
+
+def current_cut(store, item):
+    """Why the item's current link is dead, or None when it works."""
+    if item["sent_at"] is None:
+        return None
+    row = store.find("dead_links", links.current(item)[1])
+    return row["reason"] if row else None
+
+
+def refuse_dead(store, link_hash):
+    """For a move made with a client link: it may have been cut while the request was on its way.
+    Call inside the write transaction."""
+    if store.find("dead_links", link_hash):
+        raise Refused("client.cut", 410)
+
+
+def cut_links(store, item_id):
+    """The link reached the wrong person. Every link sent so far, older versions included, stops
+    for good, and the newest version that was sent gets a fresh one, in place. Returns its id."""
+    with tx():
+        item = store.get("items", item_id)
+        if item["sent_at"] is None:
+            raise Refused("error.never_sent")
+        first = item
+        while first["replaces_id"]:
+            first = store.get("items", first["replaces_id"])
+        sent = [v for v in [first, *chain(store, first)] if v["sent_at"] is not None]
+        now = clock.now()
+        for version in sent:
+            digest = links.current(version)[1]
+            if not store.find("dead_links", digest):
+                store.insert("dead_links", {"link_hash": digest, "item_id": version["id"],
+                                            "reason": "wrong_person", "cut_at": now})
+        nonce, digest = links.new()
+        store.insert("fresh_links", {"link_hash": digest, "link_nonce": nonce,
+                                     "item_id": sent[-1]["id"], "created_at": now})
+        return sent[-1]["id"]
+
+
+def nudged(store, item_id):
+    with tx():
+        item = store.get("items", item_id)
+        if state(store, item) != "open":
+            raise Refused("error.not_open")
+        store.update("items", item_id, {"nudged_at": clock.now()})

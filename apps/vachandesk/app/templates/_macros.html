@@ -1,0 +1,144 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro flash() %}
+{% set message = take_flash() %}
+{% if message %}
+<div class="banner banner--ok" role="status">
+  <p>{{ t(message[0]) }}</p>
+  {% if message[0] == 'flash.billed' %}
+  {% set named = message[1].split('.') %}
+  <form method="post" action="{{ url_for('extras.unbilled', item_id=named[0]|int) }}">
+    {{ csrf() }}
+    <input type="hidden" name="billing" value="{{ named[1]|int }}">
+    <input type="hidden" name="from" value="{{ {'home.index': 'home', 'projects.view': 'project'}.get(request.endpoint, 'item') }}">
+    <button class="link-btn">{{ t('action.undo') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro summary(errors) %}
+{% if errors %}
+<div class="banner banner--error summary" role="alert" tabindex="-1" autofocus>
+  <p><strong>{{ t('error.summary') }}</strong></p>
+  <ul>
+    {% for name, key in errors.items() %}
+    <li>{% if name == 'plan' %}{{ t(key) }}{% else %}<a href="#f-{{ name }}">{{ t(key) }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro field(name, label, values, errors, type='text', hint=none, attrs={}, rows=0, id=none) %}
+{% set ident = id or 'f-' ~ name %}
+<div class="field">
+  <label for="{{ ident }}">{{ t(label) }}</label>
+  {% if hint %}<p class="hint" id="{{ ident }}-hint">{{ t(hint) }}</p>{% endif %}
+  {% set described = (ident ~ '-hint ' if hint else '') ~ (ident ~ '-error' if errors.get(name) else '') %}
+  {% if rows %}
+  <textarea id="{{ ident }}" name="{{ name }}" rows="{{ rows }}"{% if described %} aria-describedby="{{ described }}"{% endif %}{% if errors.get(name) %} aria-invalid="true"{% endif %}{{ attrs|xmlattr }}>{{ values.get(name) or '' }}</textarea>
+  {% else %}
+  <input id="{{ ident }}" name="{{ name }}" type="{{ type }}"{% if type != 'password' %} value="{{ values.get(name) if values.get(name) is not none else '' }}"{% endif %}{% if described %} aria-describedby="{{ described }}"{% endif %}{% if errors.get(name) %} aria-invalid="true"{% endif %}{{ attrs|xmlattr }}>
+  {% endif %}
+  {% if errors.get(name) %}<p class="field-error" id="{{ ident }}-error">{{ t(errors[name]) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro back(url, label) %}<p class="back"><a href="{{ url }}"><span aria-hidden="true">&lt;</span> {{ label }}</a></p>{% endmacro %}
+
+{% macro status(state, billed=false) %}
+<span class="status status--{{ 'billed' if billed else state }}">{{ t('status.billed' if billed else 'status.' ~ state) }}</span>
+{% endmacro %}
+
+{% macro noted_words() %}<span class="noted-mark"><span class="status status--noted">{{ t('status.noted') }}</span> <span>{{ t('noted.words') }}</span></span>{% endmacro %}
+
+{# A confirmation of a note that was already billed, when the two prices differ. #}
+{% macro billing_words(already, price, billed) %}
+{% if already and already > price %}<span class="billing-note">{{ t('billing.over', amount=rupees(already - price)) }}</span>
+{% elif already and already < price and not billed %}<span class="billing-note">{{ t('billing.already', amount=rupees(already)) }}</span>{% endif %}
+{% endmacro %}
+
+{# A figure in a tally. Long ones get a smaller size, because a figure never wraps. #}
+{% macro figure(paise, prefix='') %}{% set text = prefix ~ rupees(paise) %}<dd{% if text|length > 12 %} class="long"{% endif %}>{{ text }}</dd>{% endmacro %}
+
+{% macro stamp(kind) %}<div class="stamp stamp--{{ kind }}" aria-hidden="true">{{ t('stamp.' ~ kind) }}</div>{% endmacro %}
+
+{# Buttons that post. `confirm` puts a question behind a disclosure, so it works without JavaScript. #}
+{% macro post(url, label, style='quiet', confirm=none, fields={}) %}
+{% if confirm %}
+<details class="confirm">
+  <summary class="btn btn--{{ style }}">{{ t(label) }}</summary>
+  <form method="post" action="{{ url }}">
+    {{ csrf() }}
+    {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <p>{{ t(confirm) }}</p>
+    <button class="btn btn--{{ 'danger' if style == 'danger' else 'primary' }}">{{ t(label ~ '.yes') }}</button>
+  </form>
+</details>
+{% else %}
+<form method="post" action="{{ url }}" class="one-button">
+  {{ csrf() }}
+  {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button class="btn btn--{{ style }}">{{ t(label) }}</button>
+</form>
+{% endif %}
+{% endmacro %}
+
+{# What a client is agreeing to. Fed only by the offer dict. #}
+{% macro offer_body(o, level=1, old=false, when='open') %}
+<p class="for">{{ t('client.for', project=o.project) }}</p>
+<h{{ level }} class="chit-title">{{ t('client.scope_title') if o.kind == 'scope' else o.title }}</h{{ level }}>
+{% if o.kind == 'scope' %}
+  {% if o.included %}<h{{ level + 1 }} class="small-head">{{ t('scope.included') }}</h{{ level + 1 }}><p class="pre">{{ o.included }}</p>{% endif %}
+  {% if o.not_included %}<h{{ level + 1 }} class="small-head">{{ t('scope.not_included') }}</h{{ level + 1 }}><p class="pre">{{ o.not_included }}</p>{% endif %}
+{% elif o.details %}
+  <p class="pre">{{ o.details }}</p>
+{% endif %}
+<div class="price{% if old %} price--old{% endif %}">
+  {% if old %}<span class="old-word">{{ t('client.old') }}</span>{% endif %}
+  {% if o.no_charge %}
+    <b class="words">{{ t('client.no_charge') }}</b>
+    {% if o.value_paise %}<span class="quiet">{{ t('client.usually', value=rupees(o.value_paise)) }}</span>{% endif %}
+  {% elif o.price_paise is none %}
+    <b class="price-none">{{ t('client.no_price') }}</b>
+  {% else %}
+    <b{% if rupees(o.price_paise)|length > 9 %} class="long"{% endif %}>{{ rupees(o.price_paise) }}</b>
+  {% endif %}
+  <span class="quiet">
+    {% if not o.no_charge %}{{ t('gst.' ~ o.gst_mode) }}.{{ ' ' }}{% endif %}
+    {% if o.kind != 'scope' and o.extra_days %}{{ tn('client.adds', o.extra_days) }}{% endif %}
+  </span>
+</div>
+{% if o.kind == 'scope' and o.delivery_date %}
+<p class="date">{{ t('client.delivery_by', date=date_text(o.delivery_date)) }}</p>
+{% endif %}
+{% if o.total_before is defined %}
+<dl class="tally">
+  <div><dt>{{ t('tally.before' if when == 'approved' else 'tally.so_far') }}</dt>{{ figure(o.total_before) }}</div>
+  <div><dt>{{ t('tally.this') }}</dt>{{ figure(o.price_paise or 0, '+ ') }}</div>
+  <div class="total"><dt>{{ t('tally.stays' if o.no_charge else ('tally.new_done' if when == 'approved' else 'tally.new')) }}</dt>{{ figure(o.total_after) }}</div>
+</dl>
+{% if o.noted_in_total %}
+<p class="quiet noted-line">{{ t('client.noted_inside', amount=rupees(o.noted_in_total), business=o.business) }}</p>
+{% endif %}
+{% if o.delivery_before %}
+{% set yr = when == 'approved' or year_needed(o.delivery_before, o.delivery_after) %}
+<p class="date">
+  {% if o.delivery_after == o.delivery_before %}{{ t('client.delivery_same', date=date_text(o.delivery_before, year=yr)) }}
+  {% elif when == 'approved' %}{{ t('client.delivery_is') }} <strong>{{ date_text(o.delivery_after, year=yr) }}</strong>.
+  {% else %}{{ t('client.delivery_moves', before=date_text(o.delivery_before, year=yr)) }} <strong>{{ date_text(o.delivery_after, year=yr) }}</strong>.
+  {% endif %}
+</p>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro timeline(events) %}
+<ol class="timeline">
+  {% for at, what, title, item_id in events %}
+  <li><span>{{ t('event.' ~ what, title=title) }}</span><time>{{ moment(at) }}</time></li>
+  {% endfor %}
+</ol>
+{% endmacro %}

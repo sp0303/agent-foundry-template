@@ -1,0 +1,10 @@
+{{ m.field('business_name', 'field.business', values, errors, attrs={'autocomplete': 'organization', 'maxlength': '120', 'required': 'required'}) }}
+{{ m.field('phone', 'field.phone', values, errors, type='tel', hint='field.phone.hint', attrs={'autocomplete': 'tel', 'maxlength': '20', 'required': 'required'}) }}
+{{ m.field('gstin', 'field.gstin', values, errors, attrs={'autocapitalize': 'characters', 'maxlength': '15'}) }}
+<fieldset class="field" id="f-gst_mode">
+  <legend>{{ t('field.gst_mode') }}</legend>
+  {% for mode in ('excluding', 'including') %}
+  <label class="check"><input type="radio" name="gst_mode" value="{{ mode }}"{% if values.get('gst_mode') == mode %} checked{% endif %}> <span>{{ t('gst.' ~ mode) }}</span></label>
+  {% endfor %}
+  {% if errors.get('gst_mode') %}<p class="field-error">{{ t(errors.gst_mode) }}</p>{% endif %}
+</fieldset>

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{{ m.back(url_for('public.welcome'), app_name) }}
+<h1>{{ t('login.title') }}</h1>
+{{ m.summary(errors) }}
+<form method="post">
+  {{ m.csrf() }}
+  {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+  {{ m.field('login_name', 'field.login_name', values, errors, attrs={'autocomplete': 'username', 'autocapitalize': 'none', 'spellcheck': 'false', 'maxlength': '30', 'required': 'required'}) }}
+  {{ m.field('password', 'field.password', {}, errors, type='password', attrs={'autocomplete': 'current-password', 'maxlength': '128', 'required': 'required'}) }}
+  <button class="btn btn--primary">{{ t('login.submit') }}</button>
+</form>
+<p><a href="{{ url_for('public.recover') }}">{{ t('login.forgot') }}</a></p>
+<p><a href="{{ url_for('public.signup') }}">{{ t('login.new') }}</a></p>
+{% endblock %}

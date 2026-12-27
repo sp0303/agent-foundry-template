@@ -1,0 +1,11 @@
+[Unit]
+Description=VachanDesk backup
+
+[Service]
+Type=oneshot
+User=vachandesk
+Group=vachandesk
+WorkingDirectory=/opt/vachandesk
+EnvironmentFile=/etc/vachandesk.env
+UMask=0077
+ExecStart=/opt/vachandesk/venv/bin/flask --app app backup

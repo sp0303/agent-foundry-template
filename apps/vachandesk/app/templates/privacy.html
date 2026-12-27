@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block content %}
+{{ m.back(url_for('home.index'), app_name) }}
+<h1>{{ t('privacy.title') }}</h1>
+<h2>{{ t('privacy.stored') }}</h2>
+<p>{{ t('privacy.stored_what') }}</p>
+<p>{{ t('privacy.record') }}</p>
+<h2>{{ t('privacy.remains') }}</h2>
+<p>{{ t('privacy.remains_intro') }}</p>
+<dl class="kept">
+  <dt>{{ t('privacy.backups') }}</dt><dd>{{ tn('privacy.backups_until', config.BACKUP_DAYS + 1) }}</dd>
+  <dt>{{ t('privacy.logs') }}</dt><dd>{{ t('privacy.logs_until') }}</dd>
+  <dt>{{ t('privacy.throttle') }}</dt><dd>{{ t('privacy.throttle_until') }}</dd>
+  <dt>{{ t('privacy.copies') }}</dt><dd>{{ t('privacy.copies_until') }}</dd>
+</dl>
+<h2>{{ t('privacy.contact') }}</h2>
+{% if config.OPERATOR_NAME or config.OPERATOR_CONTACT %}
+<p>{{ config.OPERATOR_NAME }}<br>{{ config.OPERATOR_CONTACT }}</p>
+{% else %}
+<p>{{ t('privacy.no_contact') }}</p>
+{% endif %}
+{% endblock %}

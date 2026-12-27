@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{ t('lang') }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body{% if signed_nav %} class="has-dock"{% endif %} data-sending="{{ t('action.sending') }}">
+<a class="skip" href="#main">{{ t('skip') }}</a>
+{% block bar %}{% endblock %}
+<main id="main" tabindex="-1" class="{% block width %}read{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

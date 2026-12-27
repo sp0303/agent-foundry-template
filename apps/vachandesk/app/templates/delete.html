@@ -1,0 +1,16 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('settings.index'), t('nav.settings')) }}
+<h1>{{ t('delete.title') }}</h1>
+<p>{{ t('delete.warning') }}</p>
+<p class="quiet">{{ t('delete.records') }}</p>
+<a class="btn btn--quiet" href="{{ url_for('settings.download') }}">{{ t('settings.download') }}</a>
+{{ m.summary(errors) }}
+<form method="post">
+  {{ m.csrf() }}
+  <p>{{ t('delete.type_this') }} <strong>{{ business }}</strong></p>
+  {{ m.field('business_name', 'delete.type', values, errors, attrs={'autocomplete': 'off', 'maxlength': '120', 'required': 'required'}) }}
+  {{ m.field('password', 'field.password', {}, errors, type='password', attrs={'autocomplete': 'current-password', 'maxlength': '128', 'required': 'required'}) }}
+  <button class="btn btn--danger">{{ t('delete.submit') }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One more landing page, from Kite Studio</title>
+<!-- Design mockup only. Styles are inline here so the file stands alone.
+     The app must link tokens.css and a stylesheet (strict CSP). -->
+<style>
+:root{color-scheme:light dark;--counter:#E7E9F0;--chit:#FFF;--chit-2:#F4F5F9;--ink:#15161C;--ink-2:#4C4F5E;--edge:#6C7083;--rule:#C3C6D4;--stamp:#5530C4;--on-stamp:#FFF;--marker:#FFE45C;--on-marker:#15161C;--wait:#7A4A00;--wait-wash:#FFF0CF;--fig:"Roboto Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
+@media screen and (prefers-color-scheme:dark){:root{--counter:#0E0F14;--chit:#1A1C25;--chit-2:#222531;--ink:#ECEDF4;--ink-2:#ADB0C2;--edge:#80849A;--rule:#383B4B;--stamp:#B3A0FF;--on-stamp:#1A0F4A;--wait:#F5C366;--wait-wash:#37290C}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--counter);color:var(--ink);font:1.0625rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-wrap:anywhere}
+main{max-width:32rem;margin:0 auto;padding:1rem 1rem 3rem}
+h1,h2,p,dl,dd{margin:0}
+a{color:var(--stamp)}
+.from strong{display:block;font-size:1.3125rem;font-weight:800;line-height:1.2}
+.from{margin-bottom:.75rem}
+.from a{white-space:nowrap}
+.status{display:inline-block;background:var(--wait-wash);color:var(--wait);font-weight:700;padding:.25rem .75rem;border-radius:10px;margin-bottom:.75rem}
+.chit{background:var(--chit);padding:1.25rem;position:relative;margin-bottom:1.75rem}
+.chit::after{content:"";position:absolute;left:0;right:0;top:100%;height:.5rem;background:linear-gradient(135deg,var(--chit) 25%,transparent 25%) 0 0/.75rem .75rem,linear-gradient(225deg,var(--chit) 25%,transparent 25%) 0 0/.75rem .75rem}
+.for,.quiet{color:var(--ink-2);font-size:.9375rem}
+h1{font-size:1.75rem;line-height:1.15;font-weight:800;margin:.25rem 0 .5rem}
+.price{margin:1rem 0 0}
+.price b{font:800 3.5rem/1.1 var(--fig);font-variant-numeric:tabular-nums;background:var(--marker);color:var(--on-marker);padding:0 .35rem;display:inline-block}
+.tally{border-top:2px dashed var(--rule);margin-top:1.25rem;padding-top:1rem}
+.tally div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;align-items:baseline}
+.tally dd{font:700 1.3125rem var(--fig);font-variant-numeric:tabular-nums}
+.tally .total{border-top:4px double var(--ink);margin-top:.5rem;padding-top:.5rem;font-weight:800}
+.tally .total dd{font-size:1.75rem;font-weight:800}
+.date{margin-top:.75rem;background:var(--chit-2);padding:.75rem}
+label{display:block;font-weight:700}
+.hint{color:var(--ink-2);font-size:.9375rem;margin-bottom:.25rem}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--chit);border:2px solid var(--edge);border-radius:10px;padding:.7rem .75rem;min-height:3rem}
+.btn{display:block;width:100%;min-height:3.5rem;font:inherit;font-size:1.3125rem;font-weight:800;border-radius:10px;border:2px solid var(--stamp);background:var(--stamp);color:var(--on-stamp);margin-top:.75rem;cursor:pointer}
+.btn.quiet-btn{background:transparent;color:var(--ink);border-color:var(--edge);font-size:1.0625rem;font-weight:700;min-height:3rem}
+.under{text-align:center;margin-top:.5rem}
+details{margin-top:.75rem}
+summary{min-height:3rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--edge);border-radius:10px;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+details[open] summary{margin-bottom:.75rem}
+footer{margin-top:2rem;border-top:1px solid var(--rule);padding-top:1rem;color:var(--ink-2);font-size:.9375rem}
+footer p{margin-bottom:.5rem}
+:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}
+.demo{margin-top:2.5rem;text-align:center}
+.stamp{display:inline-block;transform:rotate(-8deg);border:6px double var(--stamp);color:var(--stamp);font:800 2.5rem/1 var(--fig);letter-spacing:.12em;padding:.4rem 1rem;border-radius:8px;margin:.5rem 0 1rem}
+@media(min-width:640px){.chit{padding:2rem}}
+</style>
+</head>
+<body>
+<main>
+  <p class="from"><strong>Kite Studio</strong>sent you an extra to confirm. <a href="tel:+919800000000">98000&nbsp;00000</a></p>
+  <p class="status">Needs your yes by 30 June</p>
+
+  <article class="chit">
+    <p class="for">For: Sharma Foods website</p>
+    <h1>One more landing page</h1>
+    <p>A Diwali offer page with the gift box range, a price list and a WhatsApp order button. One round of changes included.</p>
+    <p class="price"><b>&#8377;4,000</b><br><span class="quiet">excluding GST. Adds 3 days.</span></p>
+    <dl class="tally">
+      <div><dt>Total so far</dt><dd>&#8377;52,500</dd></div>
+      <div><dt>This extra</dt><dd>+ &#8377;4,000</dd></div>
+      <div class="total"><dt>New total if you say yes</dt><dd>&#8377;56,500</dd></div>
+    </dl>
+    <p class="date">Delivery moves from 10 July to <strong>13 July</strong>.</p>
+  </article>
+
+  <form action="#approved" method="get">
+    <label for="name">Your name</label>
+    <p class="hint" id="name-hint">So there's no mix-up about who said yes.</p>
+    <input id="name" autocomplete="name" aria-describedby="name-hint" required>
+    <button class="btn" type="submit">Yes, go ahead</button>
+    <p class="under quiet">You're saying yes to &#8377;4,000 (excluding GST).</p>
+  </form>
+
+  <details>
+    <summary>Ask a question</summary>
+    <label for="q">Your question</label>
+    <textarea id="q" rows="3"></textarea>
+    <button class="btn quiet-btn" type="button">Send question</button>
+  </details>
+  <details>
+    <summary>No, not this</summary>
+    <label for="why">Why? (optional)</label>
+    <textarea id="why" rows="2"></textarea>
+    <button class="btn quiet-btn" type="button">Send my no</button>
+  </details>
+
+  <footer>
+    <p>This is a written record of what you both agreed. It isn't a legal contract or an e-signature.</p>
+    <p>VachanDesk keeps a written note of what was agreed. No account needed. No payment here.</p>
+  </footer>
+
+  <section class="demo" id="approved" aria-labelledby="done">
+    <p class="quiet">Mockup: the same page after "Yes, go ahead"</p>
+    <div class="chit">
+      <div class="stamp" aria-hidden="true">PAKKA</div>
+      <h2 id="done">Done. It's confirmed.</h2>
+      <p>One more landing page, &#8377;4,000 excluding GST.</p>
+      <p>Approved by <strong>Neha Sharma</strong> on 24 June 2026, 4:12 pm IST.</p>
+      <p><strong>New total &#8377;56,500. Delivery 13 July.</strong></p>
+      <p class="quiet">Keep this link. It will always show what you agreed.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
