@@ -88,9 +88,9 @@ Newest first. "Sponsor" means the sponsor made the decision. "Team" means the te
 - **2026-12-26 - No LangChain or LangGraph for the AI features.** Made by: team. Why: each AI feature is one request.
 - **2026-12-26 - AI features are off unless the operator sets a key and each customer opts in. Both apps work without AI.** Made by: team. Why: not recorded.
 - **2026-12-26 - VachanDesk AI: turn a client's message into draft extras and a scope opinion. Never a price.** Made by: team. Sponsor had asked for AI and left the choices to the team.
-- **2026-12-26 - SmritiCare AI: read a prescription photo into medicine rows that a person confirms one by one.** Made by: team. Sponsor had asked for AI and left the choices to the team. **Superseded 2026-12-27:** Antigravity writes the code again (sponsor).
+- **2026-12-26 - SmritiCare AI: read a prescription photo into medicine rows that a person confirms one by one.** Made by: team. Sponsor had asked for AI and left the choices to the team.
 - **2026-12-26 - AI is Stage 2: after each main app passes review. Each main app works without AI.** Made by: team, on the sponsor's instruction to decide. Why: not recorded.
-- **2026-12-26 - Developer role: a Claude agent, not Vaka on Antigravity.** Made by: team, on the sponsor's request for Claude only. Why: the sponsor asked for Claude only. The repo rules in `.claude/foundry.md` still name Antigravity; not changed here (see Known gaps).
+- **2026-12-26 - Developer role: a Claude agent, not Vaka on Antigravity.** Made by: team, on the sponsor's request for Claude only. Why: the sponsor asked for Claude only. The repo rules in `.claude/foundry.md` still name Antigravity; not changed here (see Known gaps). **Superseded 2026-12-27:** Antigravity writes the code again (sponsor).
 - **2026-12-26 - Names: Parchi became SmritiCare; Pakka became VachanDesk.** Made by: team. Why: the sponsor asked for a Sanskrit-plus-English style; Parchi also had a name clash with Parchaa. Reason for the Pakka change beyond the style request: not recorded.
 - **2026-12-26 - Sponsor: build both apps at the same time, with names in a Sanskrit-plus-English style.** Made by: sponsor. Why: not recorded.
 - **2026-12-26 - Parchi's "changes since the last visit" compares with the last visit to the same doctor.** Made by: team. Why: so visits to other doctors do not hide changes.
