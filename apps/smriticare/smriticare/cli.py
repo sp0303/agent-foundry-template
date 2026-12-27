@@ -1,15 +1,19 @@
 """Operator commands. Output is in English and never names a person or a condition."""
+import importlib
 import logging
 import os
 import shutil
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import click
 from flask import current_app
 
-from . import auth, clock, db, files
+from . import ai, auth, clock, db, files
+from .ai import accuracy, photo
+from .config import NOTICE_FACTS
+from .store import DEAD_AFTER, DRAFT_LIFE, count_month
 
 log = logging.getLogger("smriticare")
 DAY = 86400
@@ -31,6 +35,10 @@ def clean_up(data_dir: str, backup_days: int) -> None:
                          (now - auth.IDLE, now - auth.LIFETIME))
             conn.execute("DELETE FROM attempts WHERE at<=?", (now - DAY,))
             conn.execute("DELETE FROM used_forms WHERE at<=?", (now - DAY,))
+            conn.execute("DELETE FROM slip_reads WHERE started_at <= CASE status WHEN 'running' THEN ? ELSE ? END",
+                         (now - DEAD_AFTER, now - DRAFT_LIFE))
+            conn.execute("DELETE FROM ai_family_days WHERE day < ?",
+                         ((clock.today() - timedelta(days=30)).isoformat(),))
         families = {row[0] for row in conn.execute("SELECT id FROM families")}
         stored = {(row[0], row[1]) for row in conn.execute("SELECT family_id, stored_name FROM reports")}
     finally:
@@ -108,6 +116,9 @@ def register(app) -> None:
         empty = [n for n in ("OPERATOR_NAME", "OPERATOR_CONTACT", "OPERATOR_COUNTRY") if not config[n]]
         if empty:
             click.echo(f"Warning: set {', '.join(empty)}; the privacy page is incomplete without them.", err=True)
+        if config["AI_PROVIDER"] and not config["AI_NOTICE"]:
+            missing = ", ".join(n for n in NOTICE_FACTS if not config[n].strip())
+            click.echo(f"Warning: photo reading stays off until you set {missing}.", err=True)
         click.echo(f"Ready: {config['DATA_DIR']}")
 
     @app.cli.command("backup")
@@ -126,10 +137,59 @@ def register(app) -> None:
             with db.tx(conn):
                 ended = conn.execute("DELETE FROM sessions").rowcount
                 invites = conn.execute("DELETE FROM invites WHERE used_at IS NULL").rowcount
+                # A restored backup would otherwise undo an opt-out and offer saved drafts again.
+                consents = conn.execute("UPDATE ai_consents SET withdrawn_by='operator', withdrawn_at=? "
+                                        "WHERE withdrawn_at IS NULL", (clock.now(),)).rowcount
+                conn.execute("DELETE FROM slip_reads")
         finally:
             conn.close()
         click.echo(f"Ended {ended} sessions and withdrew {invites} open invites.")
+        click.echo(f"Turned photo reading off for {consents} families and deleted unsaved drafts.")
         click.echo("Passwords and members are as they were at the backup: repeat later removals and resets.")
+
+    @app.cli.command("check-slips")
+    @click.argument("folder", type=click.Path(exists=True, file_okay=False))
+    @click.option("--max-wrong", type=click.FloatRange(0, 100), default=2.0,
+                  help="Percent of expected rows that may have a wrong name or strength.")
+    @click.option("--max-invented", type=click.IntRange(0), default=0)
+    def check_slips(folder, max_wrong, max_invented):
+        """Read the photos in FOLDER and compare them with its expected.csv. Prints counts only."""
+        config = current_app.config
+        if config["AI_PROVIDER"] in ("", "fake"):
+            raise click.ClickException("set AI_PROVIDER, AI_MODEL and AI_API_KEY to a real provider first")
+        adapter = importlib.import_module(f"smriticare.ai.{config['AI_PROVIDER']}")
+        wanted = accuracy.expected(folder)
+        results, failures = [], {}
+        conn = db.connect(config["DATA_DIR"])
+        try:
+            for name, rows in wanted.items():
+                read = []
+                try:
+                    jpeg = photo.prepare(os.path.join(folder, name))
+                    with db.tx(conn):
+                        if not count_month(conn, clock.today().strftime("%Y-%m"), config["AI_MONTHLY_READS"]):
+                            raise click.ClickException("this month's budget for reads is used up")
+                    draft = ai.check(adapter.read(
+                        jpeg, instructions=ai.INSTRUCTIONS, schema=ai.SCHEMA, model=config["AI_MODEL"],
+                        key=config["AI_API_KEY"], deadline=time.monotonic() + config["AI_TIMEOUT_S"]))
+                    read = draft["medicines"] if draft["readable"] else []
+                    kind = None if draft["readable"] else "unreadable"
+                except photo.BadPhoto:
+                    kind = "photo"
+                except ai.SlipError as error:
+                    kind = error.kind
+                if kind:
+                    failures[kind] = failures.get(kind, 0) + 1
+                results.append((rows, read))
+        finally:
+            conn.close()
+        lines, passed = accuracy.score(results, max_wrong, max_invented)
+        click.echo(f"provider: {config['AI_PROVIDER']}, model: {config['AI_MODEL']}, date: {clock.today()}")
+        for kind, number in sorted(failures.items()):
+            click.echo(f"slips not read ({kind}): {number}")
+        click.echo("\n".join(lines))
+        if not passed:
+            raise SystemExit(1)
 
     @app.cli.command("reset-owner")
     @click.argument("login")
