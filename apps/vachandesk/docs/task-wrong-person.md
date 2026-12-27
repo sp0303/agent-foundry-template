@@ -24,7 +24,7 @@
 |---|---|
 | Whoever holds a link to the set-aside item | Still 410 with no title, price or name, plus: "An answer given here was set aside on {date}. The business says it wasn't from its client. If it was you, ask them about it." |
 | The client, on every later version, above the form | "An earlier answer to this was set aside: yes to ₹4,000, on 24 June 2026. {business} says it wasn't from you. If it was, talk to them before you answer." Never the typed name or the reason. It is part of the offer, so it is frozen into the new yes |
-| Anyone given the statement | A last section, "Answers set aside by {business}, not counted": title, yes or no, amount, date answered, date set aside. A row leaves only when a later version has an answer that stands |
+| Anyone given the statement | A last section, "Answers set aside by {business}, not counted": title, yes or no, amount, date answered, date set aside. A row leaves only when a later version has a **yes** that stands; a later no does not remove it, or an owner could hide a real yes by answering the new link themselves |
 | The owner | Grey stamp SET ASIDE, never PAKKA; the full record with name, date set aside and reason; both events in the timeline |
 
 A link never proved who said yes (architecture 5.5). This leaves a dishonest owner visible, not powerless; say so in the README, not "cannot be abused".
@@ -32,6 +32,10 @@ A link never proved who said yes (architecture 5.5). This leaves a dishonest own
 **Money.** A set-aside item is in no total, goodwill, delivery date, unbilled list or client figure. A note it was asked about counts again as a note.
 
 **Already billed: allowed, and the billing stays.** Home, project page, item page and CSV (amount 0.00, confirmation "Answer set aside") say "You billed ₹4,000 for this, and that answer was set aside" until **Undo billed**. Every later version's page says it too, so the owner does not bill twice. If its note was billed first, the amount is only what was billed on top of the note.
+
+**Billings on the same work are undone newest first.** What a billing was for is worked out from the ones before it, so taking back an earlier one while a later one stands would hide money still owed, or warn about money never billed. The server refuses it (409, nothing changes): "Undo the later billing first", with a link to it. Pages offer **Undo billed** only for the newest standing billing of that work.
+
+**A new yes settles the warning.** Once a later yes stands for at least what was billed, the money has a yes behind it: Home, project and CSV drop the warning, and the later version says "₹2,000 of this is already billed". For a lower price they say "You billed ₹X more than agreed", as for a note. The set-aside item's own page keeps the fact either way.
 
 **Scope.** Setting aside a yes to the starting scope unlocks the project, unless another yes still stands, and lets the scope be sent again.
 
@@ -130,8 +134,11 @@ No `approvals` trigger changes: a second yes, an edit or a deletion is refused e
 - **W2** Given a set-aside yes, then its item and approval rows are byte-identical to before; direct SQL to update, delete or replace the `set_asides` row, to set aside an open item or one with a live link, or to add a fresh link to it, raises.
 - **W3** Given it is sent again, then the client's page has the notice with answer, price and date but not the stranger's name or the reason; their yes counts once and its `shown_json` holds the notice. The same after the price is changed first, and two versions later.
 - **W4** Given any old link, then GET and every POST answer 410 with the set-aside sentence and no title, price or name; an answer in flight is refused; opening it writes nothing.
-- **W5** Given a set-aside answer and no later standing one, then the statement lists it under its own heading, never with "Approved by"; once a later version is answered the row is gone.
+- **W5** Given a set-aside answer and no later standing one, then the statement lists it under its own heading, never with "Approved by"; a later no leaves the row; once a later version has a yes the row is gone.
 - **W6** Given it was billed, then the warning shows in all four places and on the later version until undone; undoing never says "put back in the unbilled list". Repeat with a billed note confirmed at a higher price: the note counts, and only the difference is warned about.
+- **W12** Given ₹2,000 billed and set aside, then a yes at ₹3,000 with the ₹1,000 difference billed, when the first billing is undone from any page or by a stale form, then it is refused and names the later one; undone newest first, ₹1,000 and then ₹3,000 come back as not billed. The same with a billed note and a billed difference. In random histories, what is offered plus what was really billed always equals what is agreed, or the shortfall is shown on Home (the held note).
+- **W13** Given the later yes is higher, equal or lower than what was billed, then the warning is gone, gone, or "more than agreed".
+- **W14** Given a dead link whose own answer was not set aside, then the page does not say it was. Given a reason of only invisible characters, then 400.
 - **W7** Given a no on a noted extra, when it is set aside, then the note counts again and "the client said no" is gone.
 - **W8** Given a confirmed scope, when it is set aside, then the project unlocks and the scope can be sent and confirmed again; with another yes standing it stays locked; two live scopes are still impossible, also by direct SQL.
 - **W9** Given an empty reason, an open, draft, noted or withdrawn item, another workspace's item or no CSRF token, then nothing changes. Two presses at once, and set-aside against revise, leave one row and one new version.
@@ -140,7 +147,7 @@ No `approvals` trigger changes: a second yes, an edit or a deletion is refused e
 
 ## Definition of done
 
-- [ ] W1-W11 and all existing tests pass; coverage of `app/` stays at 85% or more. Two tests may change only as follows: `test_migration_copies_an_existing_database_first` uses the next free number, and `dump` in `conftest.py` includes `set_asides`.
+- [ ] W1-W14 and all existing tests pass; coverage of `app/` stays at 85% or more. Two tests may change only as follows: `test_migration_copies_an_existing_database_first` uses the next free number, and `dump` in `conftest.py` includes `set_asides`.
 - [ ] New pages checked at 360 px, by keyboard, without JavaScript, and in print. All text is in `en.py`.
 - [ ] `architecture.md` updated: 3 (002, the view), 4, 5.1-5.5 (including what a dead link may say), 5.7, 5.11, 10. README: restore step 8 adds "set aside again any answer you had set aside since the backup". Privacy page: a set-aside answer stays on record.
 - [ ] Designer adds the stamp, notice, statement section and button to `design/spec.md` in the same slice; the wording above is the starting point. BA adds the rule to `prd.md` as K16.
