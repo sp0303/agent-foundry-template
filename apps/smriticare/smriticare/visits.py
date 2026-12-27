@@ -15,25 +15,28 @@ from .web import go, page, person_of, saved
 bp = Blueprint("visits", __name__)
 
 
+def read_doctor(form: Form) -> tuple:
+    """The doctor fields of a form: (a known doctor, None) or (None, a new name)."""
+    chosen = clean(form.data.get("doctor"))
+    if not chosen or chosen == "new":
+        return None, form.name("doctor_name")
+    doctor = g.store.find("doctors", chosen)
+    if doctor is None:
+        if not form.data.get("page"):
+            abort(404)
+        form.fail("doctor", "visit.error.doctor_gone")  # merged or removed meanwhile
+    else:
+        typed = form.text("doctor_name")
+        if typed and name_key(typed) != base_key(doctor["name_key"]):  # never drop a typed name
+            form.fail("doctor_name", "visit.error.two_doctors", doctor=doctor["name"])
+    return doctor, None
+
+
 def read_visit(form: Form, *, latest=None, earliest=None) -> dict:
     """Visit details. The doctor is a known one (an id) or a new name."""
-    chosen = clean(form.data.get("doctor"))
-    doctor_id = doctor_name = None
-    if chosen and chosen != "new":
-        doctor = g.store.find("doctors", chosen)
-        if doctor is None:
-            if not form.data.get("page"):
-                abort(404)
-            form.fail("doctor", "visit.error.doctor_gone")  # merged or removed meanwhile
-        else:
-            doctor_id = doctor["id"]
-            typed = form.text("doctor_name")
-            if typed and name_key(typed) != base_key(doctor["name_key"]):  # never drop a typed name
-                form.fail("doctor_name", "visit.error.two_doctors", doctor=doctor["name"])
-    else:
-        doctor_name = form.name("doctor_name")
+    doctor, doctor_name = read_doctor(form)
     return {
-        "doctor_id": doctor_id, "doctor_name": doctor_name,
+        "doctor_id": doctor["id"] if doctor else None, "doctor_name": doctor_name,
         "specialty": form.text("specialty"), "place": form.text("place"),
         "visit_date": form.day("visit_date", required=True, latest=latest, earliest=earliest),
         "visit_time": form.clock_time("visit_time"),

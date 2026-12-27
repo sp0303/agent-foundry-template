@@ -12,17 +12,23 @@ from test_security import fill
 
 PACKAGE = Path(__file__).parent.parent / "smriticare"
 TABLES = ("families", "users", "persons", "doctors", "visits", "medicines", "medicine_events", "reports",
-          "visit_reports", "questions", "follow_ups", "invites")
+          "visit_reports", "questions", "follow_ups", "invites", "ai_consents", "ai_family_days", "slip_reads")
+
+
+@pytest.fixture
+def app(ai_app):
+    return ai_app
 
 
 def populate(owner, now, mark):
-    """One of everything, with `mark` in every name."""
+    """One of everything, with `mark` in every name. Needs the made-up AI adapter."""
     ids = {}
     ids["person_id"] = person = owner.add_person(f"{mark}person", allergies=f"{mark}allergy")
     ids["medicine_id"] = owner.add_medicine(person, f"{mark}medicine", morning="1", stock="1")
     ids["visit_id"] = visit = owner.add_visit(person, now.day(), doctor=f"Dr {mark}doctor")
-    owner.upload(person, title=f"{mark}report")
-    ids["report_id"] = report = owner.value("SELECT MAX(id) FROM reports")
+    owner.opt_in()
+    ids["report_id"] = report = owner.upload_slip(person, title=f"{mark}report")
+    owner.read_slip(report)
     owner.edit(f"/visits/{visit}/reports", {"report": str(report)}, f"/visits/{visit}")
     ids["question_id"] = owner.add_question(person, f"{mark}question")
     ids["follow_up_id"] = owner.add_follow_up(person, f"{mark}task", now.day())
@@ -127,12 +133,12 @@ def test_records_of_another_person_in_the_same_family_are_refused(owner, now):
 def test_only_four_modules_use_a_raw_connection():
     raw = re.compile(r"\bg\.db\b|\bdb\.connect\b|\bsqlite3\.connect\b|\._conn\b")
     allowed = {"db.py", "store.py", "auth.py", "cli.py", "__init__.py"}
-    for path in PACKAGE.glob("*.py"):
+    for path in [*PACKAGE.glob("*.py"), *PACKAGE.glob("ai/*.py")]:
         found = raw.findall(path.read_text(encoding="utf-8"))
-        if path.name == "__init__.py":
+        if path == PACKAGE / "__init__.py":
             # opens and closes the request's connection and hands it to the store
             assert sorted(found) == ["db.connect", "g.db", "g.db"], found
-        elif path.name not in allowed:
+        elif path.parent != PACKAGE or path.name not in allowed:
             assert not found, f"{path.name}: {found}"
 
 

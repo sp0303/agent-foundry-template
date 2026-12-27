@@ -8,6 +8,14 @@
   <h1>{{ t('privacy.title') }}</h1>
   <h2>{{ t('consent.title') }}</h2>
   {% include "consent_text.html" %}
+  {% if ai %}
+  <h2>{{ t('privacy.ai_title') }}</h2>
+  <p>{{ t('ai.what_sent', company=ai['company'], country=ai['country']) }}</p>
+  <p>{{ t('privacy.ai_why') }}</p>
+  <p>{{ t('ai.mistakes') }}</p>
+  <p>{{ t('ai.retention', company=ai['company'], retention=ai['retention']) }}</p>
+  <p>{{ t('ai.turn_off') }}</p>
+  {% endif %}
   <h2>{{ t('privacy.counts_title') }}</h2>
   <p>{{ t('privacy.counts') }}</p>
   <h2>{{ t('privacy.after_title') }}</h2>

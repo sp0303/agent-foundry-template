@@ -13,6 +13,8 @@
 {% block content %}
 <h1>{{ t('medicine.title', name=person['name']) }}</h1>
 <a class="btn btn-main" href="{{ url_for('medicines.new', person_id=person['id']) }}">{{ t('medicine.add') }}</a>
+{% set offer = slip_offer(person['id']) if not (buy_soon or current or stopped or void) %}
+{% if offer %}<a class="btn btn-second" href="{{ offer }}">{{ t('slip.offer') }}</a>{% endif %}
 {% if not (buy_soon or current or stopped or void) %}
 <div class="slip"><p>{{ t('medicine.empty') }}</p></div>
 {% endif %}

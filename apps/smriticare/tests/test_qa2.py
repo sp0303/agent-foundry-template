@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 
 import pytest
 
-from conftest import Browser, text
+from conftest import FAKE, Browser, text
 from test_qa import choose, unchanged
 
 PAGE = {"page": "1"}  # the marker every form in a browser carries
@@ -329,7 +329,10 @@ def test_home_does_not_list_todays_visit_as_past(owner, now):
 # --- security: ids and names -------------------------------------------------------------
 
 @pytest.mark.parametrize("value", ["9223372036854775808", "9" * 40, "0"])
-def test_no_id_route_fails_on_an_unusable_number(owner, app, now, value):
+def test_no_id_route_fails_on_an_unusable_number(make_app, value):
+    app = make_app(**FAKE)
+    owner = Browser(app).signup()
+    owner.opt_in()
     checked = 0
     for rule in app.url_map.iter_rules():
         if not rule.arguments or rule.rule in ("/static/<path:filename>", "/join/<token>"):

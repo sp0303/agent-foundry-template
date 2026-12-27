@@ -7,7 +7,7 @@ from flask import Blueprint, abort, current_app, g, request, send_file
 from . import clock, files, versions
 from .forms import Form, form_key, new_form_key
 from .text import t
-from .web import page, person_of, saved
+from .web import go, page, person_of, saved
 
 bp = Blueprint("reports", __name__)
 
@@ -17,19 +17,20 @@ REPORT_LABELS = {"title": "report.name", "report_date": "report.date", "kind": "
 
 
 def store_upload(store, upload, *, person_id: int, title: str, report_date: str, kind: str,
-                 by: str, key: str, visit_id: int | None = None, after=None) -> None:
-    """Check and keep a file, then record it. `after` runs in the same transaction.
+                 by: str, key: str, visit_id: int | None = None, after=None) -> int | None:
+    """Check and keep a file, then record it: the new report's id, or None for a repeated
+    form. `after` runs in the same transaction.
     Raises files.UploadError; on any failure the file is removed."""
     from .people import plan_limits
     stored, mime, size = files.save(upload, store.family_id)
-    keep = False
+    keep, report_id = False, None
     try:
         with store.tx():
             if store.use_form(key):
                 used = store.one("SELECT COALESCE(SUM(size_bytes), 0) AS n FROM reports WHERE family_id=:fid")["n"]
                 if used + size > plan_limits(store)["storage_mb"] * 1024 * 1024:
                     raise files.UploadError("report.error.storage", 409)
-                store.insert("reports", person_id=person_id, visit_id=visit_id, title=title,
+                report_id = store.insert("reports", person_id=person_id, visit_id=visit_id, title=title,
                              report_date=report_date, kind=kind, stored_name=stored, mime=mime,
                              size_bytes=size, uploaded_by=by, created_at=clock.now())
                 if after:
@@ -41,6 +42,7 @@ def store_upload(store, upload, *, person_id: int, title: str, report_date: str,
     finally:
         if not keep:
             files.remove(current_app.config["DATA_DIR"], store.family_id, stored)
+    return report_id
 
 
 def read_details(form: Form) -> dict:
@@ -66,15 +68,24 @@ def index(person_id):
 def new(person_id):
     person = g.store.get("persons", person_id)
     values, errors, status = {"report_date": clock.today().isoformat()}, {}, 200
+    for_slip = request.values.get("for") == "slip"  # on the way to having a prescription read
+    if for_slip:
+        values.update(kind="prescription", title=t("report.kind.prescription"))
     if request.method == "POST":
         values = request.form
         form = Form(request.form)
         details = read_details(form)
         if not form.errors:
             try:
-                store_upload(g.store, request.files.get("file"), person_id=person_id, by=g.user["display_name"],
-                             key=form_key(request.form), **details)
-                return saved("flash.report_saved", "reports.index", person_id=person_id)
+                report_id = store_upload(g.store, request.files.get("file"), person_id=person_id,
+                                         by=g.user["display_name"], key=form_key(request.form), **details)
+                report = g.store.find("reports", report_id) if for_slip and report_id else None
+                from .slip import can_read  # here: slip leads back to this module through wrapup
+                if report and can_read(report):
+                    return go("slip.check", report_id=report_id)
+                message = ("flash.slip_pdf" if report and report["mime"] == "application/pdf"
+                           else "flash.report_saved")
+                return saved(message, "reports.index", person_id=person_id)
             except files.UploadError as error:
                 errors, status = {"file": t(error.key)}, error.status
         else:
@@ -82,7 +93,7 @@ def new(person_id):
             if request.files.get("file") and request.files["file"].filename:
                 errors.setdefault("file", t("report.error.choose_again"))
     return page("report_form.html", status, person=person, report=None, values=values, errors=errors,
-                kinds=KINDS, form_key=new_form_key(), today=clock.today().isoformat())
+                kinds=KINDS, form_key=new_form_key(), today=clock.today().isoformat(), for_slip=for_slip)
 
 
 @bp.route("/reports/<int:report_id>/edit", methods=["GET", "POST"])

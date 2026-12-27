@@ -18,6 +18,7 @@
     {{ m.csrf() }}{{ m.version(base) }}
     {% for report in reports %}
     <label class="tick"><input type="checkbox" name="report" value="{{ report['id'] }}"{% if report['id'] in chosen_ids %} checked{% endif %}> <span>{{ report['title'] }} <span class="sub">{{ report['report_date']|day }}</span></span></label>
+    {{ m.slip_link(report) }}
     {% endfor %}
     <button class="btn btn-second small" type="submit">{{ t('visit.save_reports') }}</button>
   </form>

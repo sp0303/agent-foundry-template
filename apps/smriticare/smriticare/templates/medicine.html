@@ -53,7 +53,7 @@
   <ul class="items">
     {% for row in history %}
     <li><p><b>{{ row['verb'] }}</b> {{ row['what']|keep_doses }}{% if row['date'] %}, {{ row['date'] }}{% endif %}</p>
-      <p class="sub">{% if row['note'] %}{{ row['note'] }}. {% endif %}{{ t('medicine.recorded_by', name=row['by']) }}</p></li>
+      <p class="sub">{% if row['note'] %}{{ row['note'] }}. {% endif %}{{ t('medicine.recorded_by', name=row['by']) }}{% if row['photo'] %}, {{ t('medicine.from_photo') }}{% endif %}</p></li>
     {% endfor %}
   </ul>
 </section>

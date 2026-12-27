@@ -72,9 +72,18 @@ def make_app(tmp_path, now, monkeypatch):
     return build
 
 
+# The made-up adapter, on your own computer: for every test that reads a slip.
+FAKE = {"AI_PROVIDER": "fake", "PUBLIC_URL": "http://localhost"}
+
+
 @pytest.fixture
 def app(make_app):
     return make_app()
+
+
+@pytest.fixture
+def ai_app(make_app):
+    return make_app(**FAKE)
 
 
 class Browser:
@@ -197,6 +206,16 @@ class Browser:
             "title": title, "report_date": date or "2027-01-01", "kind": kind, "form_key": os.urandom(16).hex(),
             "file": (io.BytesIO(content), "report.pdf"), **fields},
             status=status, content_type="multipart/form-data")
+
+    def opt_in(self):
+        self.ok("/family/ai", {"agreed": "1"})
+
+    def upload_slip(self, person, content=JPG, title="Prescription slip", date=None, **fields):
+        self.upload(person, content=content, title=title, date=date, kind="prescription", **fields)
+        return self.value("SELECT MAX(id) FROM reports")
+
+    def read_slip(self, report):
+        return self.ok(f"/reports/{report}/read")
 
     def add_question(self, person, question="Why are the feet swelling?"):
         self.ok(f"/people/{person}/questions", {"text": question, "form_key": os.urandom(16).hex()})

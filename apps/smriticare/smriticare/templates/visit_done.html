@@ -8,7 +8,7 @@
 <section class="slip" aria-labelledby="photos">
   <h2 id="photos">{{ t('wrap.photos') }}</h2>
   {% if summary['photos'] %}
-  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a></li>{% endfor %}</ul>
+  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a>{{ m.slip_link(photo) }}</li>{% endfor %}</ul>
   {% else %}<p class="sub">{{ t('wrap.no_photo') }}</p>{% endif %}
 </section>
 <a class="btn btn-main" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('wrap.add_details') }}</a>

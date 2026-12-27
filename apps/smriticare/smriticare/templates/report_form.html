@@ -12,9 +12,10 @@
     {{ m.csrf() }}{% if report %}{{ m.version(base) }}{% endif %}
     {% if not report %}
     <input type="hidden" name="form_key" value="{{ form_key }}">
+    {% if for_slip %}<input type="hidden" name="for" value="slip">{% endif %}
     <div class="field{% if errors.get('file') %} has-error{% endif %}">
       <label for="f-file">{{ t('report.file') }}</label>
-      {{ m.hints('file', errors, t('report.file_hint')) }}
+      {{ m.hints('file', errors, t('report.file_hint_slip') if for_slip else t('report.file_hint')) }}
       <input id="f-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf" required>
     </div>
     {% endif %}
@@ -33,6 +34,7 @@
   </form>
 </div>
 {% if report %}
+{{ m.slip_link(report) }}
 <details>
   <summary class="quiet">{{ t('report.delete') }}</summary>
   <div class="slip">

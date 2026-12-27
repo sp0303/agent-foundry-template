@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('slip.read_title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('reports.index', person_id=person['id']), t('report.back')) }}{% endblock %}
+{% block content %}
+<h1>{{ t('slip.read_title') }}</h1>
+<p class="sub">{{ person['name'] }}, {{ report['title'] }}, {{ report['report_date']|day }}</p>
+{% set type_url = url_for('wrapup.index', visit_id=visit['id'], open='medicines', _anchor='medicines') if visit else url_for('medicines.new', person_id=person['id']) %}
+{% if result %}
+<div class="notice notice-problem summary" role="alert" tabindex="-1">
+  <p>{{ t('slip.result.' ~ result, n=daily) }}</p>
+  {% if used %}<p>{{ t('slip.used') }}</p>{% endif %}
+</div>
+{% endif %}
+{% include "slip_photo.html" %}
+<div class="slip">
+  {% if running %}
+  <p class="notice" role="status">{{ t('slip.running') }}</p>
+  <a class="btn btn-main" href="{{ url_for('slip.check', report_id=report['id']) }}">{{ t('slip.check_again') }}</a>
+  {% elif retry %}
+  {% if not result %}<p>{{ t('slip.warning', company=notice['company'], timeout=timeout) }}</p>{% endif %}
+  <form method="post" action="{{ url_for('slip.read', report_id=report['id']) }}" data-reading="{{ t('slip.reading') }}">
+    {{ m.csrf() }}
+    <button class="btn btn-main" type="submit">{{ t('slip.try_again') if result else t('slip.read_button') }}</button>
+    <p class="notice" role="status" tabindex="-1" hidden data-still="{{ t('slip.still_note', timeout=timeout) }}">{{ t('slip.reading_note', timeout=timeout) }}</p>
+  </form>
+  {% endif %}
+  <p><a class="quiet" href="{{ type_url }}">{{ t('slip.type') if result else t('slip.type_instead') }}</a></p>
+</div>
+{% endblock %}

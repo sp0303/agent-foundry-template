@@ -4,7 +4,7 @@ import secrets
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from . import db
+from . import db, slip
 from .brief import brief_text
 from .sample import sample_brief
 from .web import page
@@ -48,7 +48,8 @@ def sample():
 def privacy():
     config = current_app.config
     return page("privacy.html", operator=config["OPERATOR_NAME"], contact=config["OPERATOR_CONTACT"],
-                country=config["OPERATOR_COUNTRY"], backup_days=config["BACKUP_DAYS"] + 1)
+                country=config["OPERATOR_COUNTRY"], backup_days=config["BACKUP_DAYS"] + 1,
+                ai=config["AI_NOTICE"] if slip.available() else None)
 
 
 @bp.get("/goodbye")

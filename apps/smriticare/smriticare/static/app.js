@@ -127,6 +127,53 @@
     window.addEventListener('pageshow', function () { button.disabled = false; });
   });
 
+  /* Reading a slip: say so at once, and after ten seconds that it is still going. */
+  all('form[data-reading]').forEach(function (form) {
+    var button = form.querySelector('button[type=submit]');
+    var note = form.querySelector('[data-still]');
+    var label = button.textContent;
+    var first = note.textContent;
+    var timer;
+    form.addEventListener('submit', function () {
+      button.disabled = true;
+      button.textContent = form.getAttribute('data-reading');
+      note.hidden = false;
+      note.focus();
+      timer = window.setTimeout(function () { note.textContent = note.getAttribute('data-still'); }, 10000);
+    });
+    window.addEventListener('pageshow', function () {
+      window.clearTimeout(timer);
+      button.disabled = false;
+      button.textContent = label;
+      note.textContent = first;
+      note.hidden = true;
+    });
+  });
+
+  /* The confirm screen: one press of Save, a bigger photo, and no tick without a name. */
+  all('form[data-once]').forEach(function (form) {
+    var button = form.querySelector('button[type=submit]');
+    form.addEventListener('submit', function () {
+      window.setTimeout(function () { button.disabled = true; }, 0);
+    });
+    window.addEventListener('pageshow', function () { button.disabled = false; });
+  });
+  all('[data-zoom]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var bigger = button.closest('.slip-photo').classList.toggle('bigger');
+      button.setAttribute('aria-pressed', String(bigger));
+    });
+  });
+  all('[data-needs]').forEach(function (box) {
+    var name = document.getElementById(box.getAttribute('data-needs'));
+    function update() {
+      box.disabled = !name.value.trim();
+      if (box.disabled) { box.checked = false; }
+    }
+    name.addEventListener('input', update);
+    update();
+  });
+
   /* A known doctor hides the new-name box and fills specialty and place. */
   all('[data-doctor]').forEach(function (select) {
     var box = document.querySelector('[data-new-doctor]');

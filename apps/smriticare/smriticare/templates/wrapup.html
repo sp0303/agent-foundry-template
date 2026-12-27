@@ -79,7 +79,7 @@
   <form method="post" action="{{ action }}/medicines" novalidate{% if asking %} class="asking"{% endif %}>
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
     <fieldset class="field{% if errors.get('changed_any') %} has-error{% endif %}" id="f-changed_any">
-      <legend>{{ t('wrap.did_change') }}</legend>
+      <legend>{{ t('wrap.did_change_after_slip') if slip_saved else t('wrap.did_change') }}</legend>
       {{ m.hints('changed_any', errors, none) }}
       <label class="tick"><input type="radio" name="changed_any" value="no"{% if values.get('changed_any') == 'no' %} checked{% endif %} required> <span>{{ t('wrap.no_changes') }}</span></label>
       <label class="tick"><input type="radio" name="changed_any" value="yes"{% if values.get('changed_any') == 'yes' %} checked{% endif %}> <span>{{ t('common.yes') }}</span></label>

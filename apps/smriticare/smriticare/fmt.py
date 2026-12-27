@@ -76,7 +76,7 @@ def keep_doses(text) -> Markup:
 
 # Hidden fields and choices: not something a person typed.
 NOT_TYPED = re.compile(r"(^|-)(csrf|page|base|form_key|seen|asked|offered|action|dup|doctor|report|merge|same_doctor|"
-                       r"changed_any|back)$|^replace-")
+                       r"changed_any|back|draft|tick|choice|why|for|seen-[0-9]+)$|^replace-|^fu-as$")
 
 
 def typed_words(form, prefix: str = "") -> list:

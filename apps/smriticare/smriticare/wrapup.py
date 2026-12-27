@@ -65,7 +65,9 @@ def _show(visit, status: int = 200, errors=None, values=None, open_part=None, sa
         said_by=versions.editor(g.store, "visits", visit["id"]) if said_conflict is not None else None,
         said_seen=said_hash(visit["doctor_said"]), said_conflict=said_conflict,
         future=visit["visit_date"] > clock.today().isoformat(), members=member_names(),
-        form_key=new_form_key(), next_saved=request.args.get("saved") == "next")
+        form_key=new_form_key(), next_saved=request.args.get("saved") == "next",
+        slip_saved=g.store.one("SELECT 1 FROM medicine_events WHERE family_id=:fid AND visit_id=:v "
+                               "AND source='photo' LIMIT 1", {"v": visit["id"]}))
 
 
 @bp.get("/visits/<int:visit_id>/wrap-up")

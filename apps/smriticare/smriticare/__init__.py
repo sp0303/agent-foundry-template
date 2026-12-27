@@ -102,10 +102,10 @@ def _set_up_logging() -> None:
 
 def _register(app: Flask) -> None:
     from . import (brief, cli, doctors, family, follow_ups, home, medicines, people, public, questions,
-                   reports, start, visits, wrapup)
+                   reports, slip, start, visits, wrapup)
 
     for module in (public, auth, home, start, people, medicines, reports, questions, doctors, visits,
-                   wrapup, follow_ups, family):
+                   wrapup, follow_ups, family, slip):
         app.register_blueprint(module.bp)
     app.add_url_rule("/healthz", "healthz", public.healthz)
     cli.register(app)
@@ -113,7 +113,8 @@ def _register(app: Flask) -> None:
     app.jinja_env.globals.update(t=t, typed_words=fmt.typed_words, app_name=APP_NAME, csrf_token=auth.csrf_token,
                                  form_key=new_form_key, pop_flash=auth.pop_flash,
                                  who_line=brief.who_line, since_line=brief.since_line,
-                                 dose_cells=medicines.dose_cells)
+                                 dose_cells=medicines.dose_cells, slip_words=slip.link_for,
+                                 slip_offer=slip.offer_for, ai_state=slip.family_state)
     app.jinja_env.filters.update(day=fmt.day, time_of_day=fmt.time_of_day, moment=fmt.moment,
                                  milli=fmt.milli, dose=fmt.dose, file_size=fmt.file_size,
                                  keep_doses=fmt.keep_doses)

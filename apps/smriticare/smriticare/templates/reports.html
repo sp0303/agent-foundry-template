@@ -16,6 +16,7 @@
     <a class="btn btn-second small" href="{{ url_for('reports.file', report_id=report['id'], download=1) }}">{{ t('report.download') }}</a>
   </div>
   <p><a class="quiet" href="{{ url_for('reports.edit', report_id=report['id']) }}">{{ t('report.edit_link') }}</a></p>
+  {{ m.slip_link(report) }}
 </article>
 {% endfor %}
 {% endblock %}

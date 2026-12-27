@@ -1,0 +1,9 @@
+<div class="slip-photo" id="photo">
+  <div class="photo-box" tabindex="0" role="region" aria-label="{{ t('slip.photo') }}">
+    <img src="{{ url_for('reports.file', report_id=report['id']) }}" alt="{{ t('slip.photo') }}">
+  </div>
+  <p class="photo-tools">
+    <button class="btn btn-quiet small js-only" type="button" data-zoom aria-pressed="false">{{ t('slip.bigger') }}</button>
+    <a class="quiet" href="{{ url_for('reports.file', report_id=report['id']) }}" target="_blank" rel="noopener">{{ t('slip.full_size') }}</a>
+  </p>
+</div>
