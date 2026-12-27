@@ -78,7 +78,8 @@ def create_app(config=None):
         t=t, tn=tn, app_name=brand.NAME, csrf_token=auth.csrf_token, rupees=money.fmt,
         money_field=money.field, date_text=views.date_text, day_of=views.day_of,
         moment=views.moment, phone_display=forms.phone_display, days_ago=views.days_ago,
-        days_left=views.days_left, year_needed=views.year_needed, take_flash=auth.take_flash)
+        days_left=views.days_left, year_needed=views.year_needed, step=views.step,
+        take_flash=auth.take_flash)
 
     from . import client, clients, extras, home, projects, public, settings
     for module in (public, client, home, clients, projects, extras, settings):

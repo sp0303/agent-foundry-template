@@ -38,3 +38,18 @@ def days_ago(at):
 
 def days_left(day):
     return (date.fromisoformat(day) - clock.today()).days
+
+
+def step(paise):
+    """Block height class ('step-0' to 'step-5') from integer paise or None."""
+    if not paise or paise <= 0:
+        return "step-0"
+    if paise < 20_000 * 100:
+        return "step-1"
+    if paise < 100_000 * 100:
+        return "step-2"
+    if paise < 500_000 * 100:
+        return "step-3"
+    if paise < 2_500_000 * 100:
+        return "step-4"
+    return "step-5"

@@ -4,19 +4,17 @@
 {% set here = request.blueprint %}
 {% block bar %}
 <header class="bar">
-  <div class="bar-in">
-    <a class="wordmark" href="{{ url_for('home.index') }}">{{ app_name }}</a>
-    <nav aria-label="{{ t('nav.label') }}">
-      <a href="{{ url_for('home.index') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ t('nav.home') }}</a>
-      <a href="{{ url_for('clients.index') }}"{% if here in ('clients', 'projects') %} aria-current="page"{% endif %}>{{ t('nav.clients') }}</a>
-      <a href="{{ url_for('settings.index') }}"{% if here == 'settings' %} aria-current="page"{% endif %}>{{ t('nav.settings') }}</a>
-    </nav>
+  <div class="bar-in"><a class="wordmark" href="{{ url_for('home.index') }}">{{ app_name }}</a></div>
+  <nav class="menu" aria-label="{{ t('nav.label') }}">
+    <a href="{{ url_for('home.index') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ m.icon('house') }}<span>{{ t('nav.home') }}</span></a>
+    <a href="{{ url_for('clients.index') }}"{% if here in ('clients', 'projects') %} aria-current="page"{% endif %}>{{ m.icon('users') }}<span>{{ t('nav.clients') }}</span></a>
+    <a href="{{ url_for('settings.index') }}"{% if here == 'settings' %} aria-current="page"{% endif %}>{{ m.icon('settings') }}<span>{{ t('nav.settings') }}</span></a>
     {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit', 'clients.new', 'clients.edit',
                                    'clients.project_new', 'projects.edit', 'settings.password', 'settings.delete') %}
     {# On the send screen and the statement it would sit over the page's own action. #}
-    <a class="btn btn--primary new-extra{% if request.endpoint in ('extras.share', 'projects.statement') %} new-extra--wide{% endif %}" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ t('nav.new_extra') }}</a>
+    <a class="new-extra{% if request.endpoint in ('extras.share', 'projects.statement') %} new-extra--wide{% endif %}" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ m.icon('plus') }}<span>{{ t('nav.new_extra') }}</span></a>
     {% endif %}
-  </div>
+  </nav>
 </header>
 {% endblock %}
 {% block content %}
