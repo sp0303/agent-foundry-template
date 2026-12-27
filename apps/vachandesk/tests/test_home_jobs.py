@@ -541,3 +541,201 @@ def test_zero_more_if_yes_shows_no_sentence(owner, monkeypatch):
     [job] = ctx["jobs"]
     assert job["more_if_yes_paise"] == 0
     assert "more if they say yes" not in owner.text("/")
+
+
+# ---- review fixes: quiet, expiring_soon, rendered checks, low polish -------
+
+def parse_paise(amount_text):
+    """Parse an exact rupee string like '₹1,234.50' or '-₹1,000' into integer paise."""
+    match = re.fullmatch(r"(-?)₹([\d,]+)(?:\.(\d{2}))?", amount_text.strip())
+    assert match is not None, f"unexpected money text: {amount_text!r}"
+    sign = -1 if match.group(1) else 1
+    rupees = int(match.group(2).replace(",", ""))
+    paise = int(match.group(3) or "0")
+    return sign * (rupees * 100 + paise)
+
+
+def rendered_waiting_total(html):
+    match = re.search(
+        r'<div class="facts">.*?<p><b>([^<]+)</b><span>[^<]*waiting for a yes',
+        html,
+        re.S,
+    )
+    assert match is not None, "waiting total not found in .facts"
+    return match.group(1)
+
+
+def job_card(html, title):
+    body = html.split('<div class="home-below">', 1)[0]
+    for part in body.split('<li class="job">')[1:]:
+        if f">{title}</a></h3>" in part:
+            return part
+    raise AssertionError(f"job card not found: {title}")
+
+
+def test_clipped_unbilled_project_not_filed_under_nothing_to_do(owner, monkeypatch):
+    p_old = owner.project(title="Older small", price="50000")
+    for n in range(20):
+        owner.noted(p_old, title=f"Small {n}", price="10", agreed_on="2026-06-19")
+
+    p_big = owner.project(title="Big approved", price="50000")
+    approve_extra(owner, p_big, title="Big extra", price="90000")
+
+    ctx = home_context(owner, monkeypatch)
+    assert p_big not in [p["id"] for p in ctx["quiet"]]
+
+    html = owner.get("/").get_data(as_text=True)
+    quiet_section = re.search(r'<section aria-labelledby="quiet-head">.*?</section>', html, re.S)
+    assert quiet_section is None or "Big approved" not in quiet_section.group(0)
+    assert 'href="/?show=owed#unbilled"' in html
+    assert "Show all 21" in html
+
+    shown_all = owner.text("/?show=owed")
+    assert "Big approved" in shown_all
+    assert "Big extra" in shown_all
+
+
+def test_expiring_soon_reads_full_waiting_list(owner):
+    # Fake clock starts on 2026-06-20 10:00 IST.
+    p = owner.project(title="Expiring clip", price="50000")
+    for n in range(20):
+        owner.extra(p, title=f"Later {n}", price="100", valid_until="2026-06-27")
+
+    owner.extra(p, title="Expiring today", price="70000", valid_until="2026-06-20")
+    owner.extra(p, title="Expiring tomorrow", price="15000", valid_until="2026-06-21")
+    owner.extra(p, title="Expiring day after", price="25000", valid_until="2026-06-22")
+
+    html = owner.get("/").get_data(as_text=True)
+    soon = re.search(r'<section id="expiring" aria-labelledby="soon-head">.*?</section>', html, re.S)
+    assert soon is not None
+    section = soon.group(0)
+    assert "Expiring today" in section
+    assert "₹70,000" in section
+    assert "Expiring tomorrow" in section
+    assert "₹15,000" in section
+    assert section.index("Expiring today") < section.index("Expiring tomorrow")
+    assert "Expiring day after" not in section
+    assert "Show all" not in section
+
+
+def test_rendered_waiting_total_exact_paise(owner):
+    p1 = owner.project(title="Wait one", price="50000")
+    note = owner.noted(p1, title="Logo tweak", price="2000")
+    ask = int(owner.ok(owner.post(f"/items/{note}/confirm")).location.rsplit("/", 1)[1])
+    owner.ok(owner.post(f"/items/{ask}/edit", {
+        "title": "Logo tweak", "price": "2500.50", "extra_days": "0",
+        "valid_until": "2026-06-27", "do": "send"}))
+    owner.extra(p1, title="Open paise", price="1234.25", valid_until="2026-06-27")
+    owner.extra(p1, title="Free open", price="3000", no_charge="1", valid_until="2026-06-27")
+
+    p2 = owner.project(title="Wait two", price="50000")
+    owner.extra(p2, title="Another paise", price="400.10", valid_until="2026-06-27")
+
+    html = owner.get("/").get_data(as_text=True)
+    # 500.50 (confirmation delta) + 1234.25 + 400.10 = 2134.85
+    assert rendered_waiting_total(html) == "₹2,134.85"
+
+
+def test_rendered_fold_sums_match_sum_of_rows(owner, fake_clock):
+    p = owner.project(title="Fold sums", price="50000")
+    owner.extra(p, title="W1", price="100.10", valid_until="2026-06-22")
+    owner.extra(p, title="W2", price="200.20", valid_until="2026-06-23")
+    owner.extra(p, title="W3", price="300.35", valid_until="2026-06-24")
+    approve_extra(owner, p, title="T1", price="1000.00")
+    approve_extra(owner, p, title="T2", price="250.50")
+    approve_extra(owner, p, title="T3", price="149.75")
+    for idx, amt in enumerate(("50.25", "75.50", "100.75")):
+        fake_clock.forward(seconds=10)
+        bid = approve_extra(owner, p, title=f"B{idx + 1}", price=amt)
+        owner.ok(owner.post(f"/items/{bid}/billed"))
+
+    html = owner.get("/").get_data(as_text=True)
+    folds = re.findall(
+        r'<li class="block [^"]*block--fold">\s*<details[^>]*>\s*'
+        r'<summary[^>]*>.*?<b class="money[^"]*">([^<]+)</b>.*?</summary>\s*'
+        r'<ul class="fold-rows">(.*?)</ul>\s*</details>\s*</li>',
+        html,
+        re.S,
+    )
+    assert len(folds) == 3
+    printed_sums = []
+    for summary_amount, rows_html in folds:
+        row_amounts = [parse_paise(x) for x in re.findall(r'<b class="money[^"]*">([^<]+)</b>', rows_html)]
+        assert len(row_amounts) >= 2
+        fold_sum = parse_paise(summary_amount)
+        assert fold_sum == sum(row_amounts)
+        printed_sums.append(fold_sum)
+    assert printed_sums == [20020 + 30035, 25050 + 14975, 5025 + 7550 + 10075]
+
+
+def test_rendered_more_if_yes_clamped_at_zero(owner):
+    p_down = owner.project(title="Lower confirm", price="50000")
+    note = owner.noted(p_down, title="Logo tweak", price="2000")
+    ask = int(owner.ok(owner.post(f"/items/{note}/confirm")).location.rsplit("/", 1)[1])
+    owner.ok(owner.post(f"/items/{ask}/edit", {
+        "title": "Logo tweak", "price": "1000", "extra_days": "0",
+        "valid_until": "2026-06-27", "do": "send"}))
+
+    html_single = owner.get("/").get_data(as_text=True)
+    assert rendered_waiting_total(html_single) == "₹0"
+    assert "more if they say yes" not in html_single
+
+    p_other = owner.project(title="Positive wait", price="50000")
+    owner.extra(p_other, title="Fresh extra", price="5000", valid_until="2026-06-27")
+
+    html_both = owner.get("/").get_data(as_text=True)
+    assert rendered_waiting_total(html_both) == "₹5,000"
+    assert "more if they say yes" not in job_card(html_both, "Lower confirm")
+    assert "₹5,000 more if they say yes" in job_card(html_both, "Positive wait")
+
+
+def test_across_link_only_when_unbilled_target_exists(owner, monkeypatch):
+    p = owner.project(title="Across test", price="50000")
+    approve_extra(owner, p, title="First", price="1000")
+
+    html_short = owner.get("/").get_data(as_text=True)
+    assert 'id="unbilled"' not in html_short
+    assert 'href="#unbilled"' not in html_short
+    assert "across 1 extra" in owner.text("/")
+
+    monkeypatch.setattr(home, "SHORT", 1)
+    approve_extra(owner, p, title="Second", price="2000")
+
+    html_clipped = owner.get("/").get_data(as_text=True)
+    assert 'id="unbilled"' in html_clipped
+    assert '<a href="#unbilled">across 2 extras</a>' in html_clipped
+
+
+def test_clipped_tower_shows_notice_and_show_all_links(owner, monkeypatch):
+    monkeypatch.setattr(home, "SHORT", 2)
+    p = owner.project(title="Clipped tower", price="50000")
+    for n in range(3):
+        owner.extra(p, title=f"W{n}", price="100", valid_until=f"2026-06-2{2 + n}")
+        owner.noted(p, title=f"N{n}", price="50")
+
+    html = owner.get("/").get_data(as_text=True)
+    card = job_card(html, "Clipped tower")
+    assert "Not every extra is shown here." in card
+    assert 'href="/?show=waiting#waiting"' in card
+    assert 'href="/?show=owed#unbilled"' in card
+
+    monkeypatch.setattr(home, "SHORT", 20)
+    unclipped_card = job_card(owner.get("/").get_data(as_text=True), "Clipped tower")
+    assert "Not every extra is shown here." not in unclipped_card
+
+
+def test_overbilled_warning_headed_check_these_bills(owner):
+    p = owner.project(title="Check bills", price="50000")
+    note = owner.noted(p, title="Overbilled item", price="3000")
+    owner.ok(owner.post(f"/items/{note}/billed"))
+    ask = int(owner.ok(owner.post(f"/items/{note}/confirm")).location.rsplit("/", 1)[1])
+    owner.ok(owner.post(f"/items/{ask}/edit", {
+        "title": "Overbilled item", "price": "2000", "extra_days": "0",
+        "valid_until": "2026-06-27", "do": "send"}))
+    visit(owner, ask).approve()
+
+    html = owner.get("/").get_data(as_text=True)
+    heading = re.search(r'<h2 id="over-head">.*?</h2>', html, re.S)
+    assert heading is not None
+    assert "Check these bills" in heading.group(0)
+    assert ">Billed</h2>" not in heading.group(0)

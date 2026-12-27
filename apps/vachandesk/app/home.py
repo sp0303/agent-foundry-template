@@ -487,10 +487,18 @@ def index():
     waiting.sort(key=lambda e: (e["item"]["sent_at"], e["item"]["id"]))
     closed.sort(key=lambda e: e["ended"], reverse=True)
     asked = [{**q, **open_ids[q["item_id"]]} for q in questions if q["item_id"] in open_ids]
+    expiring_soon = []
+    for entry in waiting:
+        valid_until = entry["item"]["valid_until"]
+        left = views.days_left(valid_until) if valid_until else None
+        if left is not None and left <= 1:
+            entry["days_left"] = left
+            expiring_soon.append(entry)
+    expiring_soon.sort(key=lambda e: (e["item"]["valid_until"], e["item"]["id"]))
     totals = [p for p in data["projects"] if p["figures"]["counted_ids"]]
     totals.sort(key=lambda p: p["figures"]["total"] - p["agreed_paise"], reverse=True)
     lists = {"questions": asked, "owed": owed, "over": over, "resend": resend,
-             "waiting": waiting, "closed": closed}
+             "waiting": waiting, "expiring": expiring_soon, "closed": closed}
     shown, pager = clip(lists)
     shown_waiting_ids = set()
     for entry in shown["waiting"]:
@@ -501,8 +509,14 @@ def index():
             _attach_nudge(q, g.workspace)
 
     jobs = build_jobs(data, shown, pager, records, billing_ids, waiting)
-    active_ids = {job["id"] for job in jobs}
-    quiet = [p for p in totals if p["id"] not in active_ids][:5]
+    item_of = {i["id"]: i for i in data["items"]}
+    full_active_ids = (
+        {item_of[r["id"]]["project_id"] for r in owed}
+        | {e["project"]["id"] for e in waiting}
+        | {q["project"]["id"] for q in asked}
+        | {e["project"]["id"] for e in resend}
+    )
+    quiet = [p for p in totals if p["id"] not in full_active_ids][:5]
 
     open_by_project = {}
     for entry in waiting:
@@ -510,12 +524,6 @@ def index():
     waiting_total = sum(more_if_yes_paise(p, open_by_project.get(p["id"], []))
                         for p in data["projects"])
 
-    expiring_soon = []
-    for entry in shown["waiting"]:
-        left = views.days_left(entry["item"]["valid_until"]) if entry["item"]["valid_until"] else None
-        if left is not None and left <= 1:
-            entry["days_left"] = left
-            expiring_soon.append(entry)
     free_waiting = [e for e in shown["waiting"] if e["item"]["no_charge"]]
 
     return render_template(
