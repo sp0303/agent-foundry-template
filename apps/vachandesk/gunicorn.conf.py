@@ -8,6 +8,7 @@ bind = _cfg["BIND"]
 workers = _cfg["WEB_WORKERS"]
 threads = _cfg["WEB_THREADS"]
 worker_class = "gthread"
+graceful_timeout = 60  # so a restart lets an AI call finish
 umask = 0o077
 accesslog = None  # it would hold client link paths; the app logs route patterns itself
 # gunicorn keeps a thread on a connection for as long as it lasts, so it must sit behind a proxy

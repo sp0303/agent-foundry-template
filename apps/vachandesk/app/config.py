@@ -1,7 +1,9 @@
 """Settings from the environment, checked once at start-up."""
+import ipaddress
 import json
 import os
 import re
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -19,7 +21,19 @@ DEFAULTS = {
     "OPERATOR_NAME": "",
     "OPERATOR_CONTACT": "",
     "BACKUP_DAYS": "7",
+    "AI_PROVIDER": "",
+    "AI_MODEL": "",
+    "AI_API_KEY": "",
+    "AI_COMPANY": "",
+    "AI_COUNTRY": "",
+    "AI_RETENTION": "",
+    "AI_WORKSPACE_DAILY": "10",
+    "AI_MONTHLY_BUDGET_INR": "500",
+    "AI_MAX_COST_INR": "5",
+    "AI_TIMEOUT_S": "40",
 }
+AI_PROVIDERS = ("anthropic", "fake")
+AI_REQUIRED = ("AI_MODEL", "AI_API_KEY", "AI_COMPANY", "AI_COUNTRY", "AI_RETENTION")
 
 # Not an environment variable: only create_app(config) can change it (tests use a cheap hash).
 INTERNAL = {"PASSWORD_HASH_METHOD": "scrypt:32768:8:3"}
@@ -70,6 +84,65 @@ def _plans(text):
     return plans
 
 
+def is_loopback(host):
+    """A name or address that means this computer only."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host or "").is_loopback
+    except ValueError:
+        return False
+
+
+def _money(raw, name):
+    try:
+        value = Decimal(str(raw[name]).strip())
+    except InvalidOperation:
+        value = None
+    if value is None or not value.is_finite() or not 0 < value <= 10 ** 9:
+        _bad(name, "must be an amount above zero")
+    return value
+
+
+def _ai(raw, url, cfg):
+    """The AI_* settings. AI_ON is true only when everything it needs is there. A message never
+    repeats a value, so it cannot print the key."""
+    provider = str(raw["AI_PROVIDER"]).strip()
+    off = {"AI_PROVIDER": provider, "AI_ON": False, "AI_MISSING": []}
+    if not provider:
+        return off
+    if provider not in AI_PROVIDERS:
+        _bad("AI_PROVIDER", "must be empty, anthropic or fake")
+    values = {name: str(raw[name]).strip() for name in AI_REQUIRED}
+    if values["AI_MODEL"] and not re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", values["AI_MODEL"]):
+        _bad("AI_MODEL", "must be a model name: letters, digits, . _ : -")
+    if values["AI_API_KEY"] and not re.fullmatch(r"[!-~]{1,500}", values["AI_API_KEY"]):
+        _bad("AI_API_KEY", "must be printable characters with no spaces")
+    for name, limit in (("AI_COMPANY", 80), ("AI_COUNTRY", 80), ("AI_RETENTION", 300)):
+        if len(values[name]) > limit or not (values[name] + "x").isprintable():
+            _bad(name, f"must be one line of at most {limit} characters")
+    if provider == "fake":
+        # It must never run where a real person could take its made-up drafts for real ones.
+        bind_host = str(raw["BIND"]).rpartition(":")[0].strip("[]")
+        if url.scheme != "http" or not is_loopback(url.hostname):
+            _bad("AI_PROVIDER", "fake needs PUBLIC_URL to be http on localhost, 127.0.0.1 or [::1]")
+        if not is_loopback(bind_host):
+            _bad("AI_PROVIDER", "fake needs BIND to be a loopback address")
+        if cfg["PROXY_HOPS"]:
+            _bad("AI_PROVIDER", "fake needs PROXY_HOPS=0")
+        if values["AI_API_KEY"]:
+            _bad("AI_PROVIDER", "fake needs AI_API_KEY to be empty")
+    monthly = int(_money(raw, "AI_MONTHLY_BUDGET_INR") // _money(raw, "AI_MAX_COST_INR"))
+    if monthly < 1:
+        _bad("AI_MONTHLY_BUDGET_INR", "must pay for at least one paste of AI_MAX_COST_INR")
+    missing = [] if provider == "fake" else [n for n in AI_REQUIRED if not values[n]]
+    if not missing and cfg["WEB_THREADS"] < 4:
+        _bad("WEB_THREADS", "must be at least 4 when AI is on")
+    return {**off, **values, "AI_ON": not missing, "AI_MISSING": missing, "AI_MONTHLY": monthly,
+            "AI_WORKSPACE_DAILY": _int(raw, "AI_WORKSPACE_DAILY", 1, 10000),
+            "AI_TIMEOUT_S": _int(raw, "AI_TIMEOUT_S", 5, 50)}
+
+
 def load(overrides=None, environ=None):
     environ = os.environ if environ is None else environ
     raw = {name: environ.get(name, default) for name, default in DEFAULTS.items()}
@@ -103,4 +176,5 @@ def load(overrides=None, environ=None):
         SIGNUP_CODES=_codes(str(raw["SIGNUP_CODES"])),
         PLANS=_plans(str(raw["PLANS_JSON"])),
     )
+    cfg.update(_ai(raw, url, cfg))
     return cfg

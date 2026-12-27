@@ -67,6 +67,8 @@ def initialise(cfg):
     cleanup(data_dir, cfg["BACKUP_DAYS"])
     if not cfg["OPERATOR_NAME"] or not cfg["OPERATOR_CONTACT"]:
         warnings.append("set OPERATOR_NAME and OPERATOR_CONTACT; the privacy page needs them")
+    if cfg["AI_MISSING"]:
+        warnings.append("AI drafting stays off until these are set: " + ", ".join(cfg["AI_MISSING"]))
     return warnings
 
 
