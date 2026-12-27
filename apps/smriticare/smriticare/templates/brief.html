@@ -48,8 +48,8 @@
       <p class="sub">{{ since }}</p>
       {% if brief['changes'] %}
       <ul class="changes">
-        {% for change in brief['changes'] %}
-        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|show_doses }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
+        {% for change in brief.get('changes_display', brief['changes']) %}
+        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|keep_doses(break_after_hyphen=true) }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
         {% endfor %}
       </ul>
       {% elif brief['basis'] != 'none' %}
@@ -76,7 +76,7 @@
         {% set is_words = not dose_cells(med['pattern']) %}
         <tr>
           <th scope="row"><span class="name">{{ med['name'] }}</span>{% if med['strength'] %} <span class="strength-inline">{{ med['strength'] }}</span>{% endif %}{% if med['tag'] %} {{ m.tag(t('change.' ~ med['tag'])) }}{% endif %}{% if med['purpose'] %}<span class="for">{{ med['purpose'] }}</span>{% endif %}</th>
-          <td class="dose{{ ' words' if is_words }}">{{ (med|dose_display)|keep_doses }}</td>
+          <td class="dose{{ ' words' if is_words }}">{{ (med|dose_display)|keep_doses(break_after_hyphen=true) }}</td>
           {% if has_by %}<td class="by">{{ med['prescriber'] or '' }}</td>{% endif %}
         </tr>
         {% endfor %}

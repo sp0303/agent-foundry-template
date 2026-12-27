@@ -126,7 +126,7 @@
   {% endfor %}
 </span>
 {% else %}
-{% if medicine|dose %}<span class="dose">{{ (medicine|dose_display)|keep_doses }}</span>
+{% if medicine|dose %}<span class="dose">{{ (medicine|dose_display)|keep_doses(break_after_hyphen=true) }}</span>
 {% else %}<span class="tag tag-soon">{{ t('dose.none_recorded') }}</span>{% endif %}
 {% endif %}
 {% endmacro %}

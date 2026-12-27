@@ -118,7 +118,7 @@ def _register(app: Flask) -> None:
     app.jinja_env.filters.update(day=fmt.day, time_of_day=fmt.time_of_day, moment=fmt.moment,
                                  milli=fmt.milli, dose=fmt.dose, dose_display=fmt.dose_display,
                                  fraction=fmt.fraction, file_size=fmt.file_size,
-                                 keep_doses=fmt.keep_doses, show_doses=fmt.show_doses)
+                                 keep_doses=fmt.keep_doses)
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
 

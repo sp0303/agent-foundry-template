@@ -52,7 +52,7 @@
   <h2 id="history">{{ t('medicine.history') }}</h2>
   <ul class="items">
     {% for row in history %}
-    <li><p><b>{{ row['verb'] }}</b>{% if row['what'] %} {{ row['what']|show_doses }}{% endif %}{% if row['date'] %}, {{ row['date'] }}{% endif %}</p>
+    <li><p><b>{{ row['verb'] }}</b>{% if row['what'] %} {{ row['what']|keep_doses(break_after_hyphen=true) }}{% endif %}{% if row['date'] %}, {{ row['date'] }}{% endif %}</p>
       <p class="sub">{% if row['note'] %}{% set note = row['note']|trim %}{{ note }}{% if note and note[-1] not in '.!?' %}.{% endif %} {% endif %}{{ t('medicine.recorded_by', name=row['by']) }}{% if row['photo'] %}, {{ t('medicine.from_photo') }}{% endif %}</p></li>
     {% endfor %}
   </ul>

@@ -76,7 +76,7 @@
     <fieldset class="field{% if errors.get(p ~ 'choice') %} has-error{% endif %}" id="f-{{ p }}choice">
       <legend>{{ t('slip.which') }}</legend>
       {{ m.hints(p ~ 'choice', errors, none) }}
-      {% for c in row['candidates'] %}{{ radio(p ~ 'choice', c['id']|string, t('slip.change_this', name=c['name'], words=c['words'])|keep_doses, v) }}{% endfor %}
+      {% for c in row['candidates'] %}{{ radio(p ~ 'choice', c['id']|string, t('slip.change_this', name=c['name'], words=c['words'])|keep_doses(break_after_hyphen=true), v) }}{% endfor %}
       {{ radio(p ~ 'choice', 'new', t('slip.new_too'), v) }}
     </fieldset>
     {% endif %}

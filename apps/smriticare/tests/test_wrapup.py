@@ -197,3 +197,25 @@ def test_reopen_keeps_everything(owner, now):
     owner.ok(f"/visits/{visit}/reopen", status=409)
     assert status(owner, visit) == "planned"
     assert owner.value("SELECT doctor_said FROM visits WHERE id=?", visit) == "Kept."
+
+
+def test_wrapup_change_lines_show_fractions_and_whatsapp_keeps_decimals(owner, now):
+    person = owner.add_person()
+    med = owner.add_medicine(person, "Telmisartan", strength="5-160-12.5 mg", morning="0.5", start_date=now.day(-30))
+    visit = owner.add_visit(person, now.day())
+    owner.wrap(visit, "medicines", {
+        "changed_any": "yes",
+        **row(owner, med, "changed", strength="5-160-12.5 mg", morning="1"),
+        "new-0-name": "Med 01-02-2027", "new-0-strength": "5-160-12.5 mg", "new-0-morning": "0.5",
+    })
+    page = owner.page(f"/visits/{visit}/wrap-up")
+    changes_html = re.search(r'<ul class="changes">(.*?)</ul>', page, re.S)[1]
+    plain_changes = re.sub("<[^>]+>", "", changes_html)
+    assert "Telmisartan 5-160-12.5 mg: ½-0-0 to 1-0-0" in plain_changes
+    assert "Med 01-02-2027 5-160-12.5 mg, ½-0-0" in plain_changes
+    assert "0.5-0-0" not in plain_changes and "12½" not in plain_changes
+
+    message = re.search(r'<textarea id="summary-text"[^>]*>(.*?)</textarea>', page, re.S)[1]
+    assert "Telmisartan 5-160-12.5 mg: 0.5-0-0 to 1-0-0" in message
+    assert "Med 01-02-2027 5-160-12.5 mg, 0.5-0-0" in message
+    assert "½" not in message

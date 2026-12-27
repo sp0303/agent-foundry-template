@@ -39,6 +39,7 @@ def milli(value: int | None) -> str:
 
 
 STATED_UNITS = re.compile(r"[0-9]+(\.[0-9]+)?(-[0-9]+(\.[0-9]+)?){2,3}")  # '1-0-1' says how many
+ANY_PATTERN = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?)+")  # 2+ numeric parts
 FRACTIONS = {"25": "\u00bc", "5": "\u00bd", "75": "\u00be"}
 DECIMAL_NUMBER = re.compile(r"([0-9]*)(?:\.([0-9]+))?")
 
@@ -80,20 +81,44 @@ def dose(values) -> str | None:
     return None
 
 
-def dose_display(values) -> str:
-    """For reading on screen: fractions for numbers, 'Dose not recorded' when nothing is saved."""
+def _can_fraction(part: str) -> bool:
+    match = DECIMAL_NUMBER.fullmatch(part)
+    if not match or not (match[1] or match[2]):
+        return False
+    if not match[2]:
+        return True
+    trimmed = match[2].rstrip("0")
+    return not trimmed or trimmed in FRACTIONS
+
+
+def pattern_display(pattern: str) -> str:
+    """Convert a numeric dose pattern of any number of parts to fractions, whole or not at all."""
+    if not ANY_PATTERN.fullmatch(pattern):
+        return pattern
+    parts = pattern.split("-")
+    if not all(_can_fraction(part) for part in parts):
+        return pattern
+    return "-".join(fraction(part) for part in parts)
+
+
+def dose_screen(values) -> str | None:
+    """The dose formatted with fractions for reading on screen, else None when nothing is saved."""
     keys = values.keys()
     pattern = values["pattern"] if "pattern" in keys else None
     units = values["units_milli"] if "units_milli" in keys else None
     if pattern:
-        shown = ("-".join(fraction(part) for part in pattern.split("-"))
-                 if STATED_UNITS.fullmatch(pattern) else pattern)
+        shown = pattern_display(pattern)
         if units and not STATED_UNITS.fullmatch(pattern):
             return t("dose.with_units", pattern=shown, units=fraction(milli(units)))
         return shown
     if units:
         return t("dose.per_day", units=fraction(milli(units)))
-    return t("dose.none_recorded")
+    return None
+
+
+def dose_display(values) -> str:
+    """For reading on screen: fractions for numbers, 'Dose not recorded' when nothing is saved."""
+    return dose_screen(values) or t("dose.none_recorded")
 
 
 def join_names(items: list) -> str:
@@ -109,31 +134,20 @@ def file_size(size: int) -> str:
 
 
 _DOSE_PART = r"(?:[0-9]+(?:\.[0-9]+|[\u00bc\u00bd\u00be])?|[\u00bc\u00bd\u00be])"
-DOSE_PATTERN = re.compile(rf"(?<![\w.]){_DOSE_PART}(?:-{_DOSE_PART}){{2,3}}(?![\w.]*[0-9])")
+DOSE_PATTERN = re.compile(rf"(?<![\w.]){_DOSE_PART}(?:-{_DOSE_PART}){{2,}}(?![\w.]*[0-9])")
 
 
-def keep_doses(text) -> Markup:
-    """Escape `text` and stop '1-0-1' from breaking at its hyphens: a half-read dose misleads."""
-    return Markup(DOSE_PATTERN.sub(lambda m: f'<span class="nowrap">{m[0]}</span>', str(escape(text))))
+def _wrap_dose(raw: str, break_after_hyphen: bool) -> str:
+    if not break_after_hyphen or len(raw) <= 8:
+        return f'<span class="nowrap">{raw}</span>'
+    joined = "-<wbr>".join(f'<span class="nowrap">{part}</span>' for part in raw.split("-"))
+    return f'<span class="dose-parts">{joined}</span>'
 
 
-def _dose_fractions(pattern: str) -> str:
-    return "-".join(fraction(part) for part in pattern.split("-"))
-
-
-def show_doses(text) -> Markup:
-    """Escape `text`, show DOSE_PATTERN parts as fractions, and wrap doses in nowrap.
-    When two different written patterns would display identically (such as 0.50-0-1 and
-    0.5-0-1), keep those written patterns so a change never reads as X to X."""
-    escaped = str(escape(text))
-    by_shown: dict[str, set[str]] = {}
-    for match in DOSE_PATTERN.finditer(escaped):
-        raw = match[0]
-        by_shown.setdefault(_dose_fractions(raw), set()).add(raw)
-    keep_raw = {raw for raws in by_shown.values() if len(raws) > 1 for raw in raws}
-    return Markup(DOSE_PATTERN.sub(
-        lambda m: f'<span class="nowrap">{m[0] if m[0] in keep_raw else _dose_fractions(m[0])}</span>',
-        escaped))
+def keep_doses(text, break_after_hyphen: bool = False) -> Markup:
+    """Escape `text` and stop '1-0-1' from breaking inside a number. With
+    `break_after_hyphen=True`, allow a break only after a hyphen as a last resort."""
+    return Markup(DOSE_PATTERN.sub(lambda m: _wrap_dose(m[0], break_after_hyphen), str(escape(text))))
 
 
 # Hidden fields and choices: not something a person typed.

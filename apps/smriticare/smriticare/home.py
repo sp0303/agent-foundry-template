@@ -154,7 +154,7 @@ def _chosen_context(chosen, today, past, planned, details, follow_ups, buy, fini
             "home_medicines": [], "home_shown": [], "home_hidden": [],
             "shown_daily": [], "shown_other": [], "hidden_daily": [], "hidden_other": [],
             "last_visit": None, "since_visit": None, "since_basis": "none",
-            "since_changes": [], "since_warning": None,
+            "since_changes": [], "since_changes_display": [], "since_warning": None,
         }
     cid = chosen["id"]
     iso = today.isoformat()
@@ -199,6 +199,7 @@ def _chosen_context(chosen, today, past, planned, details, follow_ups, buy, fini
         since_visit = next_brief["since"]
         since_basis = next_brief["basis"]
         since_changes = next_brief["changes"]
+        since_changes_display = next_brief["changes_display"]
         since_warning = next_brief["warning"]
         med_tags = {m["id"]: m["tag"] for m in next_brief["medicines"] if m["tag"]}
     elif last_visit is not None:
@@ -207,6 +208,7 @@ def _chosen_context(chosen, today, past, planned, details, follow_ups, buy, fini
         since_visit = last_visit
         since_basis = "same_doctor"
         since_changes = [describe(entry) for entry in entries]
+        since_changes_display = [describe(entry, fractions=True) for entry in entries]
         since_warning = _warning(unanswered(completed, last_visit))
         med_tags = {}
         for entry in entries:
@@ -218,6 +220,7 @@ def _chosen_context(chosen, today, past, planned, details, follow_ups, buy, fini
         since_visit = None
         since_basis = "none"
         since_changes = []
+        since_changes_display = []
         since_warning = None
         med_tags = {}
 
@@ -265,6 +268,7 @@ def _chosen_context(chosen, today, past, planned, details, follow_ups, buy, fini
         "since_visit": since_visit,
         "since_basis": since_basis,
         "since_changes": since_changes,
+        "since_changes_display": since_changes_display,
         "since_warning": since_warning,
     }
 

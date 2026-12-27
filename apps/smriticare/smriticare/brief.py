@@ -5,7 +5,7 @@ the only source for the brief; the page and `brief_text` both render its result.
 from datetime import date
 
 from . import clock
-from .fmt import day, dose, join_names, milli, time_of_day
+from .fmt import day, dose, dose_screen, fraction, join_names, milli, time_of_day
 from .text import t
 
 VALUES = ("strength", "pattern", "units_milli")
@@ -121,41 +121,53 @@ def title_of(name: str, strength: str | None) -> str:
     return f"{name} {strength}" if strength else name
 
 
-def describe(entry: dict) -> dict:
-    """The words for one change: verb, what changed, when and why."""
-    kind, name, frm, to = entry["kind"], entry["name"], entry["frm"], entry["to"]
+def describe(entry: dict, fractions: bool = False) -> dict:
+    """The words for one change: verb, what changed, when and why.
+    When `fractions=True`, only the dose is converted (never name or strength)."""
+    kind, name, frm, to = entry["kind"], entry["name"], entry["frm"] or {}, entry["to"] or {}
+    show = dose_screen if fractions else dose
     if kind == "started":
-        what = title_of(name, to["strength"])
-        if dose(to):
-            what = f"{what}, {dose(to)}"
+        what = title_of(name, to.get("strength"))
+        if show(to):
+            what = f"{what}, {show(to)}"
     elif kind == "stopped":
-        what = title_of(name, (frm or {}).get("strength"))
+        what = title_of(name, frm.get("strength"))
     else:
-        what = _difference(name, frm or {}, to)
-    reason = entry["reason"]
+        what = _difference(name, frm, to, fractions=fractions)
+    reason = entry.get("reason")
     note = t("change.reason", reason=reason) if reason else None
-    if kind == "started" and not note and entry["purpose"]:
+    if kind == "started" and not note and entry.get("purpose"):
         note = t("change.purpose", purpose=entry["purpose"])
     return {"kind": kind, "verb": t(f"change.{kind}"), "what": what,
-            "date": day(entry["date"]), "note": note}
+            "date": day(entry.get("date")), "note": note}
 
 
-def _difference(name: str, frm: dict, to: dict) -> str:
+def _difference(name: str, frm: dict, to: dict, fractions: bool = False) -> str:
     none = t("dose.unknown")
-    strength_changed = frm.get("strength") != to["strength"]
+    strength_changed = frm.get("strength") != to.get("strength")
+    raw_old, raw_new = dose(frm) or none, dose(to) or none
     dose_changed = dose(frm) != dose(to)
-    old_strength, new_strength = frm.get("strength") or none, to["strength"] or none
-    old_dose, new_dose = dose(frm) or none, dose(to) or none
+    old_strength, new_strength = frm.get("strength") or none, to.get("strength") or none
+    if fractions:
+        old_dose, new_dose = dose_screen(frm) or none, dose_screen(to) or none
+        if dose_changed and old_dose == new_dose:
+            old_dose, new_dose = raw_old, raw_new
+    else:
+        old_dose, new_dose = raw_old, raw_new
     if strength_changed and dose_changed:
         return t("change.both", name=name, old=f"{old_strength}, {old_dose}",
                  new=f"{new_strength}, {new_dose}")
     if strength_changed:
         return t("change.both", name=name, old=old_strength, new=new_strength)
-    label = title_of(name, to["strength"])
+    label = title_of(name, to.get("strength"))
     if not dose_changed:  # same pattern, different units per day
-        old_units, new_units = frm.get("units_milli"), to["units_milli"]
-        old_dose = t("dose.per_day", units=milli(old_units)) if old_units else none
-        new_dose = t("dose.per_day", units=milli(new_units)) if new_units else none
+        old_units, new_units = frm.get("units_milli"), to.get("units_milli")
+        old_u = fraction(milli(old_units)) if fractions else milli(old_units)
+        new_u = fraction(milli(new_units)) if fractions else milli(new_units)
+        if fractions and old_u == new_u:
+            old_u, new_u = milli(old_units), milli(new_units)
+        old_dose = t("dose.per_day", units=old_u) if old_units else none
+        new_dose = t("dose.per_day", units=new_u) if new_units else none
     return t("change.dose", name=label, old=old_dose, new=new_dose)
 
 
@@ -218,6 +230,7 @@ def build_brief(store, visit) -> dict:
         "basis": basis,
         "since": dict(since) if since else None,
         "changes": [describe(entry) for entry in entries],
+        "changes_display": [describe(entry, fractions=True) for entry in entries],
         "warning": _warning(unanswered(completed, since)),
         "medicines": [{**dict(m), "tag": tags.get(m["id"])} for m in medicines if m["status"] == "current"],
         "questions": [dict(q) for q in open_questions(store, person["id"])],
@@ -325,6 +338,7 @@ def build_summary(store, visit) -> dict:
         "said": visit["doctor_said"],
         "reviewed": bool(visit["medicines_reviewed"]),
         "changes": [describe(e) for e in changes],
+        "changes_display": [describe(e, fractions=True) for e in changes],
         "answers": store.query("SELECT * FROM questions WHERE family_id=:fid AND answered_visit_id=:v "
                                "ORDER BY created_at, id", params),
         "follow_ups": store.query("SELECT * FROM follow_ups WHERE family_id=:fid AND visit_id=:v "

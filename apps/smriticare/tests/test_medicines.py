@@ -230,3 +230,54 @@ def test_action_page_shows_big_strip_and_missing_dose(owner):
     missing = owner.add_medicine(person, "Tramadol", strength="50 mg")
     page = owner.page(f"/medicines/{missing}/change")
     assert "Dose not recorded" in page and "No dose" not in page
+
+
+def test_history_and_list_show_fractions_and_preserve_strength_and_name(owner, now):
+    person = owner.add_person()
+    med = owner.add_medicine(person, "Telmisartan", strength="5-160-12.5 mg", morning="0.5", start_date=now.day(-30))
+    visit = owner.add_visit(person, now.day(-10), doctor="Dr Menon")
+    owner.wrap(visit, "medicines", {"changed_any": "no"})
+    owner.change(med, now.day(-2), strength="5-160-12.5 mg", morning="1")
+    named = owner.add_medicine(person, "Med 01-02-2027", strength="5-160-12.5 mg", morning="0.5", start_date=now.day(-1))
+
+    list_page = owner.page(f"/people/{person}/medicines")
+    changes = re.search(r'<ul class="changes">(.*?)</ul>', list_page, re.S)[1]
+    plain_changes = re.sub("<[^>]+>", "", changes)
+    assert "Telmisartan 5-160-12.5 mg: ½-0-0 to 1-0-0" in plain_changes
+    assert "Med 01-02-2027 5-160-12.5 mg, ½-0-0" in plain_changes
+    assert "0.5-0-0" not in plain_changes and "12½" not in plain_changes
+
+    history_page = owner.page(f"/medicines/{med}")
+    history = re.search(r'<section class="slip" aria-labelledby="history">(.*?)</section>', history_page, re.S)[1]
+    plain_history = re.sub("<[^>]+>", "", history)
+    assert "Telmisartan 5-160-12.5 mg: ½-0-0 to 1-0-0" in plain_history
+    assert "Telmisartan 5-160-12.5 mg, ½-0-0" in plain_history
+    assert "0.5-0-0" not in plain_history and "12½" not in plain_history
+
+    named_page = owner.page(f"/medicines/{named}")
+    named_history = re.search(r'<section class="slip" aria-labelledby="history">(.*?)</section>', named_page, re.S)[1]
+    plain_named = re.sub("<[^>]+>", "", named_history)
+    assert "Med 01-02-2027 5-160-12.5 mg, ½-0-0" in plain_named
+    assert "0.5-0-0" not in plain_named and "12½" not in plain_named
+
+
+def test_small_strip_switches_to_written_for_long_decimals_big_does_not(owner):
+    person = owner.add_person()
+    med = owner.add_medicine(person, "ExactDose", strength="10 mg",
+                             morning="12.3", afternoon="0.33", night="77.7")
+
+    list_page = owner.page(f"/people/{person}/medicines")
+    row_html = re.search(r'<a class="row med-row"[^>]*>(?:(?!</a>).)*ExactDose.*?</a>', list_page, re.S)[0]
+    assert 'class="strip' not in row_html
+    assert 'class="dose"' in row_html
+    assert "12.3-0.33-77.7" in re.sub("<[^>]+>", "", row_html)
+
+    med_page = owner.page(f"/medicines/{med}")
+    assert 'class="strip strip-big"' in med_page
+    for part in ("12.3", "0.33", "77.7"):
+        assert part in med_page
+
+    change_page = owner.page(f"/medicines/{med}/change")
+    assert 'class="strip strip-big"' in change_page
+    for part in ("12.3", "0.33", "77.7"):
+        assert part in change_page

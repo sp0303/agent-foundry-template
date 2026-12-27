@@ -243,12 +243,34 @@ def test_fraction_display(raw, expected):
     assert fraction(raw) == expected
 
 
+def test_keep_doses_break_after_hyphen():
+    from smriticare.fmt import keep_doses
+    assert keep_doses("12.3-0.33-77.7", break_after_hyphen=True) == (
+        '<span class="dose-parts"><span class="nowrap">12.3</span>-<wbr>'
+        '<span class="nowrap">0.33</span>-<wbr><span class="nowrap">77.7</span></span>'
+    )
+    assert keep_doses("12½-22½-62½", break_after_hyphen=True) == (
+        '<span class="dose-parts"><span class="nowrap">12½</span>-<wbr>'
+        '<span class="nowrap">22½</span>-<wbr><span class="nowrap">62½</span></span>'
+    )
+    assert keep_doses("<b>0.5-0-0</b>", break_after_hyphen=True) == (
+        '&lt;b&gt;<span class="nowrap">0.5-0-0</span>&lt;/b&gt;'
+    )
+    assert keep_doses("<b>12.3-0.33-77.7</b>", break_after_hyphen=True) == (
+        '&lt;b&gt;<span class="dose-parts"><span class="nowrap">12.3</span>-<wbr>'
+        '<span class="nowrap">0.33</span>-<wbr><span class="nowrap">77.7</span></span>&lt;/b&gt;'
+    )
+
+
 @pytest.mark.parametrize("values, expected", [
     ({"pattern": None, "units_milli": None}, "Dose not recorded"),
     ({}, "Dose not recorded"),
     ({"pattern": "0.5-0-1.5", "units_milli": 2000}, "½-0-1½"),
     ({"pattern": "0.25-0.75-2.25", "units_milli": 3250}, "¼-¾-2¼"),
     ({"pattern": "0.3-0-10", "units_milli": 10300}, "0.3-0-10"),
+    ({"pattern": "0.5-0-0.3", "units_milli": 800}, "0.5-0-0.3"),
+    ({"pattern": "0.5-0-0.5-0-0.5", "units_milli": None}, "½-0-½-0-½"),
+    ({"pattern": "0.5-0-0.5-0-0.3", "units_milli": None}, "0.5-0-0.5-0-0.3"),
     ({"pattern": None, "units_milli": 500}, "½ a day, time not recorded"),
     ({"pattern": None, "units_milli": 300}, "0.3 a day, time not recorded"),
     ({"pattern": "If needed", "units_milli": None}, "If needed"),
@@ -264,19 +286,73 @@ def test_dose_display_and_missing_dose(values, expected):
 
 
 @pytest.mark.parametrize("raw, expected", [
-    ("0.5-0-0.25", '<span class="nowrap">½-0-¼</span>'),
-    ("1.5-0-1", '<span class="nowrap">1½-0-1</span>'),
-    ("1-1-1-0.5", '<span class="nowrap">1-1-1-½</span>'),
-    ("0.3-0-1", '<span class="nowrap">0.3-0-1</span>'),
-    ("2.5 mg to 5 mg", "2.5 mg to 5 mg"),
-    ("3 Dec 2026", "3 Dec 2026"),
-    ("<b>0.5-0-1</b>", '&lt;b&gt;<span class="nowrap">½-0-1</span>&lt;/b&gt;'),
-    ("Metformin 500 mg: 0.50-0-1 to 0.5-0-1",
-     'Metformin 500 mg: <span class="nowrap">0.50-0-1</span> to <span class="nowrap">0.5-0-1</span>'),
+    ("0.5-0-0.25", "½-0-¼"),
+    ("1.5-0-1", "1½-0-1"),
+    ("1-1-1-0.5", "1-1-1-½"),
+    ("0.5-0-0.5-0-0.5", "½-0-½-0-½"),
+    ("0.5-0.5", "½-½"),
+    ("0.5-0-0.3", "0.5-0-0.3"),
+    ("0.5-0-0.5-0-0.3", "0.5-0-0.5-0-0.3"),
+    ("0.5-0.3", "0.5-0.3"),
+    ("0.3-0-1", "0.3-0-1"),
+    ("12.5-22.5-62.5", "12½-22½-62½"),
+    ("12.3-0.33-77.7", "12.3-0.33-77.7"),
+    ("5-160-12.5 mg", "5-160-12.5 mg"),
+    ("If needed", "If needed"),
 ])
-def test_show_doses(raw, expected):
-    from smriticare.fmt import show_doses
-    assert show_doses(raw) == expected
+def test_pattern_display(raw, expected):
+    from smriticare.fmt import pattern_display
+    assert pattern_display(raw) == expected
+
+
+def test_describe_fractions_only_converts_dose_and_keeps_ambiguous_raw():
+    from smriticare import fmt
+    assert not hasattr(fmt, "show_doses")
+    entry = {
+        "kind": "changed",
+        "name": "Med 01-02-2027",
+        "date": "2026-11-04",
+        "reason": None,
+        "purpose": None,
+        "frm": {"strength": "5-160-12.5 mg", "pattern": "0.5-0-0", "units_milli": 500},
+        "to": {"strength": "5-160-12.5 mg", "pattern": "1-0-0", "units_milli": 1000},
+    }
+    assert describe(entry, fractions=True)["what"] == "Med 01-02-2027 5-160-12.5 mg: ½-0-0 to 1-0-0"
+    assert describe(entry, fractions=False)["what"] == "Med 01-02-2027 5-160-12.5 mg: 0.5-0-0 to 1-0-0"
+
+    same = {
+        "kind": "changed",
+        "name": "Metformin",
+        "date": "2026-11-04",
+        "reason": None,
+        "purpose": None,
+        "frm": {"strength": "500 mg", "pattern": "0.50-0-1", "units_milli": 1500},
+        "to": {"strength": "500 mg", "pattern": "0.5-0-1", "units_milli": 1500},
+    }
+    assert describe(same, fractions=True)["what"] == "Metformin 500 mg: 0.50-0-1 to 0.5-0-1"
+
+    started = {
+        "kind": "started",
+        "name": "Med 01-02-2027",
+        "date": "2026-11-04",
+        "reason": None,
+        "purpose": None,
+        "frm": None,
+        "to": {"strength": "5-160-12.5 mg", "pattern": "0.5-0-0.25", "units_milli": 750},
+    }
+    assert describe(started, fractions=True)["what"] == "Med 01-02-2027 5-160-12.5 mg, ½-0-¼"
+    assert describe(started, fractions=False)["what"] == "Med 01-02-2027 5-160-12.5 mg, 0.5-0-0.25"
+
+    stopped = {
+        "kind": "stopped",
+        "name": "Med 01-02-2027",
+        "date": "2026-11-04",
+        "reason": None,
+        "purpose": None,
+        "frm": {"strength": "5-160-12.5 mg", "pattern": "0.5-0-0", "units_milli": 500},
+        "to": None,
+    }
+    assert describe(stopped, fractions=True)["what"] == "Med 01-02-2027 5-160-12.5 mg"
 
 
 def test_history_what_same_display_shows_written_patterns():

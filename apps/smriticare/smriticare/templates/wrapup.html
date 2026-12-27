@@ -89,7 +89,7 @@
     </span>
   </summary>
   {% if not summary['reviewed'] %}<p class="notice notice-soon">{{ t('wrap.medicines_until') }}</p>{% endif %}
-  {% if summary['changes'] %}<ul class="changes">{% for c in summary['changes'] %}<li><b>{{ c['verb'] }}</b> {{ c['what']|keep_doses }}</li>{% endfor %}</ul>{% endif %}
+  {% if summary['changes'] %}<ul class="changes">{% for c in summary.get('changes_display', summary['changes']) %}<li><b>{{ c['verb'] }}</b> {{ c['what']|keep_doses(break_after_hyphen=true) }}</li>{% endfor %}</ul>{% endif %}
   {% set asking = errors.get('changed_any') or current|selectattr('ask')|list %}
   <form method="post" action="{{ action }}/medicines" novalidate{% if asking %} class="asking"{% endif %}>
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">

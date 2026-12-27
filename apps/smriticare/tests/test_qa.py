@@ -310,9 +310,11 @@ def test_units_are_shown_when_the_pattern_does_not_say(owner, now):
     page = brief(owner, person, now.day(1))
     assert "after breakfast (0.5 a day)" in page and "after breakfast (0.5 a day)" in whatsapp(page)
     owner.change(medicine, now.day(-1), strength="20 mg", other="after breakfast", units="2")
-    change = changes_on(brief(owner, person, now.day(1)))[0]
-    for words in ("40 mg", "20 mg", "0.5 a day", "2 a day"):
+    changed = brief(owner, person, now.day(1))
+    change = changes_on(changed)[0]
+    for words in ("40 mg", "20 mg", "\u00bd a day", "2 a day"):
         assert words in change, change
+    assert "0.5 a day" in whatsapp(changed)
 
 
 # --- 8. run-out after a change ---------------------------------------------------

@@ -13,7 +13,7 @@ from .brief import (_order, _warning, build_brief, completed_visits, describe, k
                     person_history, timeline, title_of, unanswered)
 from .forms import LONG, Form, FormError, Stale, clean, form_key, new_form_key, parse_milli, row_id
 from .doctors import name_key
-from .fmt import day, dose_display, fraction, milli
+from .fmt import day, dose, dose_display, milli
 from .text import t
 from .web import go, page, person_of, saved
 
@@ -348,37 +348,7 @@ def _stopped_dates(events: list) -> dict[int, str]:
 
 
 def _history_what(entry: dict) -> str:
-    kind, name, frm, to = entry["kind"], entry["name"], entry["frm"] or {}, entry["to"] or {}
-    if kind == "started":
-        label = title_of(name, to.get("strength"))
-        if to.get("pattern") or to.get("units_milli"):
-            return f"{label}, {dose_display(to)}"
-        return label
-    if kind == "stopped":
-        return title_of(name, frm.get("strength"))
-    unknown = t("dose.unknown")
-    strength_changed = frm.get("strength") != to.get("strength")
-    old_has_dose = bool(frm.get("pattern") or frm.get("units_milli"))
-    new_has_dose = bool(to.get("pattern") or to.get("units_milli"))
-    old_dose = dose_display(frm)
-    new_dose = dose_display(to)
-    dose_changed = (old_has_dose != new_has_dose) or (old_dose != new_dose)
-    old_strength, new_strength = frm.get("strength") or unknown, to.get("strength") or unknown
-    if strength_changed and dose_changed:
-        return t("change.both", name=name, old=f"{old_strength}, {old_dose}",
-                 new=f"{new_strength}, {new_dose}")
-    if strength_changed:
-        return t("change.both", name=name, old=old_strength, new=new_strength)
-    label = title_of(name, to.get("strength"))
-    if not dose_changed:
-        old_units, new_units = frm.get("units_milli"), to.get("units_milli")
-        if frm.get("pattern") != to.get("pattern"):
-            old_dose = frm.get("pattern") or unknown
-            new_dose = to.get("pattern") or unknown
-        else:
-            old_dose = t("dose.per_day", units=fraction(milli(old_units))) if old_units else unknown
-            new_dose = t("dose.per_day", units=fraction(milli(new_units))) if new_units else unknown
-    return t("change.dose", name=label, old=old_dose, new=new_dose)
+    return describe(entry, fractions=True)["what"]
 
 
 def _change_subline(when: str, note: str | None) -> str:
@@ -428,7 +398,10 @@ def _since_changes(store, person_id: int, medicines: list, events: list) -> dict
             new_has_dose = bool(to.get("pattern") or to.get("units_milli"))
             old_dose = dose_display(frm)
             new_dose = dose_display(to)
-            dose_changed = (old_has_dose != new_has_dose) or (old_dose != new_dose)
+            dose_changed = (old_has_dose != new_has_dose) or (dose(frm) != dose(to))
+            if dose_changed and old_dose == new_dose:
+                old_dose = dose(frm) or t("dose.none_recorded")
+                new_dose = dose(to) or t("dose.none_recorded")
             strength_changes.append({
                 "name": entry["name"],
                 "verb": described["verb"],

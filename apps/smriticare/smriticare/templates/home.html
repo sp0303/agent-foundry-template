@@ -29,7 +29,7 @@
 <ul class="other-doses">
   {% for med in meds %}
   <li><a href="{{ url_for('medicines.show', medicine_id=med['id']) }}"><span class="day-name">{{ med['name'] }}</span>{% if med['strength'] %} <span class="day-str">{{ med['strength'] }}</span>{% endif %}</a>{% if med['tag'] %}{{ m.tag(t('change.' ~ med['tag'])) }}{% endif %}
-    {% if med['dose_missing'] %}{{ m.tag(t('dose.none_recorded'), 'soon') }}{% else %}<span class="other-when">{{ med['dose_display']|keep_doses }}</span>{% endif %}</li>
+    {% if med['dose_missing'] %}{{ m.tag(t('dose.none_recorded'), 'soon') }}{% else %}<span class="other-when">{{ med['dose_display']|keep_doses(break_after_hyphen=true) }}</span>{% endif %}</li>
   {% endfor %}
 </ul>
 {% endmacro %}
@@ -301,8 +301,8 @@
       {% if since_warning %}<p class="caution">{{ since_warning }}</p>{% endif %}
       {% if since_changes %}
       <ul class="changes">
-        {% for change in since_changes %}
-        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|show_doses }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
+        {% for change in since_changes_display %}
+        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|keep_doses(break_after_hyphen=true) }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
         {% endfor %}
       </ul>
       {% endif %}

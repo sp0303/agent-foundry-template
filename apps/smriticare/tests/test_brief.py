@@ -179,3 +179,37 @@ def test_sample_brief_is_public_and_marked(anon, now):
     assert anon.value("SELECT COUNT(*) FROM persons") == 0
     assert "Changed Amlodipine 2.5 mg to 5 mg" in text(anon.get("/sample"))
     assert "/signup?code=CARD-1" in anon.page("/welcome?code=CARD-1")
+
+
+def _plain_changes(page):
+    block = re.search(r'<ul class="changes">(.*?)</ul>', page, re.S)
+    assert block
+    return [" ".join(re.sub("<[^>]+>", "", item).split()) for item in re.findall(r"<li>(.*?)</li>", block[1], re.S)]
+
+
+def test_change_lines_show_fractions_whatsapp_keeps_decimals_and_strength_unchanged(owner, now):
+    person = owner.add_person()
+    combo = owner.add_medicine(person, "Telmisartan", strength="5-160-12.5 mg", morning="0.5", start_date=now.day(-30))
+    done(owner, owner.add_visit(person, now.day(-10)))
+    owner.change(combo, now.day(-2), strength="5-160-12.5 mg", morning="1")
+    owner.add_medicine(person, "Med 01-02-2027", strength="5-160-12.5 mg", morning="0.5", start_date=now.day(-1))
+    visit = owner.add_visit(person, now.day(2))
+
+    brief_page = owner.page(f"/visits/{visit}/brief")
+    brief_changes = " | ".join(_plain_changes(brief_page))
+    assert "Telmisartan 5-160-12.5 mg: ½-0-0 to 1-0-0" in brief_changes
+    assert "Med 01-02-2027 5-160-12.5 mg, ½-0-0" in brief_changes
+    assert "0.5-0-0" not in brief_changes
+    assert "12½" not in brief_changes
+
+    message = whatsapp(brief_page)
+    assert "Telmisartan 5-160-12.5 mg: 0.5-0-0 to 1-0-0" in message
+    assert "Med 01-02-2027 5-160-12.5 mg, 0.5-0-0" in message
+    assert "½" not in message
+
+    home_page = owner.page("/")
+    home_changes = " | ".join(_plain_changes(home_page))
+    assert "Telmisartan 5-160-12.5 mg: ½-0-0 to 1-0-0" in home_changes
+    assert "Med 01-02-2027 5-160-12.5 mg, ½-0-0" in home_changes
+    assert "0.5-0-0" not in home_changes
+    assert "12½" not in home_changes
