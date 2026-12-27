@@ -1,11 +1,13 @@
 """Reading a prescription photo (PRD Stage 2). The made-up adapter and loopback sockets only."""
+import io
 import shutil
-import sqlite3
 
 import pytest
+from PIL import Image
 
-from conftest import Browser
+from conftest import Browser, picture
 from smriticare import db
+from smriticare.ai.photo import BadPhoto, prepare
 from smriticare.store import FamilyStore
 
 NOTICE = {"company": "A company", "country": "A country", "retention": "30 days", "version": "1"}
@@ -134,3 +136,39 @@ def test_a_missing_notice_fact_keeps_ai_off(make_app):
     app = make_app(**REAL, AI_MONTHLY_BUDGET_INR="500", AI_MAX_COST_INR="7")
     assert app.config["AI_NOTICE"] and app.config["AI_MONTHLY_READS"] == 71
     assert make_app().config["AI_NOTICE"] is None
+
+
+# --- preparing the photo ----------------------------------------------------
+
+def opened(data: bytes):
+    return Image.open(io.BytesIO(data))
+
+
+def test_the_sent_copy_is_upright_small_and_says_nothing_of_where_it_was_taken(tmp_path):
+    exif = Image.Exif()
+    exif[0x0112] = 6  # turn a quarter clockwise
+    exif[0x010F] = "ZzMaker"
+    exif.get_ifd(0x8825)[1] = "N"  # GPS
+    path = tmp_path / "slip.jpg"
+    path.write_bytes(picture("JPEG", (4000, 2400), exif=exif.tobytes(), comment=b"ZzComment"))
+    original = path.read_bytes()
+    sent = prepare(str(path))
+    image = opened(sent)
+    assert image.format == "JPEG" and image.mode == "RGB" and image.size == (1200, 2000)
+    assert not image.getexif() and "comment" not in image.info
+    assert b"ZzMaker" not in sent and b"ZzComment" not in sent
+    assert path.read_bytes() == original
+
+
+def test_a_see_through_png_is_flattened_onto_white(tmp_path):
+    path = tmp_path / "slip.png"
+    Image.new("RGBA", (40, 30), (0, 0, 0, 0)).save(path)
+    assert opened(prepare(str(path))).getpixel((5, 5)) == (255, 255, 255)
+
+
+@pytest.mark.parametrize("content", [b"\xff\xd8\xff\xe0 not really", picture("GIF"), picture("PNG", (8000, 6300))])
+def test_a_photo_that_cannot_or_should_not_be_opened(tmp_path, content):
+    path = tmp_path / "slip.jpg"
+    path.write_bytes(content)
+    with pytest.raises(BadPhoto):
+        prepare(str(path))
