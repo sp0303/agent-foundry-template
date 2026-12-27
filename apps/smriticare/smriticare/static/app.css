@@ -234,11 +234,40 @@ table.plain th, table.plain td { text-align: left; vertical-align: top; padding:
 }
 
 @page { size: A4 portrait; margin: 11mm 13mm; }
+/* reading a prescription photo */
+.test-banner { margin: 0; padding: var(--space-2) var(--space-4); background: var(--slip); border: var(--line-strong) solid var(--ink); font-weight: var(--weight-strong); }
+.wrap-slip form, .confirm { display: flex; flex-direction: column; gap: var(--space-4); }
+fieldset.slip { border: 0; margin: 0; min-width: 0; }
+fieldset.slip > legend { float: left; width: 100%; padding: 0; font-weight: var(--weight-strong); }
+fieldset.slip > legend + * { clear: both; }
+.slip-photo { background: var(--slip); padding: var(--space-2); }
+.photo-box { overflow: auto; max-height: 35vh; border: var(--line) solid var(--edge); }
+.photo-box img { display: block; width: 100%; height: auto; }
+.bigger .photo-box img { width: 250%; max-width: none; }
+.photo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin: 0; font-size: 0.875rem; }
+.photo-tools .btn { width: auto; margin: 0; }
+.confirm-tick { min-height: 3rem; align-items: center; font-weight: var(--weight-strong); }
+/* The photo stays in sight only where there is room: not on short screens or with large text. */
+@media (min-height: 37.5em) {
+  .confirm .slip-photo { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; max-height: 35vh; }
+  .confirm .photo-box { flex: 1; min-height: 0; }
+  html:has(.confirm) { scroll-padding-top: calc(35vh + 1rem); }
+  .see-photo { display: none; }
+}
+@media (min-width: 60rem) {
+  .wrap.wrap-slip { max-width: 70rem; }
+  .confirm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .confirm .slip-photo { position: sticky; top: 0; max-height: 90vh; }
+  .confirm .photo-box { max-height: 80vh; }
+  html:has(.confirm) { scroll-padding-top: 0; }
+  .see-photo { display: none; }
+}
 @media print {
   body, body.has-nav { background: #fff; color: #000; font-size: 10pt; line-height: 1.3; padding: 0; }
   .cover, .bar, .skip, .noprint, .tear, .btn { display: none !important; }
   .wrap { max-width: none; margin: 0; padding: 0; display: block; }
   .slip { padding: 0; }
+  .test-banner { display: block; border: 2pt solid #000; background: none; }
   .sheet { padding: 0; }
   .sheet .example { font-size: 9pt; padding: .5mm; margin-bottom: 2mm; border-color: #000; }
   .who h1 { font-size: 18pt; }

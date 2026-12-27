@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from conftest import PASSWORD, Browser, text
+from conftest import FAKE, PASSWORD, Browser, text
 from smriticare import create_app
 
 
@@ -22,7 +22,10 @@ def fill(rule, values=None):
 
 
 @pytest.mark.parametrize("token", [None, "wrong"])
-def test_every_post_route_needs_the_csrf_token(owner, app, token):
+def test_every_post_route_needs_the_csrf_token(make_app, token):
+    app = make_app(**FAKE)
+    owner = Browser(app).signup()
+    owner.opt_in()
     routes = post_routes(app)
     assert len(routes) > 40
     data = {} if token is None else {"csrf": token}

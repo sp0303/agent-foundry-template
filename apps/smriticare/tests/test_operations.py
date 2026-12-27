@@ -94,16 +94,16 @@ def test_an_upgrade_copies_the_database_first(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "MIGRATIONS", migrations)
     data = tmp_path / "data"
     db.migrate(str(data))
-    (migrations / "003_more.sql").write_text("BEGIN; CREATE TABLE more (x); PRAGMA user_version = 3; COMMIT;")
+    (migrations / "004_more.sql").write_text("BEGIN; CREATE TABLE more (x); PRAGMA user_version = 4; COMMIT;")
     db.migrate(str(data))
-    assert db.schema_version(str(data)) == 3
-    assert list((data / "backups").glob("pre-2-*.db"))
-    (migrations / "004_bad.sql").write_text("BEGIN; CREATE TABLE half (x); nonsense; COMMIT;")
+    assert db.schema_version(str(data)) == 4
+    assert list((data / "backups").glob("pre-3-*.db"))
+    (migrations / "005_bad.sql").write_text("BEGIN; CREATE TABLE half (x); nonsense; COMMIT;")
     import sqlite3
     import pytest
     with pytest.raises(sqlite3.OperationalError):
         db.migrate(str(data))
-    assert db.schema_version(str(data)) == 3
+    assert db.schema_version(str(data)) == 4
     conn = db.connect(str(data))
     assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='half'").fetchone()
     conn.close()

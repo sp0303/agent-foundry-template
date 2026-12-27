@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('gone.title') }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('gone.title') }}</h1>
+  <p class="notice notice-problem" role="alert">{{ t('slip.gone') }}</p>
+  {{ m.typed(posted) }}
+  <a class="btn btn-main" href="{{ url_for('medicines.index', person_id=person['id']) }}">{{ t('slip.medicines_list') }}</a>
+</div>
+{% endblock %}

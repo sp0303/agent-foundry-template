@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('ai.row') }}{% endblock %}
+{% block back %}{{ m.back(url_for('family.index'), t('common.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  {% if on %}
+  <h1>{{ t('ai.row') }}</h1>
+  <p>{{ t('ai.is_on', company=notice['company']) }}</p>
+  {{ m.post_button(url_for('slip.off'), t('ai.turn_off_button'), 'btn-danger') }}
+  {% else %}
+  <h1>{{ t('ai.title') }}</h1>
+  {% if changed %}<p class="notice notice-soon">{{ t('ai.changed') }}</p>{% endif %}
+  {{ m.errors_summary(errors) }}
+  <p>{{ t('ai.what_sent', company=notice['company'], country=notice['country']) }}</p>
+  <p>{{ t('ai.what_copied') }}</p>
+  <p>{{ t('ai.mistakes') }}</p>
+  <p>{{ t('ai.retention', company=notice['company'], retention=notice['retention']) }}</p>
+  <p>{{ t('ai.turn_off') }}</p>
+  <p>{{ t('ai.daily', n=daily) }}</p>
+  <form method="post" action="{{ url_for('slip.consent') }}" novalidate>
+    {{ m.csrf() }}{% if person %}<input type="hidden" name="person" value="{{ person['id'] }}">{% endif %}
+    {{ m.tick('agreed', t('ai.agree'), {}, errors) }}
+    <button class="btn btn-main" type="submit">{{ t('ai.turn_on') }}</button>
+  </form>
+  <p><a class="quiet" href="{{ url_for('medicines.index', person_id=person['id']) if person else url_for('family.index') }}">{{ t('ai.not_now') }}</a></p>
+  {% endif %}
+  <p><a class="quiet" href="{{ url_for('public.privacy') }}">{{ t('ai.privacy_link') }}</a></p>
+</div>
+{% endblock %}

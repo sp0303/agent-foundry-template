@@ -37,6 +37,10 @@ server {
         client_max_body_size 26m;
         proxy_pass http://127.0.0.1:8000;
     }
+    location ~ /reports/[0-9]+/read$ {  # reading a slip waits for the AI provider
+        proxy_read_timeout 75s;
+        proxy_pass http://127.0.0.1:8000;
+    }
     location ~ /join/ {                 # the path is a secret: log nothing about it
         error_log /dev/null crit;
         proxy_pass http://127.0.0.1:8000;

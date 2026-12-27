@@ -9,6 +9,8 @@
   <h1>{{ t('start.medicines', name=person['name']) }}</h1>
   <p>{{ t('start.strips') }}</p>
   {{ m.errors_summary(errors) }}
+  {% set offer = slip_offer(person['id']) %}
+  {% if offer %}<a class="btn btn-second" href="{{ offer }}">{{ t('slip.offer') }}</a>{% endif %}
   <form method="post" novalidate>
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
     <div data-rows="med">

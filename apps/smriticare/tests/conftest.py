@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -16,8 +17,17 @@ from smriticare import clock, create_app, db  # noqa: E402
 IST = ZoneInfo("Asia/Kolkata")
 PASSWORD = "a long test password"
 PDF = b"%PDF-1.4\n% made-up test file\n"
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
-JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+def picture(kind: str, size=(64, 48), colour="white", **options) -> bytes:
+    """A real, small image of a blank slip."""
+    out = io.BytesIO()
+    Image.new("RGB", size, colour).save(out, kind, **options)
+    return out.getvalue()
+
+
+PNG = picture("PNG")
+JPG = picture("JPEG")
 
 
 class Clock:
@@ -48,7 +58,8 @@ def now(monkeypatch):
 @pytest.fixture
 def make_app(tmp_path, now, monkeypatch):
     for name in list(os.environ):
-        if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ"):
+        if name in ("DATA_DIR", "PUBLIC_URL", "OPEN_SIGNUP", "SIGNUP_CODES", "PLANS_JSON", "APP_TZ") \
+                or name.startswith("AI_"):
             monkeypatch.delenv(name)
 
     def build(**config):
@@ -61,9 +72,18 @@ def make_app(tmp_path, now, monkeypatch):
     return build
 
 
+# The made-up adapter, on your own computer: for every test that reads a slip.
+FAKE = {"AI_PROVIDER": "fake", "PUBLIC_URL": "http://localhost"}
+
+
 @pytest.fixture
 def app(make_app):
     return make_app()
+
+
+@pytest.fixture
+def ai_app(make_app):
+    return make_app(**FAKE)
 
 
 class Browser:
@@ -186,6 +206,16 @@ class Browser:
             "title": title, "report_date": date or "2027-01-01", "kind": kind, "form_key": os.urandom(16).hex(),
             "file": (io.BytesIO(content), "report.pdf"), **fields},
             status=status, content_type="multipart/form-data")
+
+    def opt_in(self):
+        self.ok("/family/ai", {"agreed": "1"})
+
+    def upload_slip(self, person, content=JPG, title="Prescription slip", date=None, **fields):
+        self.upload(person, content=content, title=title, date=date, kind="prescription", **fields)
+        return self.value("SELECT MAX(id) FROM reports")
+
+    def read_slip(self, report):
+        return self.ok(f"/reports/{report}/read")
 
     def add_question(self, person, question="Why are the feet swelling?"):
         self.ok(f"/people/{person}/questions", {"text": question, "form_key": os.urandom(16).hex()})

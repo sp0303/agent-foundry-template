@@ -67,18 +67,19 @@
 
 {# Morning, afternoon and night side by side. Anything else sits behind a disclosure that
    works without JavaScript and is open whenever it holds something or has an error. #}
-{% macro dose_fields(prefix, values, errors, units=true, named=false, name_required=false) %}
+{% macro dose_fields(prefix, values, errors, units=true, named=false, name_required=false, open=false, check={}) %}
 {% set slots = values.get(prefix ~ 'morning') or values.get(prefix ~ 'afternoon') or values.get(prefix ~ 'night') %}
-{% set more = values.get(prefix ~ 'other') or errors.get(prefix ~ 'other') or errors.get(prefix ~ 'units') or (units and values.get(prefix ~ 'units') and not slots) %}
+{% set more = open or values.get(prefix ~ 'other') or errors.get(prefix ~ 'other') or errors.get(prefix ~ 'units') or (units and values.get(prefix ~ 'units') and not slots) %}
 <div data-dose class="dose-entry">
 <div class="name-strength">
-  {% if named %}{{ field(prefix ~ 'name', t('medicine.name'), values, errors, required=name_required) }}{% endif %}
+  {% if named %}{{ field(prefix ~ 'name', t('medicine.name'), values, errors, required=name_required, hint=check.get('name')) }}{% endif %}
   <div class="field strength{% if errors.get(prefix ~ 'strength') %} has-error{% endif %}">
     <label for="f-{{ prefix }}strength">{{ t('medicine.strength') }}</label>
-    <input id="f-{{ prefix }}strength" name="{{ prefix }}strength" type="text" value="{{ values.get(prefix ~ 'strength', '') }}" maxlength="120" placeholder="{{ t('medicine.strength_hint') }}"{{ described(prefix ~ 'strength', errors, none) }}>
-    {{ hints(prefix ~ 'strength', errors, none) }}
+    <input id="f-{{ prefix }}strength" name="{{ prefix }}strength" type="text" value="{{ values.get(prefix ~ 'strength', '') }}" maxlength="120" placeholder="{{ t('medicine.strength_hint') }}"{{ described(prefix ~ 'strength', errors, check.get('strength')) }}>
+    {{ hints(prefix ~ 'strength', errors, check.get('strength')) }}
   </div>
 </div>
+{% if check.get('dose') %}<p class="hint">{{ check['dose'] }}</p>{% endif %}
 <fieldset>
   <legend class="visually-hidden">{{ t('medicine.when') }} {{ t('common.optional') }}</legend>
   <div class="steps">
@@ -129,6 +130,11 @@
   <button class="btn btn-main js-only" type="button" data-copy="{{ id }}" data-copied="{{ t('copy.done') }}" data-selected="{{ t('copy.selected') }}">{{ t('copy.button') }}</button>
   <p class="status" role="status" id="{{ id }}-status"></p>
 </section>
+{% endmacro %}
+
+{% macro slip_link(report) %}
+{% set words = slip_words(report) %}
+{% if words %}<p><a class="quiet" href="{{ url_for('slip.check', report_id=report['id']) }}">{{ words }}</a></p>{% endif %}
 {% endmacro %}
 
 {% macro version(base) %}<input type="hidden" name="base" value="{{ base }}">{% endmacro %}

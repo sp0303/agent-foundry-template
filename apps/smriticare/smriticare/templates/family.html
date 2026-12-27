@@ -43,6 +43,8 @@
   {{ m.row(url_for('follow_ups.index'), t('nav.follow_ups')) }}
   {{ m.row(url_for('doctors.index'), t('doctor.title')) }}
   {{ m.row(url_for('family.export'), t('family.download'), t('family.download_hint')) }}
+  {% set state = ai_state() %}
+  {% if state %}{{ m.row(url_for('slip.consent'), t('ai.row'), state) }}{% endif %}
   {{ m.row(url_for('auth.account'), t('account.title')) }}
   {{ m.row(url_for('public.privacy'), t('nav.privacy')) }}
 </nav>

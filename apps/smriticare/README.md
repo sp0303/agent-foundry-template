@@ -2,7 +2,8 @@
 
 A family's doctor-visit file: medicines and their history, reports, questions, a one-page
 brief before a visit and a wrap-up after it. Python 3.11+, Flask, SQLite. One server.
-It gives no medical advice.
+It gives no medical advice. Optionally, AI copies a prescription photo into a draft that a
+person checks line by line.
 
 ## Run it on your own machine
 
@@ -14,6 +15,17 @@ gunicorn -c gunicorn.conf.py 'smriticare:create_app()'
 ```
 
 Open http://localhost:8000. Data goes to `./data`. Run the commands from this folder.
+
+### Try photo reading with made-up readings
+
+No key and nothing sent. It runs only on your own computer, and every page says so.
+
+```bash
+AI_PROVIDER=fake flask --app smriticare init
+AI_PROVIDER=fake gunicorn -c gunicorn.conf.py 'smriticare:create_app()'
+```
+
+Then turn it on under Family, and add a JPG or PNG prescription.
 
 ## Tests
 
@@ -41,6 +53,53 @@ All are environment variables. An invalid value stops start-up with one line say
 | `MIN_FREE_MB` | `500` | Uploads stop before free disk falls under this |
 | `BACKUP_DAYS` | `7` | Backups older than this are deleted |
 | `MAX_RECORDS` | `2000` | Most records of one kind a family can hold (visits, medicines, history entries, questions, reports and so on) |
+
+## Reading prescription photos
+
+Off unless you set it up, and then off for each family until its owner agrees to the notice.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` | empty | All three or none. Providers: `anthropic` (and `fake`, alone) |
+| `AI_COMPANY`, `AI_COUNTRY`, `AI_RETENTION` | empty | Who receives the photo, where, and how long they keep it. Shown to families. Off until all are filled; changing one asks every family again |
+| `AI_FAMILY_DAILY` | `5` | Reads per family per day |
+| `AI_MONTHLY_BUDGET_INR` / `AI_MAX_COST_INR` | `500` / `5` | Reads per month for everyone = budget / most one read can cost |
+| `AI_TIMEOUT_S` | `40` | 5 to 50 seconds. Keep the proxy's 75 s for `/reports/<id>/read` |
+
+It needs `WEB_THREADS` of at least 4. **Do not set a key in production before `check-slips` passes.**
+
+**Set `AI_MAX_COST_INR` for your model.** A read sends one photo of at most 2000 pixels and
+allows 2000 output tokens. At the prices below that is at most about ₹6 with `claude-opus-5-6`
+and ₹3 with `claude-sonnet-5-6`, at about ₹90 to the dollar, so the default of 5 is too low for
+Opus.
+
+**Anthropic, as its documentation said on 27 December 2026.** Check again before you write the
+notice; these are not promises of this app.
+
+- Training: retained API data is not used to train models without your express permission
+  ([API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)).
+- Retention: some models, Claude Opus 5.6 among them, require 30-day retention (same page). See the
+  [commercial retention policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)
+  for your account's terms; it was not checked here.
+- Country: inference runs in any region by default (`global`); stored data is held in the US
+  ([data residency](https://platform.claude.com/docs/en/manage-claude/data-residency)). The app
+  does not ask for US-only inference, so `AI_COUNTRY` must say so truthfully.
+- Price per million tokens, input / output: Opus 5.6 $4 / $20, Sonnet 5.6 $2 / $10
+  ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)).
+
+**The accuracy check.** Collect at least 30 real slips, from different doctors, handwritten and
+printed, with written permission that covers the provider. In one folder put the photos and
+`expected.csv` (`file,name,strength,pattern,duration`, one row per medicine in slip order, typed by
+one person and checked by another). On a separate installation:
+
+```bash
+flask --app smriticare check-slips /path/to/folder   # [--max-wrong 2] [--max-invented 0]
+```
+
+It prints counts only and fails on any invented row, or on more than 2% of rows with a wrong name or
+strength. A slip that could not be read does not count towards the 30. Record the counts, model and
+date in `docs/slip-accuracy.md`, delete the photos, and repeat after any change of model or
+instructions.
 
 ## Deploy
 
@@ -145,7 +204,9 @@ Keep the private key off both servers.
    and `uploads/` into it. Give it to the service user.
 4. Run `flask --app smriticare init`.
 5. Run `flask --app smriticare end-sessions`. It logs everybody out and withdraws open
-   invites, so that an old session or link cannot come back to life. Then start the app.
+   invites, so that an old session or link cannot come back to life. It also turns photo
+   reading off for every family and deletes unsaved drafts, so that an opt-out is not undone;
+   owners turn it on again. Then start the app.
 6. **The backup also brings back old members, passwords and recovery codes.** Repeat
    everything done since the backup that took access or data away:
    - member removals and password resets by an owner,
@@ -164,7 +225,8 @@ Keep the private key off both servers.
 ```bash
 flask --app smriticare init                  # create or upgrade the database, tidy up
 flask --app smriticare backup
-flask --app smriticare end-sessions         # after a restore
+flask --app smriticare end-sessions         # after a restore; also turns photo reading off for everyone
+flask --app smriticare check-slips <folder>  # accuracy check for photo reading
 flask --app smriticare reset-owner <login>   # owner lost both password and recovery code
 flask --app smriticare report [--signed-up-before 2027-01-31]
 ```

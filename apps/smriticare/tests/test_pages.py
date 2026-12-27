@@ -3,6 +3,8 @@ own (A10, automated part)."""
 import re
 from pathlib import Path
 
+import pytest
+
 from conftest import Browser, text
 from smriticare.text import TEXT, t
 from test_isolation import populate
@@ -18,6 +20,11 @@ def check(page, path):
     assert not re.search(r"\s(style|on\w+)=[\"']", page), path
     assert page.count("<h1") == 1, path
     assert 'name="viewport"' in page, path
+
+
+@pytest.fixture
+def app(ai_app):
+    return ai_app
 
 
 def test_every_get_page(owner, app, now):
@@ -65,13 +72,12 @@ def test_templates_have_no_literal_words():
 
 def test_every_key_used_exists():
     used = set()
-    for path in [*(PACKAGE / "templates").glob("*.html"), *PACKAGE.glob("*.py")]:
+    for path in [*(PACKAGE / "templates").glob("*.html"), *PACKAGE.rglob("*.py")]:
         used.update(re.findall(r"""\bt\(\s*['"]([a-z0-9_.]+)['"]\s*[,)]""", path.read_text(encoding="utf-8")))
     assert used and not used - set(TEXT)
 
 
 def test_a_missing_key_raises():
-    import pytest
     with pytest.raises(KeyError):
         t("no.such.key")
 

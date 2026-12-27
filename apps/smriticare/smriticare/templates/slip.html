@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set wrap_class = 'wrap wrap-slip' %}
+{% block title %}{{ t('slip.title') }}{% endblock %}
+{% block back %}{{ m.back(url_for('wrapup.index', visit_id=visit['id']) if visit else url_for('reports.index', person_id=person['id']), t('common.back')) }}{% endblock %}
+
+{% macro radio(name, value, label, values) %}
+<label class="tick"><input type="radio" name="{{ name }}" value="{{ value }}"{% if values.get(name, '') == value %} checked{% endif %}> <span>{{ label }}</span></label>
+{% endmacro %}
+
+{% block content %}
+<h1>{{ t('slip.title') }}</h1>
+<p class="sub">{{ person['name'] }}{% if doctor %}, {{ doctor['name'] }}, {{ visit['visit_date']|day }}{% endif %}</p>
+<p>{{ t('slip.caution') }}</p>
+{% if not visit %}<h2>{{ t('slip.only_now') }}</h2>{% endif %}
+{{ m.errors_summary(errors) }}
+<div class="confirm">
+{% include "slip_photo.html" %}
+<form method="post" action="{{ url_for('slip.check', report_id=report['id']) }}" novalidate data-once>
+  {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}"><input type="hidden" name="draft" value="{{ draft_id }}">
+
+  {% if not visit and rows %}
+  <fieldset class="slip field{% if errors.get('doctor') %} has-error{% endif %}" id="f-doctor">
+    <legend>{{ t('slip.who') }} <span class="opt">{{ t('common.optional') }}</span></legend>
+    {{ m.hints('doctor', errors, none) }}
+    {{ radio('doctor', '', t('slip.who_unknown'), values) }}
+    {% for d in doctors %}{{ radio('doctor', d['id']|string, d['name'], values) }}{% endfor %}
+    {{ radio('doctor', 'new', t('slip.who_other'), values) }}
+    {{ m.field('doctor_name', t('slip.who_name'), values, errors) }}
+  </fieldset>
+  {% endif %}
+
+  {% for row in rows %}
+  {% set p = row['prefix'] %}
+  {% set v = row['values'] %}
+  <fieldset class="slip line">
+    <legend>{{ t('slip.medicine_of', n=row['n'], total=rows|length) }}</legend>
+    {% if row['asked'] %}<input type="hidden" name="{{ p }}asked" value="{{ row['asked'] }}">{% endif %}
+    {% for c in row['candidates'] %}<input type="hidden" name="{{ p }}seen-{{ c['id'] }}" value="{{ c['seen'] }}">{% endfor %}
+
+    {% if row['case'] == 'same' and not row['ticked'] %}
+    {% for name, value in v.items() %}{% if value %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+    <p id="f-{{ p }}tick"><b>{{ row['same']['name'] }}</b> {{ row['same']['strength'] or '' }}</p>
+    {{ m.strip(row['same']) }}
+    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ errors[p ~ 'tick'] }}</p>{% endif %}
+    <p>{{ t('slip.already') }}</p>
+    <p><a class="quiet" href="{{ url_for('medicines.show', medicine_id=row['same']['id']) }}" target="_blank" rel="noopener">{{ t('slip.change_there') }}</a></p>
+
+    {% else %}
+    {% if row['case'] == 'stopped' %}<p class="notice notice-soon">{{ t('slip.stopped', date=row['stopped_on']|day) }}</p>{% endif %}
+    {% if row['case'] == 'new' and visit %}<p class="sub">{{ t('slip.starts', date=visit['visit_date']|day) }}</p>{% endif %}
+    {% if row['case'] == 'differs' %}
+    <h3>{{ t('slip.differs.' ~ row['differs']) }}</h3>
+    <p class="sub">{{ t('slip.your_list') }}</p>
+    {% for c in row['candidates'] %}<p><b>{{ c['name'] }}</b> {{ c['strength'] or '' }}</p>{{ m.strip(c) }}{% endfor %}
+    <p class="sub">{{ t('slip.from_slip') }}</p>
+    <p><b>{{ v[p ~ 'name'] }}</b> {{ v[p ~ 'strength'] }}</p>
+    {{ m.strip(row['read']) }}
+    {% endif %}
+
+    {{ m.dose_fields(p, v, errors, units=false, named=true, open=true, check=row['check']) }}
+    {{ m.field(p ~ 'units', t('slip.units'), v, errors, hint=t('slip.units_hint'), mode='decimal', maxlength=7) }}
+    {{ m.field(p ~ 'duration', t('slip.duration'), v, errors, optional=true, hint=row['check'].get('duration')) }}
+    {% if not visit %}{{ m.field(p ~ 'start_date', t('medicine.start_date'), v, errors, type='date', optional=true, hint=t('slip.start_new_only') if row['candidates'] else none) }}{% endif %}
+
+    {% if row['candidates'] or row['twin'] %}
+    {% if row['twin'] %}<p>{{ t('slip.twin') }}</p>{% endif %}
+    <fieldset class="field{% if errors.get(p ~ 'choice') %} has-error{% endif %}" id="f-{{ p }}choice">
+      <legend>{{ t('slip.which') }}</legend>
+      {{ m.hints(p ~ 'choice', errors, none) }}
+      {% for c in row['candidates'] %}{{ radio(p ~ 'choice', c['id']|string, t('slip.change_this', name=c['name'], words=c['words']), v) }}{% endfor %}
+      {{ radio(p ~ 'choice', 'new', t('slip.new_too'), v) }}
+    </fieldset>
+    {% endif %}
+    {% if row['candidates'] %}
+    <p class="hint">{{ t('slip.blank_stays') }}</p>
+    {% if visit %}
+    {% if errors.get(p ~ 'date') or v[p ~ 'date'] %}{{ m.field(p ~ 'date', t('slip.when_changed'), v, errors, type='date') }}{% endif %}
+    {% else %}
+    <fieldset class="field{% if errors.get(p ~ 'why') %} has-error{% endif %}" id="f-{{ p }}why">
+      <legend>{{ t('slip.why') }}</legend>
+      {{ m.hints(p ~ 'why', errors, none) }}
+      {{ radio(p ~ 'why', 'changed', t('slip.why.changed'), v) }}
+      {{ m.field(p ~ 'date', t('slip.why_date'), v, errors, type='date') }}
+      {{ radio(p ~ 'why', 'correct', t('slip.why.correct'), v) }}
+    </fieldset>
+    {% endif %}
+    {% elif errors.get(p ~ 'date') %}<p class="field-error">{{ errors[p ~ 'date'] }}</p>
+    {% endif %}
+
+    <p class="see-photo"><a class="quiet" href="#photo">{{ t('slip.see_photo') }}</a></p>
+    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ errors[p ~ 'tick'] }}</p>{% endif %}
+    {% if not v[p ~ 'name'] %}<p class="hint">{{ t('slip.name_first') }}</p>{% endif %}
+    <label class="tick confirm-tick"><input id="f-{{ p }}tick" type="checkbox" name="{{ p }}tick" value="1"{% if row['ticked'] %} checked{% endif %} data-needs="f-{{ p }}name" aria-describedby="d-{{ p }}"> <span>{{ t('slip.tick') }}</span></label>
+    <span class="visually-hidden" id="d-{{ p }}">{{ v[p ~ 'name'] or t('medicine.number', n=row['n']) }}</span>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+
+  {% if extras %}
+  <h2>{{ t('slip.follow_up_title') }}</h2>
+  {% for p, line, task in extras %}
+  <div class="slip">
+    {% if asked.get(p) %}<input type="hidden" name="{{ p }}asked" value="{{ asked[p] }}">{% endif %}
+    {% if p == 'fu-' %}<input type="hidden" name="fu-as" value="{{ follow_kind }}">{% endif %}
+    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ errors[p ~ 'tick'] }}</p>{% endif %}
+    {% if p == 'fu-' and follow_kind == 'visit' %}
+    <label class="tick"><input id="f-{{ p }}tick" type="checkbox" name="{{ p }}tick" value="1"{% if values.get(p ~ 'tick') %} checked{% endif %}> <span>{{ t('slip.next_visit', date=follow_up['date']|day) }}</span></label>
+    {% else %}
+    <p><b>{{ task }}</b>{% if p == 'fu-' and follow_up['date'] %}, {{ follow_up['date']|day }}{% endif %}</p>
+    {{ m.field(p ~ 'by', t('slip.by_when'), values, errors, type='date') }}
+    <label class="tick"><input id="f-{{ p }}tick" type="checkbox" name="{{ p }}tick" value="1"{% if values.get(p ~ 'tick') %} checked{% endif %}> <span>{{ t('slip.add_follow_up') }}<span class="visually-hidden">: {{ task }}</span></span></label>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <p>{{ t('slip.only_ticked') }}</p>
+  <button class="btn btn-main" type="submit">{{ t('slip.save') }}</button>
+  <p><a class="quiet" href="{{ url_for('slip.discard', report_id=report['id']) }}">{{ t('slip.discard') }}</a></p>
+</form>
+</div>
+{% endblock %}

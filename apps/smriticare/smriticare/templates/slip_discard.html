@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ t('slip.discard') }}{% endblock %}
+{% block back %}{{ m.back(url_for('slip.check', report_id=report['id']), t('common.back')) }}{% endblock %}
+{% block content %}
+<div class="slip">
+  <h1>{{ t('slip.discard') }}</h1>
+  <p>{{ t('slip.discard_text') }}</p>
+  {{ m.post_button(url_for('slip.discard', report_id=report['id']), t('slip.discard_button'), 'btn-danger') }}
+  <p><a class="quiet" href="{{ url_for('slip.check', report_id=report['id']) }}">{{ t('common.keep') }}</a></p>
+</div>
+{% endblock %}

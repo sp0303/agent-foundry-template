@@ -93,7 +93,8 @@ def pop_flash() -> str | None:
     if key:
         with db.tx(g.db):
             g.db.execute("UPDATE sessions SET flash=NULL WHERE token_hash=?", (g.session["token_hash"],))
-        g.flash_message = t(key)
+        key, _, number = key.partition("|")  # "flash.key|3" carries a count
+        g.flash_message = t(key, n=number)
     return g.flash_message
 
 

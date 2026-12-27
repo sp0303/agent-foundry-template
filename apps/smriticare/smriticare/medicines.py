@@ -173,13 +173,13 @@ def latest_event_id(store, medicine_id: int) -> int:
 
 
 def _record(store, medicine_id: int, kind: str, when: str | None, *, by: str,
-            reason: str | None = None, visit_id: int | None = None) -> None:
+            reason: str | None = None, visit_id: int | None = None, source: str = "typed") -> None:
     medicine = store.get("medicines", medicine_id)
     store.insert("medicine_events", medicine_id=medicine_id, kind=kind, event_date=when, reason=reason,
                  name=medicine["name"], strength=medicine["strength"], pattern=medicine["pattern"],
                  units_milli=medicine["units_milli"], purpose=medicine["purpose"],
                  prescriber=medicine["prescriber"], start_date=medicine["start_date"],
-                 visit_id=visit_id, recorded_by=by, created_at=clock.now())
+                 visit_id=visit_id, recorded_by=by, created_at=clock.now(), source=source)
     check_history(store, medicine_id)
 
 
@@ -201,9 +201,11 @@ def check_history(store, medicine_id: int, moved_to: str | None = None) -> None:
         raise DateClash({"form": t("medicine.error.clash", medicine=medicine["name"], date=day(other))})
 
 
-def add(store, person_id: int, values: dict, *, by: str, visit_id: int | None = None) -> int:
+def add(store, person_id: int, values: dict, *, by: str, visit_id: int | None = None,
+        reason: str | None = None, source: str = "typed") -> int:
     medicine_id = store.insert("medicines", person_id=person_id, created_at=clock.now(), **values)
-    _record(store, medicine_id, "started", values["start_date"], by=by, visit_id=visit_id)
+    _record(store, medicine_id, "started", values["start_date"], by=by, visit_id=visit_id, reason=reason,
+            source=source)
     return medicine_id
 
 
@@ -231,7 +233,7 @@ def _check_date(store, medicine, when: str, field: str) -> None:
 
 def change(store, medicine_id: int, values: dict, when: str, *, seen: int, by: str,
            reason: str | None = None, changed_by: str | None = None, visit_id: int | None = None,
-           field: str = "date", same_field: str = "strength") -> None:
+           field: str = "date", same_field: str = "strength", source: str = "typed") -> None:
     medicine = _guard(store, medicine_id, seen)
     if all(values[key] == medicine[key] for key in ("strength", "pattern", "units_milli")):
         raise FormError({same_field: t("medicine.error.no_change")})
@@ -246,7 +248,7 @@ def change(store, medicine_id: int, values: dict, when: str, *, seen: int, by: s
         # Old rate up to the change, new rate after it. As-needed use counts as nothing.
         stock, counted = rebased_stock(stock, counted, medicine["units_milli"] or 0, when)
     store.update("medicines", medicine_id, stock_milli=stock, stock_date=counted, **update)
-    _record(store, medicine_id, "changed", when, by=by, reason=reason, visit_id=visit_id)
+    _record(store, medicine_id, "changed", when, by=by, reason=reason, visit_id=visit_id, source=source)
 
 
 def stop(store, medicine_id: int, when: str, *, seen: int, by: str, reason: str | None = None,
@@ -257,7 +259,8 @@ def stop(store, medicine_id: int, when: str, *, seen: int, by: str, reason: str 
     _record(store, medicine_id, "stopped", when, by=by, reason=reason, visit_id=visit_id)
 
 
-def correct(store, medicine_id: int, values: dict, *, seen: int, by: str) -> None:
+def correct(store, medicine_id: int, values: dict, *, seen: int, by: str, reason: str | None = None,
+            source: str = "typed") -> None:
     """Fix a typing mistake. It is not a treatment change and leaves the stock alone."""
     medicine = _guard(store, medicine_id, seen, ("current", "stopped"))
     start = values["start_date"]
@@ -266,7 +269,7 @@ def correct(store, medicine_id: int, values: dict, *, seen: int, by: str) -> Non
         if later and start > min(later):
                 raise FormError({"start_date": t("medicine.error.start_order", date=day(min(later)))})
     store.update("medicines", medicine_id, **values)
-    _record(store, medicine_id, "corrected", clock.today().isoformat(), by=by)
+    _record(store, medicine_id, "corrected", clock.today().isoformat(), by=by, reason=reason, source=source)
 
 
 def undo_stop(store, medicine_id: int, *, by: str) -> None:
@@ -393,7 +396,7 @@ def _history_rows(medicine) -> list:
         words = describe(entry) if kind in ("started", "changed", "stopped") else {
             "verb": t(f"change.{kind}"), "what": "", "date": describe({**entry, "kind": "stopped"})["date"],
             "note": None}
-        rows.append({**words, "by": event["recorded_by"], "kind": kind})
+        rows.append({**words, "by": event["recorded_by"], "kind": kind, "photo": event["source"] == "photo"})
         current = values
     return rows[::-1]
 

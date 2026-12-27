@@ -6,9 +6,16 @@ import re
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from conftest import JPG, PASSWORD, PDF, Browser, text
 from smriticare.wrapup import said_hash
 from test_isolation import populate
+
+
+@pytest.fixture
+def app(ai_app):
+    return ai_app
 
 
 def full_family(owner, now):

@@ -13,6 +13,7 @@
 {% set show_nav = user and not hide_nav and not user['must_change_password'] %}
 <body{% if show_nav %} class="has-nav"{% endif %}>
 <a class="skip" href="#main">{{ t('nav.skip') }}</a>
+{% if config['AI_PROVIDER'] == 'fake' %}<p class="test-banner">{{ t('ai.test_banner') }}</p>{% endif %}
 <header class="cover">
   <div class="cover-in">
     <a class="wordmark" href="{{ url_for('home.home') if user else url_for('public.welcome') }}">{{ app_name }}</a>
