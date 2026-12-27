@@ -69,5 +69,25 @@
   </dl>
   <p>{{ t('statement.gst.' ~ project.gst_mode) }}</p>
   <p class="quiet">{{ t('honest') }}</p>
+  {% if set_aside %}
+  <section>
+    <h2 class="small-head">{{ t('statement.set_aside_head', business=g.workspace.business_name) }}</h2>
+    <p>{{ t('statement.set_aside_line', business=g.workspace.business_name) }}</p>
+    <table>
+      <thead><tr><th scope="col">{{ t('statement.extra') }}</th><th scope="col">{{ t('statement.answer') }}</th><th scope="col" class="num">{{ t('statement.amount') }}</th><th scope="col">{{ t('statement.answered') }}</th><th scope="col">{{ t('statement.set_aside') }}</th></tr></thead>
+      <tbody>
+      {% for r in set_aside %}
+        <tr>
+          <td data-th="{{ t('statement.extra') }}">{{ t('item.scope_name', project=project.title) if r.kind == 'scope' else r.title }}</td>
+          <td data-th="{{ t('statement.answer') }}">{{ t('statement.said.' ~ r.answer) }}</td>
+          <td data-th="{{ t('statement.amount') }}" class="num">{{ t('client.no_charge') if r.no_charge else rupees(r.price_paise) }}</td>
+          <td data-th="{{ t('statement.answered') }}" class="when">{{ day_of(r.closed_at) }}</td>
+          <td data-th="{{ t('statement.set_aside') }}" class="when">{{ day_of(r.set_aside_at) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
 </article>
 {% endblock %}

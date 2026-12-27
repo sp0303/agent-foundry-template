@@ -57,7 +57,7 @@
 {# A confirmation of a note that was already billed, when the two prices differ. #}
 {% macro billing_words(already, price, billed) %}
 {% if already and already > price %}<span class="billing-note">{{ t('billing.over', amount=rupees(already - price)) }}</span>
-{% elif already and already < price and not billed %}<span class="billing-note">{{ t('billing.already', amount=rupees(already)) }}</span>{% endif %}
+{% elif already and already <= price and not billed %}<span class="billing-note">{{ t('billing.already', amount=rupees(already)) }}</span>{% endif %}
 {% endmacro %}
 
 {# A figure in a tally. Long ones get a smaller size, because a figure never wraps. #}
@@ -87,7 +87,7 @@
 {% endmacro %}
 
 {# What a client is agreeing to. Fed only by the offer dict. #}
-{% macro offer_body(o, level=1, old=false, when='open') %}
+{% macro offer_body(o, level=1, old=false, when='open', tally_head=none) %}
 <p class="for">{{ t('client.for', project=o.project) }}</p>
 <h{{ level }} class="chit-title">{{ t('client.scope_title') if o.kind == 'scope' else o.title }}</h{{ level }}>
 {% if o.kind == 'scope' %}
@@ -115,6 +115,7 @@
 <p class="date">{{ t('client.delivery_by', date=date_text(o.delivery_date)) }}</p>
 {% endif %}
 {% if o.total_before is defined %}
+{% if tally_head %}<h{{ level + 1 }} class="small-head">{{ t(tally_head) }}</h{{ level + 1 }}>{% endif %}
 <dl class="tally">
   <div><dt>{{ t('tally.before' if when == 'approved' else 'tally.so_far') }}</dt>{{ figure(o.total_before) }}</div>
   <div><dt>{{ t('tally.this') }}</dt>{{ figure(o.price_paise or 0, '+ ') }}</div>

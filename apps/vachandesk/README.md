@@ -115,6 +115,7 @@ link.
    - On an approved extra whose link they had cut off since the backup, press "This link
      reached the wrong person" again: approved pages stay readable after a restore. It gives a
      fresh link to send.
+   - Set aside again any answer they had set aside since the backup: until then it counts again.
    - Anything agreed or added since the backup is gone and has to be entered again.
 
 ## Operator commands
@@ -135,6 +136,9 @@ link.
   `MaxRetentionSec=180day`). The privacy page says so.
 - An approval cannot be edited in the app, and database triggers stop a bug from doing it.
   Someone with the database file can drop a trigger, so never call it tamper-proof.
+- A link shows that someone holding it said yes, not who. An owner can set aside an answer that
+  was not their client's: it stops counting, but the record stays, old links and later versions
+  say so, and the statement lists it. That makes misuse visible; it does not prevent it.
 - Sign-in is limited per address, per name and per browser. A browser that has signed in before
   has its own allowance, so a stranger hammering a login name cannot lock its owner out there.
   A new browser can be locked out for up to an hour; the recovery code still works.

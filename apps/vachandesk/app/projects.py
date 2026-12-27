@@ -19,7 +19,7 @@ def is_locked(rows):
                for r in rows)
 
 
-STEP = {"noted": 0, "sent": 0, "asked": 1, "replied": 2, "billed": 4}
+STEP = {"noted": 0, "sent": 0, "asked": 1, "replied": 2, "billed": 4, "set_aside": 5}
 CLOSING = 3  # approved, declined, withdrawn, removed
 
 
@@ -36,7 +36,9 @@ def timeline(rows, billed, questions):
         if r["sent_at"] is not None:
             events.append((r["sent_at"], "sent", r["title"], r["id"]))
         if r["closed_at"] is not None:
-            events.append((r["closed_at"], r["status"], r["title"], r["id"]))
+            events.append((r["closed_at"], r.get("answer") or r["status"], r["title"], r["id"]))
+        if r.get("set_aside_at") is not None:
+            events.append((r["set_aside_at"], "set_aside", r["title"], r["id"]))
     for item_id, at in billed.items():
         if item_id in titles:
             events.append((at, "billed", titles[item_id], item_id))
@@ -64,9 +66,10 @@ def view(project_id):
         project, client, rows, billed = _load(store, project_id)
         undo = items.billing_ids(store)
         questions = store.query(
-            "SELECT q.* FROM questions q JOIN items i ON i.id=q.item_id "
+            "SELECT q.* FROM questions q JOIN items_now i ON i.id=q.item_id "
             "WHERE q.workspace_id=:wid AND i.project_id=:pid", {"pid": project_id})
-    figures = tally.project(project["agreed_paise"], project["delivery_date"], rows, billed)
+    figures = tally.project(project["agreed_paise"], project["delivery_date"], rows, billed,
+                            items.set_aside_billed(store))
     later_of = items.later_by_id(rows)
     now = clock.now()
     answered = tally.answered_notes(rows)
@@ -76,7 +79,9 @@ def view(project_id):
                  "billed": row["id"] in billed, "answered": row["id"] in answered,
                  "already": figures["already"].get(row["id"], 0),
                  "refused": figures["refused"].get(row["id"]), "undo": undo.get(row["id"]),
-                 "counted": row["id"] in figures["counted_ids"]}
+                 "counted": row["id"] in figures["counted_ids"],
+                 "set_aside_billed": figures["set_aside_billed"].get(row["id"]),
+                 "held": row["id"] in figures["held"]}
         if row["kind"] == "scope":
             scope = entry
         elif entry["state"] != "removed":
@@ -126,13 +131,28 @@ def scope(project_id):
     return redirect(url_for("extras.share", item_id=item_id), 303)
 
 
+def _set_aside_rows(project, rows):
+    """Set-aside answers, oldest first, until a later version has an answer that stands."""
+    later = items.successors(rows)
+
+    def replaced(row):
+        while row["id"] in later:
+            row = later[row["id"]]
+            if row["status"] in tally.ANSWERED:
+                return True
+        return False
+
+    gone = [r for r in rows if r["status"] == "set_aside" and not replaced(r)]
+    return sorted(gone, key=lambda r: (r["closed_at"], r["id"]))
+
+
 @bp.get("/projects/<int:project_id>/statement")
 def statement(project_id):
     store = g.store
     with tx(write=False):
         project, client, rows, billed = _load(store, project_id)
         records = {a["item_id"]: a for a in store.query(
-            "SELECT a.* FROM approvals a JOIN items i ON i.id=a.item_id "
+            "SELECT a.* FROM approvals a JOIN items_now i ON i.id=a.item_id "
             "WHERE a.workspace_id=:wid AND i.project_id=:pid", {"pid": project_id})}
     figures = tally.project(project["agreed_paise"], project["delivery_date"], rows, billed)
     approved, noted, confirmed_scope = [], [], None
@@ -154,4 +174,5 @@ def statement(project_id):
     wording = confirmed_scope["shown"] if confirmed_scope else project
     return render_template(
         "statement.html", project=project, client=client, figures=figures, approved=approved,
-        noted=noted, scope=confirmed_scope, wording=wording, today=clock.today().isoformat())
+        noted=noted, scope=confirmed_scope, wording=wording, today=clock.today().isoformat(),
+        set_aside=_set_aside_rows(project, rows))

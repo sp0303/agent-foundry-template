@@ -214,7 +214,8 @@ def dump(app, workspace_id):
     """Every row of one workspace, to prove nothing changed."""
     conn = db.connect(db.path(app.config["DATA_DIR"]))
     try:
-        tables = ["clients", "projects", "items", "approvals", "questions", "billings"]
+        tables = ["clients", "projects", "items", "approvals", "questions", "billings",
+                  "set_asides"]
         data = {t: [tuple(r) for r in conn.execute(
             f"SELECT * FROM {t} WHERE workspace_id=? ORDER BY 1", (workspace_id,))] for t in tables}
         data["workspaces"] = [tuple(r) for r in conn.execute(

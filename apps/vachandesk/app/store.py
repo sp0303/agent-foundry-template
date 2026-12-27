@@ -2,8 +2,10 @@
 from flask import abort
 
 TABLES = {"clients", "projects", "items", "approvals", "questions", "billings", "dead_links",
-          "fresh_links", "sessions"}
-KEYS = {"approvals": "item_id", "billings": "item_id", "dead_links": "link_hash",
+          "fresh_links", "set_asides", "sessions"}
+# Items are read through a view in which a set-aside answer is neither a yes nor a no.
+READ_AS = {"items": "items_now"}
+KEYS = {"set_asides": "item_id", "approvals": "item_id", "billings": "item_id", "dead_links": "link_hash",
         "fresh_links": "link_hash", "sessions": "token_hash"}
 
 
@@ -23,7 +25,8 @@ class WorkspaceStore:
             return None
         column = KEYS.get(table, "id")
         row = self.conn.execute(
-            f"SELECT * FROM {self._table(table)} WHERE {column}=? AND workspace_id=?",
+            f"SELECT * FROM {READ_AS.get(table, self._table(table))} "
+            f"WHERE {column}=? AND workspace_id=?",
             (key, self.workspace_id)).fetchone()
         return dict(row) if row else None
 

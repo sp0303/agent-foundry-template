@@ -7,10 +7,12 @@ import re
 import zipfile
 
 from . import money
+from .store import READ_AS
 
 EXPORTED = {
     "clients": "id", "projects": "id", "items": "id", "approvals": "item_id",
     "questions": "id", "billings": "item_id", "dead_links": "item_id, cut_at", "fresh_links": "item_id, created_at",
+    "set_asides": "item_id",
 }
 # Hashes, nonces and form keys stay out; sessions are not exported at all.
 LEFT_OUT = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}
@@ -69,8 +71,8 @@ def _rows(store, table):
     if table == "workspaces":
         yield _clean(store.workspace())
         return
-    for row in store.each(
-            f"SELECT * FROM {table} WHERE workspace_id=:wid ORDER BY {EXPORTED[table]}"):
+    for row in store.each(f"SELECT * FROM {READ_AS.get(table, table)} "
+                          f"WHERE workspace_id=:wid ORDER BY {EXPORTED[table]}"):
         yield _clean(row)
 
 
@@ -103,4 +105,5 @@ def archive(store, target):
 
 def _columns(store, table):
     return [r["name"] for r in store.query(
-        "SELECT name FROM pragma_table_info(:table) WHERE :wid IS NOT NULL", {"table": table})]
+        "SELECT name FROM pragma_table_info(:table) WHERE :wid IS NOT NULL",
+        {"table": READ_AS.get(table, table)})]

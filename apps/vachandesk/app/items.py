@@ -1,4 +1,7 @@
-"""The state machine. The only writer of items, approvals and billings.
+"""The state machine. The only writer of items, approvals, billings and set_asides.
+
+Items are read through the view items_now, where an answer the owner has set aside is neither
+'approved' nor 'declined': code that asks for either then leaves it out by itself.
 
 draft --send--> sent --approve--> approved
                      --decline--> declined
@@ -10,6 +13,7 @@ from . import clock, links, offer, tally
 from .db import tx
 
 SCOPE_DAYS = 7
+FRESH_LINKS = 20  # fresh links for one extra or scope, all versions together
 
 
 class Refused(Exception):
@@ -26,8 +30,8 @@ class Refused(Exception):
 
 def rows(store, project_id=None):
     if project_id is None:
-        return store.query("SELECT * FROM items WHERE workspace_id=:wid ORDER BY id")
-    return store.query("SELECT * FROM items WHERE workspace_id=:wid AND project_id=:pid ORDER BY id",
+        return store.query("SELECT * FROM items_now WHERE workspace_id=:wid ORDER BY id")
+    return store.query("SELECT * FROM items_now WHERE workspace_id=:wid AND project_id=:pid ORDER BY id",
                        {"pid": project_id})
 
 
@@ -37,7 +41,7 @@ def billed(store):
     found = {r["item_id"]: r["billed_at"]
              for r in store.query("SELECT item_id, billed_at FROM billings WHERE workspace_id=:wid")}
     for row in store.query(
-            "SELECT i.id, b.billed_at FROM items i JOIN items n ON n.id=i.confirms_id "
+            "SELECT i.id, b.billed_at FROM items_now i JOIN items_now n ON n.id=i.confirms_id "
             "JOIN billings b ON b.item_id=n.id WHERE i.workspace_id=:wid AND i.status='approved' "
             "AND i.price_paise <= n.price_paise"):
         found.setdefault(row["id"], row["billed_at"])
@@ -50,9 +54,25 @@ def billing_ids(store):
     found = {r["item_id"]: r["id"]
              for r in store.query("SELECT item_id, id FROM billings WHERE workspace_id=:wid")}
     for row in store.query(
-            "SELECT i.id AS item, b.id AS billing FROM items i JOIN billings b "
+            "SELECT i.id AS item, b.id AS billing FROM items_now i JOIN billings b "
             "ON b.item_id=i.confirms_id WHERE i.workspace_id=:wid AND i.status='approved'"):
         found.setdefault(row["item"], row["billing"])
+    return found
+
+
+def set_aside_billed(store):
+    """{item id: paise} billed for an answer that was then set aside: what its billing added to
+    those made before it for the same work, so only the difference if a note was billed first."""
+    every = {r["id"]: r for r in rows(store)}
+    line = tally.lines(list(every.values()))
+    reached, found = {}, {}
+    for billing in store.query(
+            "SELECT item_id FROM billings WHERE workspace_id=:wid ORDER BY id"):
+        item = every[billing["item_id"]]
+        before = reached.get(line[item["id"]], 0)
+        if item["status"] == "set_aside":
+            found[item["id"]] = max(item["price_paise"] - before, 0)
+        reached[line[item["id"]]] = max(before, item["price_paise"])
     return found
 
 
@@ -79,16 +99,16 @@ def chain(store, item):
     """Every version after this one, oldest first."""
     return store.query(
         "WITH RECURSIVE after(id) AS ("
-        " SELECT id FROM items WHERE workspace_id=:wid AND replaces_id=:id"
-        " UNION ALL SELECT i.id FROM items i JOIN after a ON i.replaces_id=a.id) "
-        "SELECT * FROM items WHERE workspace_id=:wid AND id IN after ORDER BY id",
+        " SELECT id FROM items_now WHERE workspace_id=:wid AND replaces_id=:id"
+        " UNION ALL SELECT i.id FROM items_now i JOIN after a ON i.replaces_id=a.id) "
+        "SELECT * FROM items_now WHERE workspace_id=:wid AND id IN after ORDER BY id",
         {"id": item["id"]})
 
 
 def view_state(item, later, now):
     """The first that fits (architecture 5.2). Expiry is worked out, never stored."""
     status = item["status"]
-    if status in ("noted", "removed", "draft", "approved"):
+    if status in ("noted", "removed", "draft", "approved", "set_aside"):
         return status
     if any(v["sent_at"] is not None for v in later):
         return "replaced"
@@ -111,7 +131,8 @@ def newest_sent(later):
 # ---- limits ----------------------------------------------------------------
 
 def count_extras(store):
-    return store.one("SELECT COUNT(*) AS n FROM items WHERE workspace_id=:wid AND kind<>'scope'")["n"]
+    return store.one(
+        "SELECT COUNT(*) AS n FROM items_now WHERE workspace_id=:wid AND kind<>'scope'")["n"]
 
 
 def check_extra_limit(store, plan):
@@ -183,7 +204,7 @@ def send_scope(store, project_id, plan):
     with tx():
         project = store.get("projects", project_id)
         previous = store.one(
-            "SELECT * FROM items WHERE workspace_id=:wid AND project_id=:pid AND kind='scope' "
+            "SELECT * FROM items_now WHERE workspace_id=:wid AND project_id=:pid AND kind='scope' "
             "ORDER BY id DESC LIMIT 1", {"pid": project_id})
         now = clock.now()
         if previous and previous["status"] == "approved":
@@ -277,17 +298,58 @@ def revise(store, item_id, plan):
             raise Refused("error.said_yes")
         if item["kind"] != "extra" or item["status"] == "draft" or chain(store, item):
             raise Refused("error.no_revise")
+        _check_note_kept(store, item)
         check_version_limit(item, plan)
         check_extra_limit(store, plan)
         if item["status"] == "sent":
             _withdraw(store, item_id, now)  # an expired one stays as it is
-        project = store.get("projects", item["project_id"])
-        wording = {name: item[name] for name in
-                   ("title", "details", "price_paise", "no_charge", "value_paise", "extra_days")}
-        today = clock.today().toordinal()
-        wording["valid_until"] = date.fromordinal(today + 7).isoformat()
-        return create_draft(store, project, wording, version=item["version"] + 1,
-                            replaces_id=item_id, confirms_id=item["confirms_id"])
+        return _next_version(store, item)
+
+
+WORDING = ("title", "details", "price_paise", "no_charge", "value_paise", "extra_days")
+
+
+def _check_note_kept(store, item):
+    """A removed note must not be asked about again."""
+    if item["confirms_id"] and store.get("items", item["confirms_id"])["status"] == "removed":
+        raise Refused("error.not_noted")
+
+
+def _next_version(store, item):
+    """A draft with the same words and price, valid for 7 days. Inside the transaction."""
+    wording = {name: item[name] for name in WORDING}
+    wording["valid_until"] = date.fromordinal(clock.today().toordinal() + 7).isoformat()
+    return create_draft(store, store.get("projects", item["project_id"]), wording,
+                        version=item["version"] + 1, replaces_id=item["id"],
+                        confirms_id=item["confirms_id"])
+
+
+def send_again(store, item_id, plan):
+    """A set-aside extra, sent again unchanged. Returns the new version, or the one already
+    open if this was pressed before."""
+    with tx():
+        item = store.get("items", item_id)
+        if item["status"] != "set_aside" or item["kind"] != "extra":
+            raise Refused("error.not_set_aside")
+        later = chain(store, item)
+        if later:
+            if state(store, later[-1]) == "open":
+                return later[-1]["id"]
+            raise Refused("error.newer_exists")
+        _check_note_kept(store, item)
+        check_version_limit(item, plan)
+        check_extra_limit(store, plan)
+        new_id = _next_version(store, item)
+        send(store, new_id)
+        return new_id
+
+
+def same_again(store, item):
+    """Sent unchanged after a set-aside answer: the message must not say it was updated."""
+    if not item["replaces_id"]:
+        return False
+    before = store.get("items", item["replaces_id"])
+    return before["status"] == "set_aside" and all(before[n] == item[n] for n in WORDING)
 
 
 def create_noted(store, project, fields, form_key):
@@ -297,7 +359,8 @@ def create_noted(store, project, fields, form_key):
 
 
 def confirmations(store, note_id):
-    return store.query("SELECT * FROM items WHERE workspace_id=:wid AND confirms_id=:id ORDER BY id",
+    return store.query(
+        "SELECT * FROM items_now WHERE workspace_id=:wid AND confirms_id=:id ORDER BY id",
                        {"id": note_id})
 
 
@@ -349,7 +412,11 @@ def mark_billed(store, item_id, owed=None):
             raise Refused("error.not_billable")
         done = billed(store)
         if item_id not in done:
+            if item_id in tally.held_notes(everything, done):
+                raise Refused("error.billed_set_aside")
             already = tally.already_billed(live, everything, done).get(item_id, 0)
+            if already >= item["price_paise"]:
+                raise Refused("error.not_billable")
             if owed is not None and owed != str(item["price_paise"] - already):
                 return False
             now = clock.now()
@@ -396,27 +463,76 @@ def refuse_dead(store, link_hash):
         raise Refused("client.cut", 410)
 
 
+def versions(store, item):
+    """Every version of one extra or scope, oldest first."""
+    while item["replaces_id"]:
+        item = store.get("items", item["replaces_id"])
+    return [item, *chain(store, item)]
+
+
+def _cut(store, sent, now):
+    for version in sent:
+        digest = links.current(version)[1]
+        if not store.find("dead_links", digest):
+            store.insert("dead_links", {"link_hash": digest, "item_id": version["id"],
+                                        "reason": "wrong_person", "cut_at": now})
+
+
+def fresh_count(store, every):
+    marks = {f"v{n}": v["id"] for n, v in enumerate(every)}
+    return store.one("SELECT COUNT(*) AS n FROM fresh_links WHERE workspace_id=:wid AND item_id "
+                     f"IN ({','.join(':' + m for m in marks)})", marks)["n"]
+
+
+def _fresh_link(store, every, version, now):
+    """A new link, in place, for a version whose link was just cut. After FRESH_LINKS there is
+    none, and an open version is withdrawn so that nothing waits on a dead link."""
+    if fresh_count(store, every) >= FRESH_LINKS:
+        _withdraw(store, version["id"], now)
+        return False
+    nonce, digest = links.new()
+    store.insert("fresh_links", {"link_hash": digest, "link_nonce": nonce,
+                                 "item_id": version["id"], "created_at": now})
+    return True
+
+
 def cut_links(store, item_id):
     """The link reached the wrong person. Every link sent so far, older versions included, stops
-    for good, and the newest version that was sent gets a fresh one, in place. Returns its id."""
+    for good, and the newest version that was sent gets a fresh one, in place. Returns its id and
+    whether it got one."""
     with tx():
         item = store.get("items", item_id)
         if item["sent_at"] is None:
             raise Refused("error.never_sent")
-        first = item
-        while first["replaces_id"]:
-            first = store.get("items", first["replaces_id"])
-        sent = [v for v in [first, *chain(store, first)] if v["sent_at"] is not None]
+        every = versions(store, item)
+        sent = [v for v in every if v["sent_at"] is not None]
+        if sent[-1]["status"] == "set_aside":
+            raise Refused("error.set_aside")
         now = clock.now()
-        for version in sent:
-            digest = links.current(version)[1]
-            if not store.find("dead_links", digest):
-                store.insert("dead_links", {"link_hash": digest, "item_id": version["id"],
-                                            "reason": "wrong_person", "cut_at": now})
-        nonce, digest = links.new()
-        store.insert("fresh_links", {"link_hash": digest, "link_nonce": nonce,
-                                     "item_id": sent[-1]["id"], "created_at": now})
-        return sent[-1]["id"]
+        _cut(store, sent, now)
+        return sent[-1]["id"], _fresh_link(store, every, sent[-1], now)
+
+
+def set_aside(store, item_id, reason):
+    """The answer was not from the client. It stops counting and every link sent for it, all
+    versions, is cut; the record stays. Nothing changes the second time. Returns the id of a
+    newer version that got a fresh link, or None."""
+    with tx():
+        item = store.get("items", item_id)
+        if item["status"] == "set_aside":
+            return None
+        if item["status"] not in tally.ANSWERED:
+            raise Refused("error.not_answered")
+        every = versions(store, item)
+        sent = [v for v in every if v["sent_at"] is not None]
+        now = clock.now()
+        _cut(store, sent, now)
+        store.insert("set_asides", {"item_id": item_id, "reason": reason, "set_aside_at": now})
+        newest = sent[-1]
+        if newest["id"] != item_id and newest["status"] != "set_aside" \
+                and _fresh_link(store, every, newest, now):
+            return newest["id"]
+        return None
 
 
 def nudged(store, item_id):

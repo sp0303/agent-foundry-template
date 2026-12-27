@@ -174,14 +174,14 @@ def test_report_counts_two_channels(make_app, fake_clock):
 
 
 def test_migration_copies_an_existing_database_first(app, owner, monkeypatch, tmp_path):
-    extra = tmp_path / "002_more.sql"
-    extra.write_text("BEGIN; CREATE TABLE more(x); PRAGMA user_version = 2; COMMIT;")
+    extra = tmp_path / "003_more.sql"
+    extra.write_text("BEGIN; CREATE TABLE more(x); PRAGMA user_version = 3; COMMIT;")
     found = db.migrations()
-    monkeypatch.setattr(db, "migrations", lambda: found + [(2, extra)])
+    monkeypatch.setattr(db, "migrations", lambda: found + [(3, extra)])
     cli.initialise(app.config)
     backups = list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.db"))
     assert len(backups) == 1
-    assert sqlite3.connect(backups[0]).execute("PRAGMA user_version").fetchone()[0] == 1
+    assert sqlite3.connect(backups[0]).execute("PRAGMA user_version").fetchone()[0] == 2
     monkeypatch.setattr(db, "migrations", lambda: found)
     with pytest.raises(SystemExit):
         cli.initialise(app.config)

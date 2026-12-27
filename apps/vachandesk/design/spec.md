@@ -40,6 +40,8 @@ Back links are text at top left naming the parent ("< Sharma website").
 
 **Starting scope (optional):** Project page > **Get a yes on the starting scope** > Send sheet > same client page layout, titled "Here's what we agreed to start".
 
+**Wrong person answered:** Extra page > **This answer wasn't from my client** > reason > **Yes, set it aside** > **Send it again** or **Change it first** (3.7).
+
 ## 3. Screens
 
 Every form: label above field, hint below label, errors below field starting with "!" and the fix, plus a summary box at top that takes focus. Kept values survive errors. Button shows "Sending..." and disables after one press. Success is a one-line banner with `role="status"`.
@@ -71,11 +73,20 @@ States (same page; status line and stamp change; controls removed unless stated)
 | Being replaced (new version not yet sent) | "{business} is updating this." No buttons |
 | Replaced (new version sent) | "There's a newer version of this." Old price struck through with the word "Old". Primary button **See the newer version** |
 | Withdrawn | "{business} took this one back." No buttons |
+| Answer set aside (any link sent for it) | h1 "This link no longer works." then "An answer about this was set aside on {date}. The business says it wasn't from its client. If it was you, please ask whoever sent you this link." No title, price, names, stamp or buttons |
 | Question waiting | thread shows "You asked" and "Waiting for a reply"; all actions remain |
 | Answered | "{business} replied" above the actions |
 | Empty name | "! Type your name so we know who said yes." focus moves to field |
 | Save failed | "! That didn't go through. Nothing was recorded. Try again." |
 | Not found | "This link doesn't work. Check you copied all of it, or ask the person who sent it." |
+
+**Notice on a later version**, after an answer was set aside: a plain box (`.banner--wait`, `role="note"`, no icon, no "!") after the tally and thread, directly above **Your name**.
+
+- Heading (bold text): "About an earlier answer"
+- One line per set-aside answer, oldest first: "A yes to ₹4,000, given on 24 June 2026, has been set aside." Variants: "A no to ₹4,000, ...", "A yes at no charge, ...", "A no at no charge, ...".
+- Then: "{business} says it wasn't from you. If it was, please talk to them before you answer."
+
+Never the typed name or reason. It is part of what the client saw, so it stays on the page and its print after they answer. Once they have answered it is history: quiet text (no amber box), past tense, no instruction, under the same heading: "Before you answered, an earlier yes to ₹4,000, given on 24 June 2026, had been set aside. {business} said it wasn't from you." (likewise "no", and "at no charge"). The stored record does not change.
 
 The totals on Approved show the figures as they were approved. Never show other extras, lists or the freelancer's notes.
 
@@ -107,7 +118,9 @@ Order:
 5. **Questions to answer** (name, question, **Reply**).
 6. **Said yes, not billed** (title, client, price, **Mark billed**).
 7. **Waiting for a yes**, oldest first (title, client, price, "Sent 4 days ago", "Expires in 2 days", **Nudge**).
-8. **Recently closed** (declined, expired) with **Send again**.
+8. **Recently closed** (declined, expired, set aside) with **Send again**.
+
+Set-aside answers are in no figure in items 2 to 4 or in list 6. One with no later version sits in list 8 for 30 days: title, client, status word **Set aside**, "Set aside on {date}", button **Send it again**. If it was billed, a row where "the client said no" rows show: title, client, "You billed ₹4,000 for this, and that answer was set aside", **Undo billed**; it stays until undone.
 
 Waiting money is never added into items 2 to 4. A short jump line under the headline, "1 question, 3 waiting", links to 5 and 7 so urgent work stays one tap away.
 
@@ -128,8 +141,26 @@ Chit as the client sees it, status word, sent/valid dates, thread with field **Y
 - Draft: **Send**, **Edit**, **Delete draft** (confirm "Delete this draft?").
 - Sent: **Nudge**, **Copy link**, **Change and resend**, **Withdraw** (confirm "Your client's link will say you took it back.").
 - Approved: stamp, record block (name, time, exact wording), **Mark billed**; once billed, "Billed" with **Undo billed**. The approval record is never editable; billing is tracked separately. A billed note confirmed at a higher price shows "₹2,000 of this is already billed" and only the difference is unbilled; at a lower price "You billed ₹X more than agreed" and nothing is owed (same on Home, project, CSV). A billed note the client refused shows "You billed ₹X for this, and the client said no" with **Undo billed** and **Remove** until one is used.
-- Sent, any state: **This link reached the wrong person** (confirm "Every link sent for this stops working for good. You get a fresh one to send.", **Yes, cut off the links**). Then the send sheet with a fresh link for the same version and "The old links no longer work. Here is a fresh one to send." The client sees only "This link no longer works. Ask the business for a new one". After a restore, Home lists **Send these links again**.
+- Sent, any state: **This link reached the wrong person** (confirm "Every link sent for this stops working for good. You get a fresh one to send.", on an answered item add "The answer still counts.", **Yes, cut off the links**). Then the send sheet with a fresh link for the same version and "The old links no longer work. Here is a fresh one to send." The client sees only "This link no longer works. Ask the business for a new one". After a restore, Home lists **Send these links again**. An older version whose link was cut shows "This link was cut off. It no longer works." After 20 fresh links: "This link was cut off. No more fresh links for this one." with **Make a new version** (scope: **Get a yes on the starting scope**).
 - Declined, expired, withdrawn: **Make a new version**.
+
+**Setting an answer aside** (approved or declined, extra or scope). Quiet button **This answer wasn't from my client**, after billing controls and above the cut-off button. It opens in place (the usual confirm `details`; a 400 returns with it open):
+
+- "Use this only if someone else answered. It stops counting, and every link sent for it stops working."
+- "It isn't hidden: the record stays, old links and the next version say it was set aside, and the statement lists it. You can't undo this."
+- Field **Why wasn't it from your client?** (required, `maxlength="500"`), hint "Only you see this. For example: the link was forwarded to someone else." Error "! Write a short reason first."
+- Button **Yes, set it aside** (`--danger`).
+
+Then: banner "Set aside. It no longer counts." If a newer version was already sent, its send sheet instead: "Set aside. The old links no longer work. Here is a fresh one to send."
+
+**Extra page, set aside:**
+1. Status word **Set aside**, grey stamp **SET ASIDE** (never PAKKA or NO, and they are removed). h2 "This answer is set aside. It doesn't count."
+2. Chit (its tally lines, if any, under the small heading "As it was sent": they are not the current total), then "The record": "Said yes: {name}, {date and time}" (a no: "Said no on {date and time}", plus their reason if given), the exact wording, "Set aside on {date}", "Your reason (only you see this)".
+3. "Ask again?" with primary **Send it again** ("Same words and price, on a new link, open for 7 days.") and quiet **Change it first** ("Edit the words or price, then send."). No Mark billed, Nudge or Copy link.
+
+Scope: **Send it again**; **Change it first** opens Edit project, only while unlocked. A newer version exists: show only **See the newer version**. A plan or version limit: the usual limit message.
+
+"Send it again" opens the send sheet with the normal send message, not "I've updated". Timeline keeps "Approved: {title}" or "Declined: {title}" and adds "Set aside: {title}".
 
 ### 3.8 Clients
 List: client name, contact, "2 projects", amount to bill. Primary **Add client**. Empty: "No clients yet. Add the one who keeps asking for more."
@@ -140,6 +171,9 @@ Project form: **Project title**, **What's included**, **What's not included**, *
 ### 3.9 Project page
 Title, client; big tally: "Agreed price", "+ Approved extras (2)", "True total"; below it "Not billed yet: ₹6,500" (marked) and "Goodwill given away: ₹3,000"; "Delivery 15 July (was 10 July)". **New extra** (primary), **Statement**. Extras list with status, **Mark billed**, or "Billed" with **Undo billed**. "Scope" (included, not included). Timeline, newest first. Empty: "No extras yet. The total is just the agreed price."
 Agreed price and scope are editable (**Edit project**) until the client confirms the scope or any extra is approved. After that those fields are read-only, with "Locked now that your client has said yes. Add an extra instead."
+A set-aside extra stays in the list with status **Set aside** and counts in no figure. Setting aside the scope yes unlocks the project unless another yes stands.
+
+**"Billed, then set aside" warning:** "You billed ₹4,000 for this, and that answer was set aside" (plain text as the refused-note line, not colour alone) with **Undo billed**. Shows on Home (3.4), this project's row, the extra page (above the chit), and the CSV (amount 0.00, confirmation "Answer set aside"). On every later version's extra page, owner only: "You already billed ₹4,000 for this, on an answer that was set aside. Don't bill it twice." with the same button. If its note was billed first, the amount is only what was billed above the note. While such money is billed, the note is not offered as unbilled anywhere, and marking it billed is refused: "! Not marked. You already billed money for this, on an answer that was set aside. To bill it here instead, undo that billing first." A later yes offers only what goes beyond what was billed. After undo: "Billing undone. Nothing is owed for this, because the answer was set aside.", or "Billing undone. What you noted is back in the unbilled list.", or "Billing undone. The newer version is now in the unbilled list."
 
 ### 3.10 Settings
 Business details form (3.3) with **Save**; "Plan: Free" with limits; **Download all my data** (one at a time); **Sign out**; **Delete workspace**: explains "All data goes and client links stop working.", field **Type your business name to confirm**, red **Delete everything**. Error "! That doesn't match."
@@ -155,6 +189,8 @@ Figures never wrap, on screen or paper; long titles wrap instead. A year is show
 
 A4 portrait, black on white, one page for typical projects; more extras flow onto page 2 with the table head repeated. Order: business name, phone, GSTIN; "Statement of agreed work", date; client, project; included / not included; table **Extra | Approved by | When (IST) | Days | Amount** (no-charge rows read "No charge (value ₹3,000)"); tally (agreed, extras, **total**, goodwill, delivery); "Prices excluding GST."; honest line. Approved extras; then noted ones in their own table headed "Noted by {business}, not confirmed by link" (never "you": the client reads this). A confirmed scope shows who and when, else "Starting scope not confirmed by link". Screen has **Print**; `@media print` hides bar and buttons, keeps rows unbroken. Empty: "No approved extras yet."
 
+**Last section**, only when it has rows, after the tally and notes: h2 "Answers set aside by {business}, not counted", line "{business} says these answers weren't from its client." Table **Extra | Answer | Amount | Answered | Set aside**; Answer reads "Said yes" or "Said no"; no-charge amount "No charge". No names, reasons, stamps or totals. Reflows like the tables above. A row leaves once a later version has an answer that stands.
+
 ## 5. Components and states
 
 | Component | Classes (suggested) | States |
@@ -164,8 +200,8 @@ A4 portrait, black on white, one page for typical projects; more extras flow ont
 | Headline figure | `.headline` | amount owed, zero, all billed |
 | Chit | `.chit` | open, closed (grey label), replaced (struck price) |
 | Tally | `.tally` | with delivery, without, goodwill |
-| Stamp | `.stamp` | approved "PAKKA" (violet), declined "NO" (red), "EXPIRED", "REPLACED", "WITHDRAWN" (grey) |
-| Status word | `.status` | Draft, Waiting, Approved, Declined, Expired, Withdrawn, Replaced, Billed |
+| Stamp | `.stamp` | approved "PAKKA" (violet), declined "NO" (red), "EXPIRED", "REPLACED", "WITHDRAWN", "SET ASIDE" (`--set-aside`, grey, same size as the other grey stamps) |
+| Status word | `.status` | Draft, Waiting, Approved, Declined, Expired, Withdrawn, Replaced, Billed, Set aside (grey) |
 | Row | `.row` | ruled list line, not a card |
 | Thread | `.thread` | waiting, answered |
 | Banner | `.banner` | success, error |
@@ -200,6 +236,7 @@ All pairs below were computed and pass WCAG 2.2 AA in both themes. Re-run if a t
 | on-stamp on stamp; stamp on chit | 4.5 | pass |
 | on-marker on marker; on-ink on ink (bar) | 4.5 | pass |
 | no on no-wash; wait on wait-wash; off on off-wash | 4.5 | pass |
+| off on chit (SET ASIDE stamp): 6.9:1 light, 8.5:1 dark | 4.5 | pass |
 | edge on chit; edge on counter | 3 | pass |
 | focus-on-ink on ink (bar focus ring) | 3 | pass |
 
@@ -248,3 +285,4 @@ All strings live in one file, with whole sentences and named placeholders for Hi
 8. Price and scope lock only after a confirmed scope or an approved extra; billed can be undone; drafts can be deleted.
 9. Both themes pass section 8, with a visible focus ring on the bar; print uses light.
 10. No inline style or script, no outside requests.
+11. Set aside works with JavaScript off and keyboard only; no set-aside item shows PAKKA or NO; the dead link, notice and statement never show the typed name (dead link: no title or price either) or the reason.

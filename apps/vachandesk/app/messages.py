@@ -7,14 +7,15 @@ from .text import t
 
 
 def pick(item, kind=None):
-    """Which message fits this item; kind is 'nudge', 'answered' or 'record' when asked for."""
+    """Which message fits this item; kind is 'nudge', 'answered' or 'record' when asked for, or 'again' when an unchanged
+    extra goes out once more."""
     if kind in ("nudge", "answered", "record"):
         return kind
     if item["kind"] == "scope":
         return "scope"
     if item["no_charge"]:
         return "nocharge"
-    if item["version"] > 1:
+    if item["version"] > 1 and kind != "again":
         return "newversion"
     return "send"
 

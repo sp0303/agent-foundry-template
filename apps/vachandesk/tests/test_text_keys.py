@@ -40,19 +40,24 @@ def test_every_key_built_from_a_variable_exists():
     codes |= {int(c) for c in re.findall(r"Refused\([^)]*, (\d+)\)", code)} - {410}
     codes.add(409)  # Refused's default
     values = {
-        "item.link_cut.": allowed("reason"),
+        "item.link_cut.": allowed("reason") + ["capped"],
         "gst.": allowed("gst_mode"),
         "statement.gst.": allowed("gst_mode"),
         "noted.client_said.": tally.ANSWERED,
         # items.view_state, and "billed" for a page that shows it
         "status.": ["noted", "removed", "draft", "approved", "replaced", "declined", "updating",
-                    "withdrawn", "open", "expired", "billed"],
+                    "withdrawn", "open", "expired", "billed", "set_aside"],
         "stamp.": re.findall(r"stamp\('(\w+)'\)", templates)
-                  + ["declined", "expired", "replaced", "withdrawn"],
+                  + ["declined", "expired", "replaced", "withdrawn", "set_aside"],
         "event.": [*projects.STEP, "project", "approved", "declined", "withdrawn", "removed"],
         "message.": ["send", "scope", "nocharge", "nocharge_plain", "newversion", "nudge",
                      "answered", "record"],
         "month.": range(1, 13),
+        "client.earlier.": tally.ANSWERED,
+        "client.earlier_free.": tally.ANSWERED,
+        "client.before.": tally.ANSWERED,
+        "client.before_free.": tally.ANSWERED,
+        "statement.said.": tally.ANSWERED,
         "error.http.": sorted(codes),
         # the second button of a confirmation
         ".yes": re.findall(r"'([a-z0-9_]+\.[a-z0-9_.]+)'[^)\n]*\bconfirm='", templates),

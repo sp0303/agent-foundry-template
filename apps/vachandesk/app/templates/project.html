@@ -48,16 +48,19 @@
         {% if e.answered %}<span class="quiet">{{ t('noted.answered') }}</span>{% endif %}
         {% if e.billed and e.counted %}{{ m.status('noted', billed=true) }}{% endif %}
       {% else %}
-        {{ m.status(e.state, billed=e.billed) }}
+        {{ m.status(e.state, billed=e.billed and e.state != 'set_aside') }}
       {% endif %}
       {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}
       {% if e.refused %}
         <span class="billing-note">{{ t('billing.refused', amount=rupees(e.refused)) }}</span>
       {% endif %}
-      {% if e.counted and not e.item.no_charge and not e.billed %}
+      {% if e.set_aside_billed %}
+        <span class="billing-note">{{ t('billing.set_aside', amount=rupees(e.set_aside_billed)) }}</span>
+      {% endif %}
+      {% if e.counted and not e.item.no_charge and not e.billed and not e.held and e.item.price_paise > e.already %}
         {{ m.post(url_for('extras.billed', item_id=e.item.id), 'action.mark_billed', fields={'from': 'project', 'owed': e.item.price_paise - e.already}) }}
       {% endif %}
-      {% if e.undo and (e.counted or e.refused) %}
+      {% if e.undo and (e.counted or e.refused or e.set_aside_billed) %}
         {{ m.post(url_for('extras.unbilled', item_id=e.item.id), 'action.undo_billed', fields={'from': 'project', 'billing': e.undo}) }}
       {% endif %}
     </li>
