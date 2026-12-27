@@ -12,11 +12,21 @@ from .forms import row_id as parse_id
 
 # Tables a family can keep adding to. MAX_RECORDS caps each one per family.
 LIMITED = {"doctors", "visits", "medicines", "medicine_events", "reports", "visit_reports", "questions",
-           "follow_ups", "invites"}
+           "follow_ups", "invites", "ai_consents"}
+# A read still "running" after this long belongs to a request that died. A draft is kept this long.
+DEAD_AFTER = 90
+DRAFT_LIFE = 7 * 86400
 
 
 class RecordsFull(Exception):
     """The family already holds as many records of one kind as allowed (HTTP 409)."""
+
+
+def count_month(conn: sqlite3.Connection, month: str, limit: int) -> bool:
+    """Inside a transaction: count one read against the service's month, if it has room."""
+    conn.execute("INSERT OR IGNORE INTO ai_months (month, reads) VALUES (?, 0)", (month,))
+    return conn.execute("UPDATE ai_months SET reads=reads+1 WHERE month=? AND reads<?",
+                        (month, limit)).rowcount == 1
 
 
 class FamilyStore:
@@ -116,3 +126,84 @@ class FamilyStore:
 
     def checkpoint(self) -> None:
         self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    # --- reading a prescription photo -------------------------------------
+
+    def ai_consent(self):
+        """The family's consent in force, whatever it says, or None."""
+        return self._conn.execute("SELECT * FROM ai_consents WHERE family_id=? AND withdrawn_at IS NULL",
+                                  (self.family_id,)).fetchone()
+
+    def opted_in(self, notice: dict) -> bool:
+        """`notice` holds the company, country, retention and version in force now."""
+        consent = self.ai_consent()
+        return consent is not None and all(consent[key] == value for key, value in notice.items())
+
+    def turn_ai_on(self, notice: dict, by: str) -> None:
+        """Inside a transaction. An outdated consent goes, and its drafts with it."""
+        if not self.opted_in(notice):
+            self.turn_ai_off(by)
+            self.insert("ai_consents", **notice, given_by=by, given_at=clock.now())
+
+    def turn_ai_off(self, by: str) -> None:
+        """Inside a transaction."""
+        self._conn.execute("UPDATE ai_consents SET withdrawn_by=?, withdrawn_at=? "
+                           "WHERE family_id=? AND withdrawn_at IS NULL", (by, clock.now(), self.family_id))
+        self._conn.execute("DELETE FROM slip_reads WHERE family_id=?", (self.family_id,))
+
+    def slip_read(self, report_id: int):
+        """The draft or the read in progress for a report, unless it has expired."""
+        now = clock.now()
+        return self.one("SELECT * FROM slip_reads WHERE family_id=:fid AND report_id=:r AND started_at > "
+                        "CASE status WHEN 'running' THEN :dead ELSE :old END",
+                        {"r": report_id, "dead": now - DEAD_AFTER, "old": now - DRAFT_LIFE})
+
+    def reserve_read(self, report_id: int, notice: dict, family_limit: int, month_limit: int) -> tuple:
+        """Count a read and mark it running: ("run", id, day, month), or ("off" | "exists" |
+        "family_limit" | "month_limit",)."""
+        today = clock.today()
+        day, month = today.isoformat(), today.strftime("%Y-%m")
+        with self.tx():
+            if not self.opted_in(notice):
+                return ("off",)
+            if self.slip_read(report_id) is not None:
+                return ("exists",)
+            used = self.one("SELECT reads FROM ai_family_days WHERE family_id=:fid AND day=:d", {"d": day})
+            if used and used["reads"] >= family_limit:
+                return ("family_limit",)
+            if not count_month(self._conn, month, month_limit):
+                return ("month_limit",)
+            self._conn.execute("INSERT INTO ai_family_days (family_id, day, reads) VALUES (?,?,1) "
+                               "ON CONFLICT (family_id, day) DO UPDATE SET reads=reads+1",
+                               (self.family_id, day))
+            self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND report_id=:r", {"r": report_id})
+            read_id = self.insert("slip_reads", report_id=report_id, status="running", started_at=clock.now())
+        return ("run", read_id, day, month)
+
+    def finish_read(self, read_id: int, draft: str) -> bool:
+        """False: opted out, deleted or replaced meanwhile, so the answer is thrown away."""
+        with self.tx():
+            return self.execute("UPDATE slip_reads SET status='unconfirmed', draft=:d "
+                                "WHERE family_id=:fid AND id=:i AND status='running'",
+                                {"d": draft, "i": read_id}) == 1
+
+    def release_read(self, read_id: int, refund: tuple | None = None) -> None:
+        """Forget a failed read. `refund` is (day, month) when nothing was sent."""
+        with self.tx():
+            self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND id=:i AND status='running'",
+                         {"i": read_id})
+            if refund:
+                self._conn.execute("UPDATE ai_family_days SET reads=reads-1 WHERE family_id=? AND day=?",
+                                   (self.family_id, refund[0]))
+                self._conn.execute("UPDATE ai_months SET reads=reads-1 WHERE month=?", (refund[1],))
+
+    def take_draft(self, report_id: int, read_id: int) -> bool:
+        """Inside a transaction: remove the draft a confirm form was made from."""
+        return self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND id=:i AND report_id=:r "
+                            "AND status='unconfirmed' AND started_at > :old",
+                            {"i": read_id, "r": report_id, "old": clock.now() - DRAFT_LIFE}) == 1
+
+    def discard_draft(self, report_id: int) -> None:
+        with self.tx():
+            self.execute("DELETE FROM slip_reads WHERE family_id=:fid AND report_id=:r "
+                         "AND status='unconfirmed'", {"r": report_id})
