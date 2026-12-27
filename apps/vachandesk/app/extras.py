@@ -58,7 +58,7 @@ def read_extra(form, send):
 def _double_submit(store, form_key):
     if not form_key:
         return None
-    return store.one("SELECT id FROM items WHERE workspace_id=:wid AND form_key=:key",
+    return store.one("SELECT id FROM items_now WHERE workspace_id=:wid AND form_key=:key",
                      {"key": form_key})
 
 
@@ -178,6 +178,17 @@ def noted():
     return redirect(url_for("extras.view", item_id=item_id), 303)
 
 
+def _set_aside_warnings(store, item, every, asks, amounts):
+    """Money billed on an answer that was then set aside, to be shown on this page: its own, a
+    later version's ("don't bill it twice") or the note's it was asked about."""
+    billing = items.billing_ids(store)
+    found = [("billing.set_aside" if v["id"] == item["id"] else "billing.set_aside_earlier", v["id"])
+             for v in every if v["id"] <= item["id"]]
+    found += [("billing.set_aside", a["id"]) for a in asks]
+    return [{"key": key, "id": i, "amount": amounts[i], "billing": billing[i]}
+            for key, i in found if i in amounts]
+
+
 def _item_page(item_id, status=200, errors=None, values=None):
     store = g.store
     with tx(write=False):
@@ -198,6 +209,14 @@ def _item_page(item_id, status=200, errors=None, values=None):
         else:
             shown = offer.build(store, item, totals=state in ("open", "draft"))
         asked = items.confirmations(store, item_id) if item["kind"] == "noted" else []
+        every = items.versions(store, item)
+        warnings = _set_aside_warnings(store, item, every, asked, items.set_aside_billed(store))
+        sent = [v for v in every if v["sent_at"] is not None]
+        if cut == "wrong_person" and sent[-1]["id"] == item_id \
+                and items.fresh_count(store, every) >= items.FRESH_LINKS:
+            cut = "capped"
+        removed_note = bool(item["confirms_id"]) \
+            and store.get("items", item["confirms_id"])["status"] == "removed"
     already = tally.already_billed(tally.counted(rows), rows, billed).get(item_id, 0)
     turned_down = {i["id"]: i["price_paise"] for i in tally.refused_billed(rows, billed)}
     note_id = item_id if item["kind"] == "noted" else item["confirms_id"]
@@ -211,7 +230,9 @@ def _item_page(item_id, status=200, errors=None, values=None):
         already=already, cut=cut, refused=refused, undo=undo,
         undo_refused=items.billing_ids(store).get(refused[0]) if refused else None,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
-        events=events, errors=errors or {}, values=values or {}), status
+        events=events, errors=errors or {}, values=values or {}, warnings=warnings,
+        can_cut=item["sent_at"] is not None and not cut and sent[-1]["status"] != "set_aside",
+        removed_note=removed_note, locked=projects.is_locked(rows)), status
 
 
 @bp.get("/items/<int:item_id>")
@@ -270,9 +291,36 @@ def send(item_id):
 
 @bp.post("/items/<int:item_id>/wrong-person")
 def wrong_person(item_id):
-    target = items.cut_links(g.store, item_id)
+    target, fresh = items.cut_links(g.store, item_id)
+    if not fresh:  # the page itself says there are no more
+        return redirect(url_for("extras.view", item_id=target), 303)
     auth.flash("flash.link_cut")
     return redirect(url_for("extras.share", item_id=target), 303)
+
+
+@bp.post("/items/<int:item_id>/set-aside")
+def set_aside(item_id):
+    item = g.store.get("items", item_id)
+    if item["status"] == "set_aside":
+        return _to_item(item_id)
+    if item["status"] not in tally.ANSWERED:
+        raise Refused("error.not_answered")
+    form = forms.Form(request.form)
+    reason = form.text("reason", required="error.set_aside.reason", limit=forms.REASON_MAX,
+                       multiline=True)
+    if form.errors:
+        return _item_page(item_id, 400, errors=form.errors, values={"reason": form.raw("reason")})
+    target = items.set_aside(g.store, item_id, reason)
+    if target is None:
+        return _to_item(item_id, "flash.set_aside")
+    auth.flash("flash.set_aside_resend")
+    return redirect(url_for("extras.share", item_id=target), 303)
+
+
+@bp.post("/items/<int:item_id>/send-again")
+def send_again(item_id):
+    new_id = items.send_again(g.store, item_id, settings.limits(g.store))
+    return redirect(url_for("extras.share", item_id=new_id), 303)
 
 
 @bp.get("/items/<int:item_id>/share")
@@ -291,6 +339,8 @@ def share(item_id):
     whatsapp = mail = text = None
     if link:
         kind = which if which in ("nudge", "answered") else None
+        if kind is None and items.same_again(store, item):
+            kind = "again"
         if state != "open":
             kind = "record"  # nothing to say yes to any more
         text = messages.body(item, project, client, g.workspace, link, kind)
@@ -380,6 +430,9 @@ def unbilled(item_id):
         auth.flash("flash.already_undone")
     elif refused:
         auth.flash("flash.unbilled_refused")
+    elif g.store.get("items", item_id)["status"] == "set_aside":
+        auth.flash("flash.unbilled_set_aside_note" if _owed_after_undo(item_id)
+                   else "flash.unbilled_set_aside")
     else:
         auth.flash("flash.unbilled" if _owed_after_undo(item_id) else "flash.unbilled_nothing")
     return _came_from(item_id)

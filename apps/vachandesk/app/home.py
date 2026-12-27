@@ -34,6 +34,7 @@ def load(store):
     projects = store.query("SELECT * FROM projects WHERE workspace_id=:wid ORDER BY id")
     everything = items.rows(store)
     billed = items.billed(store)
+    set_aside = items.set_aside_billed(store)
     by_project = {}
     for row in everything:
         by_project.setdefault(row["project_id"], []).append(row)
@@ -41,7 +42,7 @@ def load(store):
         project["client"] = clients[project["client_id"]]
         project["items"] = by_project.get(project["id"], [])
         project["figures"] = tally.project(project["agreed_paise"], project["delivery_date"],
-                                           project["items"], billed)
+                                           project["items"], billed, set_aside)
     return {"clients": clients, "projects": projects, "items": everything, "billed": billed}
 
 
@@ -52,15 +53,20 @@ def approvals(store):
 def _row(project, item, records, owed, note, status=None, billing=None):
     record = records.get(item["id"])
     noted = item["kind"] == "noted"
+    if item["status"] == "set_aside":  # the name typed is not the client's
+        approved_by, day = "", clock.local(item["set_aside_at"]).date().isoformat()
+    elif noted:
+        approved_by, day = "", item["agreed_on"]
+    else:
+        approved_by = record["approver_name"]
+        day = clock.local(record["approved_at"]).date().isoformat()
     return {
         "id": item["id"], "client": project["client"]["name"],
         "project": project["title"], "title": item["title"],
         "price_paise": owed, "gst": t("gst." + item["gst_mode"]),
         "days": item["extra_days"], "noted": noted,
         "confirmation": status or (t("noted.words") if noted else t("csv.approved")),
-        "approved_by": "" if noted else record["approver_name"],
-        "date": item["agreed_on"] if noted
-                else clock.local(record["approved_at"]).date().isoformat(),
+        "approved_by": approved_by, "date": day,
         "billing_note": note, "billing": billing}
 
 
@@ -73,7 +79,10 @@ def unbilled_rows(store, data, over=False):
     for project in data["projects"]:
         for item in project["figures"]["overbilled" if over else "unbilled_items"]:
             status = None
-            if over and item.get("refused"):
+            if over and item.get("set_aside_billed"):
+                owed, status = 0, t("csv.set_aside")
+                note = t("billing.set_aside", amount=money.fmt(item["over_paise"]))
+            elif over and item.get("refused"):
                 owed, status = 0, t("csv.declined")
                 note = t("billing.refused", amount=money.fmt(item["over_paise"]))
             elif over:
@@ -114,8 +123,9 @@ def index():
         if state == "open":
             open_ids[item["id"]] = entry
             waiting.append(entry)
-        elif state in ("declined", "expired") and not later:
-            ended = item["closed_at"] if state == "declined" else item["expires_at"]
+        elif state in ("declined", "expired", "set_aside") and not later:
+            ended = {"declined": item["closed_at"], "expired": item["expires_at"],
+                     "set_aside": item["set_aside_at"]}[state]
             if now - ended <= RECENT:
                 entry["ended"] = ended
                 closed.append(entry)
@@ -139,7 +149,7 @@ def index():
         entry["nudged_today"] = nudged is not None and views.days_ago(nudged) == 0
 
     return render_template(
-        "home.html", shown=shown, pager=pager, count={k: len(v) for k, v in lists.items()},
+        "home.html", shown=shown, pager=pager, removed=removed, count={k: len(v) for k, v in lists.items()},
         headline=sum(r["price_paise"] for r in owed),
         headline_noted=sum(r["price_paise"] for r in owed if r["noted"]),
         totals=totals[:5], goodwill=sum(p["figures"]["goodwill"] for p in data["projects"]),

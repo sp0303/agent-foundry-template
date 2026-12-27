@@ -25,6 +25,16 @@ def _refuse_cut():
         abort(410)
 
 
+def set_aside_at():
+    """When an answer that the dead link just asked for was about was set aside, or None. Every
+    link sent for that item was cut at that moment or before; later versions' links were not."""
+    link = g.store.find("dead_links", g.link_hash)
+    every = items.versions(g.store, g.store.get("items", link["item_id"]))
+    return max((v["set_aside_at"] for v in every
+                if v["status"] == "set_aside" and link["cut_at"] <= v["set_aside_at"]),
+               default=None)
+
+
 def _own_link():
     """Is the person looking at this the business itself?"""
     session = auth.read_session()

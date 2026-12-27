@@ -41,7 +41,7 @@ def save_business(store, values):
         store.update_workspace(values)
         fresh = store.query(
             "SELECT id FROM projects p WHERE workspace_id=:wid AND NOT EXISTS "
-            "(SELECT 1 FROM items i WHERE i.project_id=p.id AND i.status<>'draft')")
+            "(SELECT 1 FROM items_now i WHERE i.project_id=p.id AND i.status<>'draft')")
         for project in fresh:
             store.update("projects", project["id"], {"gst_mode": values["gst_mode"]})
             items.relabel_drafts(store, project["id"], values["gst_mode"])

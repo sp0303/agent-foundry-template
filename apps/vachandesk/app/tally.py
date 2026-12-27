@@ -68,6 +68,12 @@ def refused_billed(items, billed_ids):
             and i["id"] in said["declined"] - said["approved"]]
 
 
+def billed_then_set_aside(items, amounts):
+    """Billed, and the answer then set aside: nothing is owed, but it has to stay in sight."""
+    return [{**i, "over_paise": amounts[i["id"]], "set_aside_billed": True}
+            for i in items if i["id"] in amounts]
+
+
 def amount(items, key="price_paise"):
     return sum(i[key] for i in items)
 
@@ -76,7 +82,7 @@ def noted_amount(items):
     return sum(i["price_paise"] for i in items if i["kind"] == "noted")
 
 
-def project(agreed_paise, delivery_date, items, billed_ids):
+def project(agreed_paise, delivery_date, items, billed_ids, set_aside=None):
     """All the figures one project shows, computed once."""
     live = counted(items)
     approved = [i for i in live if i["kind"] == "extra"]
@@ -84,6 +90,7 @@ def project(agreed_paise, delivery_date, items, billed_ids):
     already = already_billed(live, items, billed_ids)
     owed = unbilled(live, billed_ids, already)
     refused = refused_billed(items, billed_ids)
+    gone = billed_then_set_aside(items, set_aside or {})
     return {
         "agreed": agreed_paise,
         "approved": amount(approved),
@@ -97,7 +104,8 @@ def project(agreed_paise, delivery_date, items, billed_ids):
         "unbilled_noted": noted_amount(owed),
         "unbilled_items": owed,
         "already": already,
-        "overbilled": overbilled(live, already) + refused,
+        "overbilled": overbilled(live, already) + refused + gone,
         "refused": {i["id"]: i["over_paise"] for i in refused},
+        "set_aside_billed": {i["id"]: i["over_paise"] for i in gone},
         "counted_ids": {i["id"] for i in live},
     }

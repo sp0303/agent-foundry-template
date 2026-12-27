@@ -154,7 +154,14 @@
       <a class="row-title" href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ t('item.scope_name', project=e.project.title) if e.item.kind == 'scope' else e.item.title }}</a>
       <span class="quiet">{{ e.client.name }}</span>
       {{ m.status(e.state) }}
-      {% if e.item.kind == 'extra' %}
+      {% if e.state == 'set_aside' %}
+      <span class="quiet">{{ t('item.set_aside_on', date=day_of(e.item.set_aside_at)) }}</span>
+      {% if e.item.kind == 'scope' %}
+      {{ m.post(url_for('projects.scope', project_id=e.project.id), 'item.send_again') }}
+      {% elif e.item.confirms_id not in removed %}
+      {{ m.post(url_for('extras.send_again', item_id=e.item.id), 'item.send_again') }}
+      {% endif %}
+      {% elif e.item.kind == 'extra' %}
       {{ m.post(url_for('extras.revise', item_id=e.item.id), 'action.send_again') }}
       {% else %}
       <a class="btn btn--quiet" href="{{ url_for('projects.view', project_id=e.project.id) }}">{{ t('action.send_again') }}</a>

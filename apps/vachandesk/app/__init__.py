@@ -56,8 +56,10 @@ def _log_failure(error):
 
 
 def _error_page(status, key=None):
+    from . import client
     if status in (404, 410) and request.path.startswith("/c/"):
-        return render_template("client_missing.html", cut=status == 410), status
+        gone = client.set_aside_at() if status == 410 else None
+        return render_template("client_missing.html", cut=status == 410, set_aside_at=gone), status
     return render_template("error.html", status=status,
                            message_key=key or f"error.http.{status}"), status
 

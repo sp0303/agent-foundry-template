@@ -35,14 +35,29 @@ def build(store, item, totals=True):
             "WHERE workspace_id=:wid AND item_id=:item ORDER BY id", {"item": item["id"]}),
         "sentence": sentence(item),
     }
+    earlier = set_aside_before(store, item)
+    if earlier:  # only then, so that pages already open keep their fingerprint
+        offer["set_aside"] = earlier
     if totals and item["kind"] != "scope" and item["price_paise"] is not None:
         offer.update(figures(store, project, item))
     return offer
 
 
+def set_aside_before(store, item):
+    """Answers to earlier versions that the business has set aside, oldest first. `at` is when
+    the answer was given."""
+    found = []
+    while item["replaces_id"]:
+        item = store.get("items", item["replaces_id"])
+        if item["status"] == "set_aside":
+            found.append({"answer": item["answer"], "at": item["closed_at"],
+                          "price_paise": item["price_paise"], "no_charge": bool(item["no_charge"])})
+    return found[::-1]
+
+
 def figures(store, project, item):
     """Total and delivery before and after this item."""
-    rows = store.query("SELECT * FROM items WHERE workspace_id=:wid AND project_id=:pid ORDER BY id",
+    rows = store.query("SELECT * FROM items_now WHERE workspace_id=:wid AND project_id=:pid ORDER BY id",
                        {"pid": project["id"]})
     live = [i for i in tally.counted(rows)
             if i["id"] not in (item["id"], item["confirms_id"])]  # never count it twice

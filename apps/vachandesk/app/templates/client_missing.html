@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <article class="chit">
-  {% if cut %}
+  {% if set_aside_at %}
+  <h1>{{ t('client.gone') }}</h1>
+  <p>{{ t('client.gone_set_aside', date=day_of(set_aside_at)) }}</p>
+  {% elif cut %}
   <h1>{{ t('client.cut') }}</h1>
   {% else %}
   <h1>{{ t('client.missing') }}</h1>

@@ -146,8 +146,9 @@ def test_the_download_has_every_row_and_column(owner):
     conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
     hidden = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}
     for table in ("workspaces", "clients", "projects", "items", "approvals", "questions",
-                  "billings"):
-        columns = [r[1] for r in conn.execute(f"PRAGMA table_info({table})") if r[1] not in hidden]
+                  "billings", "set_asides"):
+        source = "items_now" if table == "items" else table  # items are downloaded from the view
+        columns = [r[1] for r in conn.execute(f"PRAGMA table_info({source})") if r[1] not in hidden]
         count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         text = archive.read(f"csv/{table}.csv").decode("utf-8-sig")
         rows = list(csv.reader(io.StringIO(text)))
