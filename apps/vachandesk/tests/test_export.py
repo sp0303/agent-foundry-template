@@ -52,7 +52,8 @@ def test_zip_of_everything(owner):
     assert set(bundle.namelist()) == {"data.json"} | {
         f"csv/{n}.csv" for n in ("workspaces", "clients", "projects", "items", "approvals",
                                  "questions", "billings", "dead_links", "fresh_links",
-                                 "set_asides")}
+                                 "set_asides", "ai_consents", "ai_pastes", "ai_drafts",
+                                     "ai_workspace_days")}
     data = json.loads(bundle.read("data.json"))
     assert data["items"][0]["title"] == "@t" and data["approvals"][0]["approver_name"]
     text = b"".join(bundle.read(n) for n in bundle.namelist()).decode("utf-8")

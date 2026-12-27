@@ -1,0 +1,26 @@
+{# What AI added to a draft, for its owner only. #}
+{% if d.made_up %}<p class="ai-mark">{{ t('ai.made_up') }}</p>
+{% elif d.checked_at is none %}<p class="ai-mark">{{ t('ai.check') }}</p>{% endif %}
+{% if scoped %}
+  <div class="opinion">
+  {% if d.verdict == 'extra' %}
+    <p><strong>{{ t('ai.verdict.extra') }}</strong></p>
+    <p>{{ t('ai.because') }}</p>
+    <p class="hint">{{ t('scope.included' if d.scope_list == 'included' else 'scope.not_included') }}</p>
+    <blockquote>{{ d.scope_line }}</blockquote>
+  {% elif d.verdict == 'included' %}
+    <p><strong>{{ t('ai.verdict.included') }}</strong></p>
+    <p>{{ t('ai.your_list') }}</p>
+    <blockquote>{{ d.scope_line }}</blockquote>
+    <p>{{ t('ai.delete_or_price') }}</p>
+  {% else %}
+    <p><strong>{{ t('ai.verdict.not_sure') }}</strong></p>
+    <p>{{ t('ai.no_line') }}</p>
+  {% endif %}
+  </div>
+{% elif locked %}
+  <p class="opinion">{{ t('ai.no_scope_locked') }}</p>
+{% else %}
+  <p class="opinion"><a href="{{ url_for('projects.edit', project_id=project.id) }}">{{ t('ai.no_scope') }}</a></p>
+{% endif %}
+{% if d.amount_removed %}<p class="billing-note">{{ t('ai.amount_removed') }}</p>{% endif %}

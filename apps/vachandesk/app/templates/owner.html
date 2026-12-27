@@ -12,9 +12,16 @@
       <a href="{{ url_for('settings.index') }}"{% if here == 'settings' %} aria-current="page"{% endif %}>{{ t('nav.settings') }}</a>
     </nav>
     {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit', 'clients.new', 'clients.edit',
-                                   'clients.project_new', 'projects.edit', 'settings.password', 'settings.delete') %}
+                                   'clients.project_new', 'projects.edit', 'settings.password', 'settings.delete',
+                                   'pastes.new', 'pastes.view', 'pastes.settings_page') %}
     {# On the send screen and the statement it would sit over the page's own action. #}
+    {% set paste_here = request.endpoint in ('home.index', 'projects.view') and paste_offered() %}
+    {% if paste_here %}<div class="dock">{% endif %}
     <a class="btn btn--primary new-extra{% if request.endpoint in ('extras.share', 'projects.statement') %} new-extra--wide{% endif %}" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ t('nav.new_extra') }}</a>
+    {% if paste_here %}
+    <a class="btn btn--quiet new-extra new-extra--paste" href="{{ url_for('pastes.new', project_id=request.view_args.project_id) if request.endpoint == 'projects.view' else url_for('pastes.pick') }}">{{ t('paste.offer') }}</a>
+    </div>
+    {% endif %}
     {% endif %}
   </div>
 </header>

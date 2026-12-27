@@ -8,6 +8,11 @@
   <input type="hidden" name="form_key" value="{{ values.get('form_key') }}">
   {% set allow_new = true %}
   {% include "_project_select.html" %}
+  {% if paste_offered() %}
+  {% set picked = namespace(project=none) %}
+  {% for group in groups %}{% for p in group.projects %}{% if values.get('project')|string == p.id|string %}{% set picked.project = p %}{% endif %}{% endfor %}{% endfor %}
+  <p class="paste-link"{% if not picked.project %} hidden{% endif %}><a data-paste-link data-href="{{ url_for('pastes.new', project_id=0) }}" data-text="{{ t('paste.offer_for', project='{project}') }}" href="{{ url_for('pastes.new', project_id=picked.project.id if picked.project else 0) }}">{{ t('paste.offer_for', project=picked.project.title if picked.project else '') }}</a></p>
+  {% endif %}
   <fieldset class="new-project{% if not groups %} new-project--only{% endif %}">
     <legend>{{ t('extra.new_project') }}</legend>
     {{ m.field('client_name', 'field.client_name', values, errors, attrs={'maxlength': '120'}) }}

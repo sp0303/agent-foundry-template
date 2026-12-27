@@ -55,7 +55,8 @@ def test_every_post_route_leaves_an_approved_item_alone(record):
     question = owner.one("SELECT id FROM questions")
     before = snapshot(owner, item)
     ids = {"item_id": item, "project_id": project, "client_id": owner.one("SELECT id FROM clients"),
-           "question_id": question, "token": client.link.rsplit("/", 1)[1]}
+           "question_id": question, "token": client.link.rsplit("/", 1)[1],
+           "paste_id": 1}
     form = {"title": "changed", "price": "1", "name": "Other", "shown": "0" * 64, "text": "q",
             "reply": "r", "reason": "x", "do": "send", "agreed_price": "1", "included": "x",
             "project": str(project), "contact": "c", "business_name": "Kite Studio",

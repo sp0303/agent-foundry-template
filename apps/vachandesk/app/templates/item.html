@@ -10,6 +10,7 @@
   {% endif %}
   {% if item.version > 1 %}<span class="quiet">{{ t('item.version', number=item.version) }}</span>{% endif %}
 </p>
+{% if mark %}<p class="ai-mark">{{ t(mark) }}</p>{% endif %}
 {% if cut and state != 'set_aside' %}<p class="banner banner--wait">{{ t('item.link_cut.' ~ cut) }}</p>{% endif %}
 {% if refused %}
 <p class="billing-note">{{ t('billing.refused', amount=rupees(refused[1])) }}{% if refused[0] != item.id %} <a href="{{ url_for('extras.view', item_id=refused[0]) }}">{{ t('billing.see_note') }}</a>{% endif %}</p>

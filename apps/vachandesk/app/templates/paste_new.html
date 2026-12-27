@@ -1,0 +1,10 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('projects.view', project_id=project.id), project.title) }}
+{% include "_trying.html" %}
+<h1>{{ t('paste.title') }}</h1>
+<p class="quiet">{{ t('paste.for', project=project.title, client=client.name) }}</p>
+{% if refused %}<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(refused, workspace_daily=config.AI_WORKSPACE_DAILY) }}</p>{% endif %}
+{{ m.summary(errors) }}
+{% include "_paste_form.html" %}
+{% endblock %}

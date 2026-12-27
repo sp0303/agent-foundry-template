@@ -6,6 +6,17 @@
 <h2>{{ t('privacy.stored') }}</h2>
 <p>{{ t('privacy.stored_what') }}</p>
 <p>{{ t('privacy.record') }}</p>
+{% if config.AI_ON %}
+<h2>{{ t('ai.setting') }}</h2>
+{% if config.AI_PROVIDER == 'fake' %}
+<p>{{ t('privacy.ai_fake') }}</p>
+{% else %}
+<p>{{ t('privacy.ai_sent', company=config.AI_COMPANY, country=config.AI_COUNTRY) }}</p>
+<p>{{ t('privacy.ai_kept', company=config.AI_COMPANY, retention=config.AI_RETENTION) }}</p>
+<p>{{ t('privacy.ai_here', backup_days=config.BACKUP_DAYS) }}</p>
+<p>{{ t('privacy.ai_off') }}</p>
+{% endif %}
+{% endif %}
 <h2>{{ t('privacy.remains') }}</h2>
 <p>{{ t('privacy.remains_intro') }}</p>
 <dl class="kept">

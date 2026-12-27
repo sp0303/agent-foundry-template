@@ -6,13 +6,14 @@ import os
 import re
 import zipfile
 
-from . import money
+from . import clock, drafting, money
 from .store import READ_AS
 
 EXPORTED = {
     "clients": "id", "projects": "id", "items": "id", "approvals": "item_id",
     "questions": "id", "billings": "item_id", "dead_links": "item_id, cut_at", "fresh_links": "item_id, created_at",
-    "set_asides": "item_id",
+    "set_asides": "item_id", "ai_consents": "id", "ai_pastes": "id", "ai_drafts": "item_id",
+    "ai_workspace_days": "day",
 }
 # Hashes, nonces and form keys stay out; sessions are not exported at all.
 LEFT_OUT = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}
@@ -71,8 +72,13 @@ def _rows(store, table):
     if table == "workspaces":
         yield _clean(store.workspace())
         return
+    params = {}
+    if table == "ai_pastes":  # text past its seven days is gone, cleaned up or not
+        params["kept"] = clock.now() - drafting.TEXT_KEPT
     for row in store.each(f"SELECT * FROM {READ_AS.get(table, table)} "
-                          f"WHERE workspace_id=:wid ORDER BY {EXPORTED[table]}"):
+                          f"WHERE workspace_id=:wid ORDER BY {EXPORTED[table]}", params):
+        if table == "ai_pastes" and row["started_at"] <= params["kept"]:
+            row["text"] = None
         yield _clean(row)
 
 

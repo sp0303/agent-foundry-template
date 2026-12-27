@@ -5,7 +5,8 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
-from . import auth, clients, clock, forms, items, links, messages, offer, projects, settings, tally
+from . import (auth, clients, clock, drafting, forms, items, links, messages, offer, projects,
+               settings, tally)
 from .db import tx
 from .items import Refused
 
@@ -37,7 +38,7 @@ def _project_id(raw, known):
     return int(raw)
 
 
-def read_extra(form, send):
+def read_extra(form, send, price_error="error.price.needed"):
     """Wording and price from the fast path and the draft editor."""
     title = form.text("title", required="error.extra.title")
     no_charge = 1 if form.raw("no_charge") else 0
@@ -46,7 +47,7 @@ def read_extra(form, send):
         price = 0
     else:
         value = 0
-        price = form.money("price", required="error.price.needed" if send else None,
+        price = form.money("price", required=price_error if send else None,
                            above_zero=True)
     return {
         "title": title, "details": form.long("details"), "price_paise": price,
@@ -226,7 +227,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
     events = [e for e in projects.timeline(rows, billed, questions) if e[3] == item_id]
     return render_template(
         "item.html", item=item, project=project, client=client, state=state, offer=shown,
-        record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
+        record=record, questions=questions, mark=drafting.marks(store).get(item_id), billed_at=billed.get(item_id), counted=counted,
         already=already, cut=cut, refused=refused, undo=undo,
         undo_refused=items.billing_ids(store).get(refused[0]) if refused else None,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
@@ -248,10 +249,14 @@ def edit(item_id):
     if item["status"] != "draft" or item["kind"] != "extra":
         raise Refused("error.not_draft")
     project = store.get("projects", item["project_id"])
+    drafted = store.find("ai_drafts", item_id)
+    paste = None
+    if drafted and drafted["paste_id"] and drafting.ready(store):
+        paste = drafting.paste(store, drafted["paste_id"])
 
     def page(values, errors, status=200):
         return render_template("extra_edit.html", item=item, project=project, values=values,
-                               errors=errors), status
+                               errors=errors, drafted=drafted, paste=paste), status
 
     if request.method == "GET":
         values = {
@@ -260,20 +265,28 @@ def edit(item_id):
                                        else item["price_paise"]),
             "no_charge": item["no_charge"], "extra_days": str(item["extra_days"]),
             "valid_until": max(item["valid_until"] or "", clock.today().isoformat()),
+            "message": drafted["message"] if drafted else None,
         }
         return page(values, {})
     form = forms.Form(request.form)
     send = form.raw("do") == "send"
-    fields = read_extra(form, send)
+    fields = read_extra(form, send, "error.ai.price" if drafted else "error.price.needed")
+    message = None
+    if drafted:
+        message = form.text("message", limit=drafting.checks.MESSAGE, multiline=True)
     if form.errors:
         return page(request.form, form.errors, 400)
     with tx():
         items.update_draft(store, item_id, fields)
+        if drafted:  # a person has now read and saved it
+            store.update("ai_drafts", item_id, {"message": message, "checked_at": clock.now()})
         if send:
             items.send(store, item_id)
     if send:
         return redirect(url_for("extras.share", item_id=item_id), 303)
     auth.flash("flash.draft_saved")
+    if paste:
+        return redirect(url_for("pastes.view", paste_id=paste["id"]), 303)
     return redirect(url_for("extras.view", item_id=item_id), 303)
 
 
@@ -338,19 +351,28 @@ def share(item_id):
     state = items.state(store, item)
     which = request.args.get("m")
     whatsapp = mail = text = None
+    drafted = store.find("ai_drafts", item_id)
+    own_words = False
     if link:
         kind = which if which in ("nudge", "answered") else None
         if kind is None and items.same_again(store, item):
             kind = "again"
         if state != "open":
             kind = "record"  # nothing to say yes to any more
-        text = messages.body(item, project, client, g.workspace, link, kind)
+        # The covering message goes with the first send and with a fresh link; a nudge, a
+        # reply and a new version use the standard words.
+        own_words = bool(drafted and drafted["message"]) and kind is None
+        if own_words:
+            text = messages.covering(drafted["message"], item, link)
+        else:
+            text = messages.body(item, project, client, g.workspace, link, kind)
         whatsapp = messages.whatsapp(client["phone"], text)
         if client["email"]:
             mail = messages.mailto(client["email"], messages.subject(item, project), text)
     nudge = which == "nudge" and state == "open"
     return render_template("share.html", item=item, project=project, client=client, state=state,
-                           link=link, whatsapp=whatsapp, mail=mail, message=text, nudge=nudge)
+                           link=link, whatsapp=whatsapp, mail=mail, message=text, nudge=nudge,
+                           own_words=own_words)
 
 
 def _to_item(item_id, message=None):
@@ -373,8 +395,11 @@ def revise(item_id):
 
 @bp.post("/items/<int:item_id>/delete")
 def delete(item_id):
+    drafted = g.store.find("ai_drafts", item_id)
     item = items.delete_draft(g.store, item_id)
     auth.flash("flash.draft_deleted")
+    if drafted and drafted["paste_id"] and drafting.ready(g.store):  # back to the other drafts
+        return redirect(url_for("pastes.view", paste_id=drafted["paste_id"]), 303)
     return redirect(url_for("projects.view", project_id=item["project_id"]), 303)
 
 

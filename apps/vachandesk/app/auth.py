@@ -225,6 +225,11 @@ def confirm_attempt(session):
     return throttle([(_hashed("confirm", session["token_hash"]), 8, 900)])
 
 
+def consent_attempt(workspace_id):
+    """Turning drafting on, a few times a day."""
+    return throttle([(_hashed("ai-on", str(workspace_id)), 10, 86400)])
+
+
 def signup_attempt():
     throttle([(_hashed("signup", client_ip()), 10, 3600)])
 

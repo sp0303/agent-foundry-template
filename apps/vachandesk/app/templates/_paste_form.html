@@ -1,0 +1,16 @@
+{# The message and its one button. `again` is the second try after a failed one. #}
+<form method="post" action="{{ url_for('pastes.new', project_id=project.id) }}" class="paste-form" data-sending="{{ t('paste.reading') }}" data-still="{{ t('paste.still', timeout=config.AI_TIMEOUT_S) }}" novalidate>
+  {{ m.csrf() }}
+  <input type="hidden" name="form_key" value="{{ form_key }}">
+  <div class="field">
+    <label for="f-message">{{ t('paste.message') }}</label>
+    <p class="hint" id="f-message-hint">{{ t('paste.hint.fake') if trying_out() else t('paste.hint', company=config.AI_COMPANY) }}</p>
+    <textarea id="f-message" name="message" rows="10" aria-describedby="f-message-hint{% if errors.get('message') %} f-message-error{% endif %}"{% if errors.get('message') %} aria-invalid="true"{% endif %} data-limit="3000" data-count="{{ t('paste.count') }}">{{ values.message }}</textarea>
+    <p class="hint" data-counter aria-live="polite"></p>
+    {% if errors.get('message') %}<p class="field-error" id="f-message-error">{{ t(errors.message) }}</p>{% endif %}
+  </div>
+  <button class="btn btn--primary">{{ t('paste.try_again' if again else 'paste.make') }}</button>
+  <p class="hint">{{ t('paste.wait', timeout=config.AI_TIMEOUT_S) }}</p>
+  <p role="status" data-waiting></p>
+</form>
+<a class="btn btn--quiet" href="{{ url_for('extras.new', project=project.id) }}">{{ t('paste.myself') }}</a>

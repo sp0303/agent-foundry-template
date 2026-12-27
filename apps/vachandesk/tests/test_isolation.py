@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from flask import url_for
 
-from conftest import Owner, approve_extra, dump, visit
+from conftest import Owner, approve_extra, dump, paste, turn_on, visit
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
@@ -21,8 +21,16 @@ def full_workspace(owner, tag):
     draft = owner.extra(project, title=f"{tag}-draft", do="draft")
     noted = owner.noted(project, title=f"{tag}-noted")
     question = owner.one("SELECT id FROM questions WHERE workspace_id=?", owner.id)
+    turn_on(owner)
+    pasted = owner.ok(paste(owner, project, f"{tag}-pasted line"))
     return {"client_id": [client], "project_id": [project],
-            "item_id": [approved, waiting, draft, noted], "question_id": [question]}
+            "item_id": [approved, waiting, draft, noted], "question_id": [question],
+            "paste_id": [int(pasted.location.rsplit("/", 1)[1])]}
+
+
+@pytest.fixture
+def app(make_app):
+    return make_app(AI_PROVIDER="fake")  # with drafting on, so its routes are tried too
 
 
 @pytest.fixture
@@ -54,7 +62,7 @@ def test_every_route_with_an_id_hides_the_other_workspace(two, app):
                 assert response.status_code == 404, (method, path, response.status_code)
                 assert "AAA" not in response.get_data(as_text=True)
                 covered += 1
-    assert covered >= 45
+    assert covered >= 49
     assert dump(app, a.id) == before
 
 
@@ -70,6 +78,9 @@ def test_lists_and_downloads_are_separate(two):
         body = b.get(path).get_data(as_text=True)
         assert "AAA" not in body and "BBB" in body or path == "/settings", path
     assert b"AAA" not in b.get("/settings/export").data
+    b.project(title="BBB-second")
+    picker = b.get("/paste").get_data(as_text=True)
+    assert "BBB-second" in picker and "AAA" not in picker
 
 
 def test_foreign_ids_in_forms_and_queries(two, app):

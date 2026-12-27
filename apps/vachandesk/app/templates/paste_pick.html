@@ -1,0 +1,11 @@
+{% extends "owner.html" %}
+{% block page %}
+{{ m.back(url_for('home.index'), t('nav.home')) }}
+{% include "_trying.html" %}
+<h1>{{ t('paste.whose') }}</h1>
+<ul class="rows">
+  {% for p in projects %}
+  <li class="row"><a class="row-title" href="{{ url_for('pastes.new', project_id=p.id) }}">{{ p.title }} <span class="quiet">{{ p.client }}</span></a></li>
+  {% endfor %}
+</ul>
+{% endblock %}

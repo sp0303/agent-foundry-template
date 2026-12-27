@@ -1,4 +1,5 @@
 import re
+import secrets
 import sys
 import threading
 from datetime import datetime
@@ -198,6 +199,18 @@ class Visitor:
 @pytest.fixture
 def owner(app):
     return Owner(app)
+
+
+def turn_on(owner):
+    """Opt in to drafting, agreeing to the notice as it is shown."""
+    version = re.search(r'name="version" value="([0-9a-f]+)"',
+                        owner.get("/settings/ai").get_data(as_text=True))[1]
+    owner.ok(owner.post("/settings/ai", {"version": version}))
+
+
+def paste(owner, project, text, form_key=None):
+    return owner.post(f"/projects/{project}/paste",
+                      {"message": text, "form_key": form_key or secrets.token_hex(8)})
 
 
 def visit(owner, item_id):

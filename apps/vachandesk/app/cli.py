@@ -3,11 +3,12 @@ import os
 import sqlite3
 import sys
 import time
+from datetime import date
 
 import click
 from flask import current_app
 
-from . import auth, clock, db, export, links
+from . import auth, clock, db, drafting, export, links
 
 
 def _stamp():
@@ -22,6 +23,23 @@ def _backup_dir(data_dir):
     return folder
 
 
+DAYS_KEPT = 35                # AI day counts
+CONSENT_KEPT = 365 * 86400    # withdrawn AI consents
+
+
+def _clean_drafting(conn, now):
+    """Pasted text goes after seven days; what AI added to a draft goes once it is history."""
+    old = now - drafting.TEXT_KEPT
+    conn.execute("UPDATE ai_pastes SET text=NULL WHERE started_at <= ?", (old,))
+    conn.execute("DELETE FROM ai_drafts WHERE item_id NOT IN (SELECT id FROM items_now "
+                 "WHERE status='draft' OR (status='sent' AND expires_at > ?))", (now,))
+    conn.execute("DELETE FROM ai_pastes WHERE started_at <= ? AND id NOT IN "
+                 "(SELECT paste_id FROM ai_drafts WHERE paste_id IS NOT NULL)", (old,))
+    oldest = date.fromordinal(clock.local(now).date().toordinal() - DAYS_KEPT).isoformat()
+    conn.execute("DELETE FROM ai_workspace_days WHERE day < ?", (oldest,))
+    conn.execute("DELETE FROM ai_consents WHERE withdrawn_at <= ?", (now - CONSENT_KEPT,))
+
+
 def cleanup(data_dir, backup_days):
     """Drop dead sessions, old throttle records and expired backups."""
     now = clock.now()
@@ -32,6 +50,10 @@ def cleanup(data_dir, backup_days):
                          (now - auth.IDLE, now - auth.TOTAL))
             conn.execute("DELETE FROM attempts WHERE at <= ?", (now - 86400,))
             conn.execute("DELETE FROM devices WHERE created_at <= ?", (now - auth.DEVICE_LIFE,))
+            if db.version(conn) >= 3:  # a backup may run before `init` has migrated
+                _clean_drafting(conn, now)
+        if db.version(conn) >= 3:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # deleted text does not wait in the log
         workspaces = {row[0] for row in conn.execute("SELECT id FROM workspaces")}
     finally:
         conn.close()
@@ -84,6 +106,11 @@ def after_restore(data_dir):
                          (auth.DISABLED, auth.DISABLED))
             for table in ("sessions", "devices", "attempts"):
                 conn.execute(f"DELETE FROM {table}")
+            # An opt-out or a deleted message since the backup is forgotten too.
+            if db.version(conn) >= 3:
+                conn.execute("UPDATE ai_consents SET withdrawn_at=? WHERE withdrawn_at IS NULL",
+                             (now,))
+                conn.execute("DELETE FROM ai_pastes")
             # Any link not yet answered with a yes may have been withdrawn or cut off since.
             current = ("COALESCE((SELECT link_hash FROM fresh_links f WHERE f.item_id=i.id "
                        "ORDER BY f.rowid DESC LIMIT 1), i.link_hash)")

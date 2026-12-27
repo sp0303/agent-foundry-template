@@ -3,7 +3,7 @@ import json
 
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
-from . import auth, clients, clock, forms, items, settings, tally
+from . import auth, clients, clock, drafting, forms, items, settings, tally
 from .db import tx
 from .items import Refused
 
@@ -91,7 +91,7 @@ def view(project_id):
     return render_template(
         "project.html", project=project, client=client, figures=figures, extras=extras,
         scope=scope, events=timeline(rows, billed, questions) + [created],
-        locked=is_locked(rows))
+        locked=is_locked(rows), marks=drafting.marks(store))
 
 
 @bp.route("/projects/<int:project_id>/edit", methods=["GET", "POST"])

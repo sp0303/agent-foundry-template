@@ -37,6 +37,14 @@ def body(item, project, client, business, link, kind=None):
     return text
 
 
+def covering(message, item, link):
+    """A covering message a person has read, then our own line with the price and the link."""
+    if item["no_charge"]:
+        return t("message.covering_free", message=message, title=item["title"], link=link)
+    return t("message.covering", message=message, title=item["title"],
+             price=money.fmt(item["price_paise"]), gst=t("gst." + item["gst_mode"]), link=link)
+
+
 def subject(item, project):
     return t("message.subject", title=item["title"], project=project["title"])
 

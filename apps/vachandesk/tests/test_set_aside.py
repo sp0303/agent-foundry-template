@@ -462,12 +462,15 @@ def test_w11_a_filled_first_version_database_is_brought_up(make_app, monkeypatch
     conn = db.connect(db.path(app.config["DATA_DIR"]))
     conn.execute("CREATE VIEW items_now AS SELECT *, NULL AS answer, NULL AS set_aside_at, "
                  "NULL AS set_aside_reason FROM items")
+    conn.execute("CREATE TABLE ai_drafts(item_id, workspace_id, paste_id, verdict, scope_line, "
+                 "scope_list, message, amount_removed, made_up, checked_at)")  # a later version's
     owner = Owner(app)
     project, item = answered(owner)
     owner.ok(owner.post(f"/items/{item}/billed"))
     owner.noted(project)
     confirmed_scope(owner)
     conn.execute("DROP VIEW items_now")
+    conn.execute("DROP TABLE ai_drafts")
     tables = ("workspaces", "clients", "projects", "items", "approvals", "billings")
 
     def everything():
@@ -477,7 +480,7 @@ def test_w11_a_filled_first_version_database_is_brought_up(make_app, monkeypatch
     monkeypatch.setattr(db, "migrations", lambda: found)
     initialise(app.config)
     assert len(list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.db"))) == 1
-    assert db.version(conn) == 2 and everything() == before
+    assert db.version(conn) == db.latest_version() and everything() == before
     assert "₹56,000" in owner.text(f"/projects/{project}")
     owner.ok(set_aside(owner, item))
     conn.execute("DELETE FROM workspaces WHERE id=?", (owner.id,))

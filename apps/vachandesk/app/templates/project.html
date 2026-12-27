@@ -28,6 +28,7 @@
 </section>
 <div class="actions">
   <a class="btn btn--primary only-wide" href="{{ url_for('extras.new', project=project.id) }}">{{ t('nav.new_extra') }}</a>
+  {% if paste_offered() %}<a class="btn btn--quiet only-wide" href="{{ url_for('pastes.new', project_id=project.id) }}">{{ t('paste.offer') }}</a>{% endif %}
   <a class="btn btn--quiet" href="{{ url_for('projects.statement', project_id=project.id) }}">{{ t('project.statement') }}</a>
   <a class="btn btn--quiet" href="{{ url_for('extras.noted', project=project.id) }}">{{ t('noted.link') }}</a>
 </div>
@@ -50,6 +51,7 @@
       {% else %}
         {{ m.status(e.state, billed=e.billed and e.state != 'set_aside') }}
       {% endif %}
+      {% if marks.get(e.item.id) %}<span class="ai-mark">{{ t(marks[e.item.id]) }}</span>{% endif %}
       {{ m.billing_words(e.already, e.item.price_paise, e.billed) }}
       {% if e.refused %}
         <span class="billing-note">{{ t('billing.refused', amount=rupees(e.refused)) }}</span>

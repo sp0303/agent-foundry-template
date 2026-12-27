@@ -40,6 +40,16 @@ p + h2, dl + h2 { margin-top: var(--space-5); }
   width: auto; margin: 0; color: var(--on-stamp); box-shadow: 0 0 0 var(--space-3) var(--counter);
 }
 .bar .new-extra:focus-visible { outline-color: var(--focus); }
+/* Two buttons share the bottom bar on phones; their labels may wrap. */
+.bar .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--counter); }
+.bar .dock .new-extra { position: static; flex: 1 1 0; box-shadow: none; }
+.bar .dock .new-extra--paste { background: var(--chit); color: var(--ink); line-height: var(--leading-tight); }
+.ai-mark { font-weight: var(--weight-strong); flex: 1 1 100%; }
+.opinion { border-top: var(--line) solid var(--rule); padding-top: var(--space-2); margin: var(--space-3) 0; }
+.points { padding-left: var(--space-5); margin-bottom: var(--space-4); }
+.points li { margin-bottom: var(--space-2); }
+.their-message summary { min-height: var(--target); cursor: pointer; font-weight: var(--weight-strong); }
+.their-message p { overflow-wrap: anywhere; }
 body.has-dock main { padding-bottom: 7rem; }
 body.has-dock .only-wide { display: none; }
 
@@ -247,6 +257,9 @@ blockquote { border-left: 4px solid var(--rule); padding-left: var(--space-3); m
   .chit { padding: var(--space-6); }
   .bar .new-extra { position: static; width: auto; box-shadow: none; min-height: var(--target); margin: var(--space-1) 0; }
   .bar .new-extra:focus-visible { outline-color: var(--focus-on-ink); }
+  .bar .dock { position: static; background: none; padding: 0; margin: var(--space-1) 0; }
+  .bar .dock .new-extra { flex: 0 0 auto; margin: 0; }
+  .bar .dock .new-extra--paste { background: transparent; color: var(--on-ink); border-color: var(--on-ink); }
   body.has-dock main { padding-bottom: var(--space-7); }
   .row > .row-title { flex: 1 1 14rem; }
   .row > .btn, .row > form { flex: 0 0 auto; margin-left: auto; }

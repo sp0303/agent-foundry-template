@@ -17,8 +17,15 @@
     <label for="link">{{ t('share.link') }}</label>
     <input id="link" type="text" readonly value="{{ link }}" data-select>
   </div>
+  {% if own_words %}
+  <div class="field">
+    <label for="message">{{ t('share.message') }}</label>
+    <textarea id="message" rows="8" readonly data-select>{{ message }}</textarea>
+  </div>
+  {% else %}
   <h2 class="small-head">{{ t('share.message') }}</h2>
   <p class="pre message">{{ message }}</p>
+  {% endif %}
 {% else %}
   <p class="banner banner--error">{{ t('share.lost') }}</p>
   {% if item.kind == 'extra' and state == 'open' %}{{ m.post(url_for('extras.revise', item_id=item.id), 'item.new_version', style='primary') }}{% endif %}

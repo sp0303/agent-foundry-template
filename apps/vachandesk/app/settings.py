@@ -8,7 +8,7 @@ import tempfile
 from flask import (Blueprint, Response, current_app, g, redirect, render_template, request,
                    url_for)
 
-from . import auth, clock, export, forms, items
+from . import auth, clock, drafting, export, forms, items
 from .db import tx
 
 bp = Blueprint("settings", __name__)
@@ -72,7 +72,8 @@ def _settings_page(values, errors, status=200):
             "extras": items.count_extras(store)}
     return render_template("settings.html", values=values, errors=errors, used=used,
                            limits=limits(store), plan=g.workspace["plan"],
-                           login_name=g.workspace["login_name"]), status
+                           login_name=g.workspace["login_name"],
+                           ai_on=drafting.opted_in(store) if drafting.available() else None), status
 
 
 @bp.route("/settings", methods=["GET", "POST"])

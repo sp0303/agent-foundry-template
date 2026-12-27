@@ -1,15 +1,30 @@
 {% extends "owner.html" %}
 {% block page %}
+{% if paste %}
+{{ m.back(url_for('pastes.view', paste_id=paste.id), t('paste.message') if paste.text is not none else project.title) }}
+{% else %}
 {{ m.back(url_for('extras.view', item_id=item.id), item.title) }}
+{% endif %}
+{% if drafted and drafted.made_up %}{% include "_trying.html" %}{% endif %}
 <h1>{{ t('extra.edit_version' if item.version > 1 else 'extra.edit') }}</h1>
 <p class="quiet">{{ project.title }}</p>
 {% if item.version > 1 %}<p class="banner banner--wait">{{ t('extra.old_link') }}</p>{% endif %}
+{% if drafted %}
+  {% set d = drafted %}
+  {% set scoped = (project.included or '')|trim or (project.not_included or '')|trim %}
+  {% include "_draft_note.html" %}
+  <p class="hint">{{ t('ai.about_their') }}</p>
+{% endif %}
 {{ m.summary(errors) }}
 <form method="post" class="extra-form" novalidate>
   {{ m.csrf() }}
   {{ m.field('title', 'field.title', values, errors, attrs={'maxlength': '120', 'required': 'required'}) }}
   {% include "_price.html" %}
+  {% if drafted %}
+  {{ m.field('message', 'field.message', values, errors, hint='field.message.hint', rows=4, attrs={'maxlength': '600'}) }}
+  {% endif %}
   <button class="btn btn--primary" name="do" value="send">{{ t('extra.send_version' if item.version > 1 else 'extra.send') }}</button>
+  {% set open_more = drafted %}
   {% include "_more.html" %}
   <button class="btn btn--quiet" name="do" value="draft">{{ t('extra.save_draft') }}</button>
 </form>

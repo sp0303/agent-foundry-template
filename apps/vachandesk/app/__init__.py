@@ -80,8 +80,8 @@ def create_app(config=None):
         moment=views.moment, phone_display=forms.phone_display, days_ago=views.days_ago,
         days_left=views.days_left, year_needed=views.year_needed, take_flash=auth.take_flash)
 
-    from . import client, clients, extras, home, projects, public, settings
-    for module in (public, client, home, clients, projects, extras, settings):
+    from . import client, clients, extras, home, pastes, projects, public, settings
+    for module in (public, client, home, clients, projects, extras, pastes, settings):
         app.register_blueprint(module.bp)
     from .cli import register
     register(app)

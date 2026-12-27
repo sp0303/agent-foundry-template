@@ -1,0 +1,60 @@
+{% extends "owner.html" %}
+{% block width %}{{ 'page' if paste.status == 'ready' else 'read' }}{% endblock %}
+{% block page %}
+{{ m.back(url_for('projects.view', project_id=project.id), project.title) }}
+{% include "_trying.html" %}
+{% if paste.status == 'running' %}
+<h1>{{ t('paste.running') }}</h1>
+<a class="btn btn--primary" href="{{ url_for('pastes.view', paste_id=paste.id) }}">{{ t('paste.check_again') }}</a>
+{% elif paste.status == 'failed' %}
+<h1>{{ t('paste.title') }}</h1>
+<p class="quiet">{{ t('paste.for', project=project.title, client=client.name) }}</p>
+<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(problem) }}</p>
+<p>{{ t('paste.used_one') }}</p>
+{% if paste.text is none %}<p>{{ t('paste.text_gone_failed') }}</p>{% endif %}
+{% set again = true %}
+{% include "_paste_form.html" %}
+{% else %}
+<h1 tabindex="-1" autofocus>{{ t('drafts.title') }}</h1>
+<p>{{ t('drafts.warning') }}</p>
+<div class="split">
+<div class="split-tally">
+  {% if paste.text is none %}
+  <p>{{ t('drafts.text_gone') }}</p>
+  {% else %}
+  <details class="their-message" open>
+    <summary>{{ t('paste.message') }}</summary>
+    <p class="pre">{{ paste.text }}</p>
+  </details>
+  {{ m.post(url_for('pastes.delete_text', paste_id=paste.id), 'drafts.delete_text') }}
+  <p class="hint">{{ t('drafts.deleted_by_itself', backup_days=config.BACKUP_DAYS) }}</p>
+  {% endif %}
+</div>
+<div class="split-actions">
+  {% if paste.more %}<p class="banner banner--wait">{{ t('drafts.more') }}</p>{% endif %}
+  {% for d in drafts %}
+  <article class="chit">
+    <p class="for">{{ t('drafts.number', number=loop.index, total=drafts|length) }}</p>
+    <h2 class="chit-title">{{ d.title }}</h2>
+    {% if d.details %}<p class="pre">{{ d.details }}</p>{% endif %}
+    <p><strong>{% if d.no_charge %}{{ t('client.no_charge') }}{% elif d.price_paise is none %}{{ t('drafts.no_price') }}{% else %}{{ t('drafts.price', price=rupees(d.price_paise)) }}{% endif %}</strong></p>
+    {% include "_draft_note.html" %}
+    {% if d.message %}
+    <h3 class="small-head">{{ t('field.message') }}</h3>
+    <p class="pre">{{ d.message }}</p>
+    {% endif %}
+    {% if d.status == 'draft' %}
+    <a class="btn btn--primary" href="{{ url_for('extras.edit', item_id=d.id) }}" aria-label="{{ t('drafts.check' if d.price_paise is none and not d.no_charge else 'action.edit') }}: {{ d.title }}">{{ t('drafts.check' if d.price_paise is none and not d.no_charge else 'action.edit') }}</a>
+    {{ m.post(url_for('extras.delete', item_id=d.id), 'item.delete', style='danger', confirm='item.delete_confirm') }}
+    {% else %}
+    <a class="btn btn--quiet" href="{{ url_for('extras.view', item_id=d.id) }}" aria-label="{{ t('drafts.open') }}: {{ d.title }}">{{ t('drafts.open') }}</a>
+    {% endif %}
+  </article>
+  {% else %}
+  <p>{{ t('drafts.none_left') }}</p>
+  {% endfor %}
+  {% if not room %}<p class="quiet">{{ t('error.plan.extras') }}</p>{% endif %}
+</div>
+</div>
+{% endif %}
+{% endblock %}

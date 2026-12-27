@@ -12,6 +12,7 @@
 
   // One press only. Disabled after the form data has been collected.
   var sendingText = document.body.getAttribute("data-sending");
+  var waitingTimer = null;
   document.addEventListener("submit", function (event) {
     var form = event.target;
     if (form.method !== "post") { return; }
@@ -19,7 +20,14 @@
     if (!button) { return; }
     window.setTimeout(function () {
       button.setAttribute("data-label", button.textContent);
-      if (sendingText) { button.textContent = sendingText; }
+      var label = form.getAttribute("data-sending") || sendingText;
+      if (label) { button.textContent = label; }
+      var still = form.querySelector("[data-waiting]");
+      if (still) {
+        waitingTimer = window.setTimeout(function () {
+          still.textContent = form.getAttribute("data-still");
+        }, 10000);
+      }
       each("form button:not([type=button])", function (other) {
         if (other.form === form) { other.disabled = true; }
       });
@@ -27,12 +35,43 @@
   });
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) { return; }
+    window.clearTimeout(waitingTimer);
+    each("[data-waiting]", function (still) { still.textContent = ""; });
     each("button[disabled]", function (button) {
       button.disabled = false;
       var label = button.getAttribute("data-label");
       if (label) { button.textContent = label; }
     });
   });
+
+  // How long the message is, said only near the limit. Nothing is ever cut.
+  each("textarea[data-limit]", function (area) {
+    var out = area.parentNode.querySelector("[data-counter]");
+    var limit = Number(area.getAttribute("data-limit"));
+    var show = function () {
+      var length = Array.from(area.value.trim()).length;
+      var text = length > limit - 200 ? area.getAttribute("data-count")
+        .replace("{length}", length).replace("{limit}", limit) : "";
+      if (out.textContent !== text) { out.textContent = text; }
+    };
+    area.addEventListener("input", show);
+    show();
+  });
+
+  var pasteLink = document.querySelector("[data-paste-link]");
+  var pasteProject = document.getElementById("f-project");
+  if (pasteLink && pasteProject) {
+    var follow = function () {
+      var id = pasteProject.value;
+      pasteLink.parentNode.hidden = id === "new";
+      if (id === "new") { return; }
+      pasteLink.href = pasteLink.getAttribute("data-href").replace("/0/", "/" + id + "/");
+      pasteLink.textContent = pasteLink.getAttribute("data-text")
+        .replace("{project}", pasteProject.options[pasteProject.selectedIndex].textContent);
+    };
+    pasteProject.addEventListener("change", follow);
+    follow();
+  }
 
   function copy(text, button) {
     if (!navigator.clipboard) { return; }
