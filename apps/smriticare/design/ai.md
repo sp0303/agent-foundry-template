@@ -30,7 +30,7 @@ Company or wording changed: note Notice "This has changed, so it is off until yo
 
 1. First visit, step 3, above the fields: **Have the last prescription? Take a photo** (second button).
 2. Empty medicines list: the same, beside **Add a medicine**.
-3. JPEG/PNG prescription (report row, edit page, visit page): quiet link **Read this slip**, or **Check the draft**.
+3. JPEG/PNG prescription (report row, edit page, visit page, the photo list on the visit's wrap-up): quiet link **Read this slip**, or **Check the draft**.
 
 Before opt-in, the owner's 1 and 2 open the notice; members see nothing. The upload reached from 1 or 2 adds the hint "A JPG or PNG photo can be read. A PDF is only kept."
 

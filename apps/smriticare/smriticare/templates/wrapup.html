@@ -30,7 +30,7 @@
   <h1>{{ t('wrap.title') }}</h1>
   {% endif %}
   {% if summary['photos'] %}
-  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a></li>{% endfor %}</ul>
+  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a>{{ m.slip_link(photo) }}</li>{% endfor %}</ul>
   {% endif %}
   <form method="post" action="{{ action }}/photo" enctype="multipart/form-data" data-sending="{{ t('wrap.sending') }}" data-failed="{{ t('wrap.photo_failed') }}">
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">

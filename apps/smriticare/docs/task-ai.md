@@ -71,7 +71,7 @@ When the feature is on but the family has not opted in, all but `/family/ai*` an
 | GET, POST | `/reports/<id>/slip` | user | GET: confirm screen, or without a draft the photo and **Read this slip for me**. POST: save ticked rows |
 | GET, POST | `/reports/<id>/slip/discard` | user | Confirm, delete draft |
 
-Any JPEG or PNG report of type `prescription` qualifies; others are 404. Link to `/reports/<id>/slip` from the report's row and edit page, and from the visit page.
+Any JPEG or PNG report of type `prescription` qualifies; others are 404. Link to `/reports/<id>/slip` from the report's row and edit page, from the visit page, and from each photo on the visit's wrap-up page.
 
 **"Have the last prescription? Take a photo"** appears on `/start/<person>/medicines` and on an empty medicines list. It opens the existing upload with `?for=slip` (carried in a hidden field): type preset to prescription, title to "Prescription", then on to `/reports/<id>/slip` if the saved report qualifies, else to the reports list with the message "Saved in Reports. Only a photo can be read, not a PDF." Before opt-in only the owner sees it, and it opens the notice, never the upload; members see nothing. Typing stays available beside it. After a save, go to the wrap-up page for a linked slip; otherwise to the start step while the first brief is unopened (it moves on by itself), else to the medicines list.
 

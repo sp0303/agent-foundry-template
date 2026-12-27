@@ -61,7 +61,7 @@
     {{ m.dose_fields(p, v, errors, units=false, named=true, open=true, check=row['check']) }}
     {{ m.field(p ~ 'units', t('slip.units'), v, errors, hint=t('slip.units_hint'), mode='decimal', maxlength=7) }}
     {{ m.field(p ~ 'duration', t('slip.duration'), v, errors, optional=true, hint=row['check'].get('duration')) }}
-    {% if not visit %}{{ m.field(p ~ 'start_date', t('medicine.start_date'), v, errors, type='date', optional=true) }}{% endif %}
+    {% if not visit %}{{ m.field(p ~ 'start_date', t('medicine.start_date'), v, errors, type='date', optional=true, hint=t('slip.start_new_only') if row['candidates'] else none) }}{% endif %}
 
     {% if row['candidates'] or row['twin'] %}
     {% if row['twin'] %}<p>{{ t('slip.twin') }}</p>{% endif %}

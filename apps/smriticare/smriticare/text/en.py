@@ -134,6 +134,7 @@ TEXT = {
     "slip.tick": "This matches the slip. Save this medicine.",
     "slip.name_first": "Type the name to tick this.",
     "slip.starts": "Starts {date}",
+    "slip.start_new_only": "Only if it is new, taken as well.",
     "slip.already": "Already on the list.",
     "slip.change_there": "Slip says something else? Change it on the medicine's page (new tab).",
     "slip.stopped": "Stopped on {date}. Ticking adds it again as new.",

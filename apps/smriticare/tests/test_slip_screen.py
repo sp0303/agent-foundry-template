@@ -445,6 +445,7 @@ def test_a_change_on_an_unlinked_slip_says_why(owner, now):
     person = owner.add_person()
     medicine = owner.add_medicine(person, "Metformin", morning="1", purpose="sugar")
     slip = Slip(owner, now, linked=False, person=person)
+    assert slip.page().count("Only if it is new, taken as well.") == 1  # beside "Date it changed"
     choice = {"slip_0_choice": str(medicine)}
     assert "Choose what to do about Medicine 1." in text(slip.save(ticked(0, **choice), 400))
     assert "Add the date for Medicine 1." in text(slip.save(ticked(0, slip_0_why="changed", **choice), 400))
@@ -812,3 +813,38 @@ def test_typing_still_works_when_reading_does_not(owner, app, now, monkeypatch):
     slip = Slip(owner, now)
     owner.wrap(slip.visit, "medicines", {"changed_any": "no"})
     owner.add_medicine(slip.person, "Aspirin", morning="1")
+
+
+# --- the link on the wrap-up ------------------------------------------------
+
+def wrap_up_photo(owner, visit, content=JPG) -> str:
+    """Save a photo from the wrap-up and give the page it lands on."""
+    response = owner.wrap(visit, "photo", {"file": (io.BytesIO(content), "slip")},
+                          content_type="multipart/form-data")
+    assert response.headers["Location"].startswith(f"/visits/{visit}/wrap-up")
+    return owner.page(response.headers["Location"])
+
+
+def test_the_wrap_up_offers_to_read_the_photo_just_saved(owner, now):
+    visit = owner.add_visit(owner.add_person(), now.day(-1))
+    page = wrap_up_photo(owner, visit)
+    report = owner.value("SELECT id FROM reports")
+    assert "You can go now." in page
+    assert f'<a class="quiet" href="/reports/{report}/slip">Read this slip</a>' in page
+    owner.read_slip(report)
+    assert "Check the draft" in owner.page(f"/visits/{visit}/wrap-up")
+    other = Browser(owner.app).signup("other", "Rao")
+    other.opt_in()
+    other.page(f"/visits/{visit}/wrap-up", 404)
+    owner.ok("/family/ai/off")
+    page = owner.page(f"/visits/{visit}/wrap-up")
+    assert "Read this slip" not in page and "Check the draft" not in page
+
+
+def test_the_wrap_up_has_no_link_for_a_pdf_or_before_opt_in(app, now):
+    owner = Browser(app).signup()
+    visit = owner.add_visit(owner.add_person(), now.day(-1))
+    assert "Read this slip" not in wrap_up_photo(owner, visit)
+    owner.opt_in()
+    pdf_visit = owner.add_visit(owner.add_person("Two"), now.day(-1))
+    assert "Read this slip" not in wrap_up_photo(owner, pdf_visit, PDF)
