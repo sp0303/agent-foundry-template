@@ -848,3 +848,154 @@ def test_the_wrap_up_has_no_link_for_a_pdf_or_before_opt_in(app, now):
     owner.opt_in()
     pdf_visit = owner.add_visit(owner.add_person("Two"), now.day(-1))
     assert "Read this slip" not in wrap_up_photo(owner, pdf_visit, PDF)
+
+
+# --- a part not read is never proof that nothing changed --------------------
+
+def shown(owner, now, monkeypatch, listed, drafted, **slip_options):
+    """The confirm screen for one read line against one listed medicine."""
+    person = owner.add_person()
+    medicine = owner.add_medicine(person, "Metformin", **listed)
+    answers(monkeypatch, one("Metformin", **drafted))
+    return Slip(owner, now, person=person, **slip_options), str(medicine)
+
+
+TWICE = {"strength": "500 mg", "morning": "1", "night": "1"}
+
+
+@pytest.mark.parametrize("drafted,heading", [
+    ({"pattern": "1-0-1"}, "Could not read the strength"),
+    ({"strength": "500 mg"}, "Could not read when it is taken"),
+    ({}, "Could not read the strength or when it is taken"),
+    ({"strength": "500 mg", "pattern": "0-0-0"}, "Could not read when it is taken")])
+def test_an_unread_part_is_never_already_on_the_list(owner, now, monkeypatch, drafted, heading):
+    slip, medicine = shown(owner, now, monkeypatch, TWICE, drafted)
+    page = slip.page()
+    assert "Already on the list" not in page and f"<h3>{heading}</h3>" in page
+    assert "Your list:" in page and "Look at the slip. If it is the same as your list, leave this unticked." in page
+    assert 'name="slip-0-tick"' in page and f'name="slip-0-choice" value="{medicine}"' in page
+    assert "slip-0-choice" not in slip.form() and "slip-0-tick" not in slip.form()
+    response = slip.save(ticked(0, slip_0_choice=medicine), 409)
+    assert "Medicine 1 is already on the list as written." in text(response)
+    assert len(events(owner)) == 1
+
+
+def test_an_unread_part_typed_in_can_be_saved_and_the_row_stays_open(owner, now, monkeypatch):
+    slip, medicine = shown(owner, now, monkeypatch, TWICE, {"pattern": "1-0-1"})
+    response = slip.save({"slip-0-strength": "500 mg"}, 400)  # typed, matches the list, not ticked
+    assert 'name="slip-0-tick"' in text(response)
+    slip.save(ticked(0, slip_0_strength="850 mg", slip_0_choice=medicine))
+    assert medicines(owner)[0]["strength"] == "850 mg"
+
+
+@pytest.mark.parametrize("listed,drafted,heading", [
+    (TWICE, {"strength": "500 mg", "pattern": "BD"}, "Written differently from your list"),
+    (TWICE, {"pattern": "BD"}, "Written differently from your list"),
+    ({"other": "SOS"}, {"strength": None, "pattern": "when needed"}, "Written differently from your list"),
+    (TWICE, {"strength": "500 mg", "pattern": "1-0-0"}, "Dose differs from your list"),
+    (TWICE, {"strength": "850 mg", "pattern": "BD"}, "Strength differs from your list"),
+    ({"strength": "500 mg"}, {"strength": "500 mg", "pattern": "BD"}, "Dose differs from your list")])
+def test_the_heading_says_how_it_differs_and_never_reads_bd(owner, now, monkeypatch, listed, drafted, heading):
+    slip, _ = shown(owner, now, monkeypatch, listed, drafted)
+    page = slip.page()
+    assert f"<h3>{heading}</h3>" in page and "Same dose? Leave this unticked." in page
+    assert page.count("<h3>") == 1
+
+
+@pytest.mark.parametrize("pattern", ["0-0-0", "0.0-0-0", "0-0-0-0"])
+def test_all_zero_boxes_are_blank_and_never_wipe_the_listed_dose(owner, now, monkeypatch, pattern):
+    slip, medicine = shown(owner, now, monkeypatch, TWICE, {"strength": "850 mg", "pattern": pattern})
+    form = slip.form()
+    assert not any(form.get(f"slip-0-{slot}") for slot in ("morning", "afternoon", "night", "other", "units"))
+    assert "Check the slip: when it is taken" in slip.page()
+    slip.save(ticked(0, slip_0_choice=medicine, slip_0_morning="0", slip_0_night="0"))
+    saved, = medicines(owner)
+    assert (saved["strength"], saved["pattern"], saved["units_milli"]) == ("850 mg", "1-0-1", 2000)
+
+
+def test_typed_entry_still_takes_zero_boxes_as_before(owner, now):
+    person = owner.add_person()
+    owner.add_medicine(person, "Metformin", morning="0", night="0")
+    assert medicines(owner)[0]["pattern"] == "0-0-0"
+
+
+def test_the_count_of_medicines_found_is_said_above_the_buttons(owner, now, monkeypatch):
+    slip = Slip(owner, now)
+    page = slip.page()
+    assert "The computer found 5 medicines. Count them on the slip. If one is missing, add it by hand on the" in page
+    assert (f'<a href="/people/{slip.person}/medicines" target="_blank" rel="noopener">medicines list</a>') in page
+    assert page.index("The computer found") < page.index("Only ticked lines are saved.")
+    answers(monkeypatch, one("Calcium"))
+    assert "The computer found 1 medicine." in Slip(owner, now, person=slip.person).page()
+
+
+def test_a_name_edited_away_from_the_chosen_medicine_keeps_the_choice_in_sight(owner, now):
+    person = owner.add_person()
+    medicine = str(owner.add_medicine(person, "Metformin", morning="1"))
+    slip = Slip(owner, now, person=person)
+    response = slip.save(ticked(0, slip_0_choice=medicine, slip_0_name="Metformin SR"), 409)
+    page = text(response)
+    assert "Choose what to do about Medicine 1." in page and 'id="f-slip-0-choice"' in page
+    assert f'name="slip-0-choice" value="{medicine}"' in page
+    slip.save({"slip-0-choice": "new"}, data=fields(page, slip.url))
+    assert [m["name"] for m in medicines(owner)] == ["Metformin", "Metformin SR"]
+
+
+# --- follow-up offer, start date, person ------------------------------------
+
+def follow_up_on(monkeypatch, date):
+    draft = one("Calcium")
+    draft["follow_up"] = {"text": "Come back", "date": date}
+    answers(monkeypatch, draft)
+
+
+@pytest.mark.parametrize("offset", [-1, 0])  # the visit is yesterday: that day, and a past one
+def test_no_next_visit_for_the_visit_day_or_the_past(owner, now, monkeypatch, offset):
+    follow_up_on(monkeypatch, now.day(offset - 1) if offset else now.day(-1))
+    slip = Slip(owner, now)
+    assert slip.form()["fu-as"] == "follow" and "same doctor. Add it." not in slip.page()
+
+
+def test_a_past_date_after_the_visit_is_not_offered(owner, now, monkeypatch):
+    follow_up_on(monkeypatch, now.day(1))
+    slip = Slip(owner, now)
+    assert slip.form()["fu-as"] == "visit"
+    now.advance(days=3)
+    assert slip.form()["fu-as"] == "follow"
+
+
+def test_an_offer_that_changed_is_asked_again(owner, now):
+    slip = Slip(owner, now)
+    data = slip.form(**{"fu-tick": "1"})
+    owner.add_visit(slip.person, "2030-01-15")  # now planned with this doctor
+    response = slip.save({}, 409, data=data)
+    assert "The follow-up offer changed" in text(response)
+    assert owner.value("SELECT COUNT(*) FROM follow_ups") == 0 and drafts(owner) == 1
+
+
+def test_a_start_date_on_a_line_that_changes_is_refused(owner, now):
+    person = owner.add_person()
+    medicine = str(owner.add_medicine(person, "Metformin", morning="1"))
+    slip = Slip(owner, now, linked=False, person=person)
+    response = slip.save(ticked(0, slip_0_choice=medicine, slip_0_why="correct", slip_0_start_date=now.day(-1)), 400)
+    assert "A start date is only for a new medicine." in text(response)
+    assert len(events(owner)) == 1
+
+
+def test_the_next_visit_keeps_the_specialty_and_place(owner, now):
+    slip = Slip(owner, now)
+    conn = db.connect(owner.app.config["DATA_DIR"])
+    conn.execute("UPDATE visits SET specialty='Heart', place='Made-up clinic' WHERE id=?", (slip.visit,))
+    conn.commit()
+    conn.close()
+    slip.save({"fu-tick": "1"})
+    assert tuple(owner.sql("SELECT specialty, place FROM visits WHERE visit_date='2030-01-15'")[0]) == \
+        ("Heart", "Made-up clinic")
+
+
+def test_a_medicine_of_another_person_is_not_found(owner, now):
+    theirs = owner.add_medicine(owner.add_person("Other"), "Metformin", morning="1")
+    slip = Slip(owner, now)
+    data = {**slip.form(), **ticked(0, slip_0_choice=str(theirs)), f"slip-0-seen-{theirs}": owner.seen(theirs)}
+    assert owner.post(slip.url, data).status_code == 404  # without the marker of a page that went stale
+    assert len(events(owner)) == 1 and drafts(owner) == 1

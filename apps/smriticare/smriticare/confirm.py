@@ -30,12 +30,20 @@ def initial_row(drafted: dict) -> dict:
     except ValueError:
         total = None
     values["units"] = milli(total) if total else ""
-    return values
+    return _blank_zeros(values)
 
 
 def posted_row(data, i: int) -> dict:
-    initial = dict.fromkeys(ROW_FIELDS, "")
-    return {field: clean(data.get(f"slip-{i}-{field}")) or initial[field] for field in ROW_FIELDS}
+    return _blank_zeros({field: clean(data.get(f"slip-{i}-{field}")) or "" for field in ROW_FIELDS})
+
+
+def _blank_zeros(values: dict) -> dict:
+    """Dose boxes that are all 0 count as blank, on this screen and on its save: a change must
+    never wipe the listed dose with them. Typed entry is as it was."""
+    if medicines.timing(_read_pattern(values)) is None:
+        for field in (*medicines.SLOTS, "other"):
+            values[field] = ""
+    return values
 
 
 def fingerprint(values) -> str:
@@ -48,31 +56,30 @@ def _flat(value) -> str:
     return "".join((value or "").split()).casefold()
 
 
-def _pattern(value):
-    """For comparing: "1-0-1" and "1.0-0-1" are one pattern."""
-    if value and medicines.NUMERIC_PATTERN.fullmatch(value):
-        parts = tuple(parse_milli(part) for part in value.split("-"))
-        if None not in parts:
-            return parts
-    return _flat(value)
-
-
 def _read_pattern(values: dict) -> str | None:
     boxes = [values[slot] for slot in medicines.SLOTS]
     return "-".join(box or "0" for box in boxes) if any(boxes) else values["other"] or None
 
 
 def differences(medicine, values: dict) -> set:
-    """What was read that differs from the list. Blanks are not compared."""
-    pattern = _read_pattern(values)
+    """What was read that differs from the list: "strength", "dose", or "written" (the same
+    dose or not: one of the two is not numbers, so the app cannot say). Blanks are not compared."""
+    pattern, listed = medicines.timing(_read_pattern(values)), medicines.timing(medicine["pattern"])
     found = set()
     if values["strength"] and _flat(values["strength"]) != _flat(medicine["strength"]):
         found.add("strength")
-    if pattern and _pattern(pattern) != _pattern(medicine["pattern"]):
-        found.add("dose")
+    if pattern is not None and pattern != listed:
+        found.add("written" if listed is not None and str in (type(pattern), type(listed)) else "dose")
     if values["units"] and parse_milli(values["units"]) != medicine["units_milli"]:
         found.add("dose")
     return found
+
+
+def unread(drafted: dict) -> tuple:
+    """The parts of a line that the computer did not read, of those that say if it changed."""
+    first = initial_row(drafted)
+    return tuple(part for part, value in (("strength", first["strength"]), ("dose", _read_pattern(first)))
+                 if not value)
 
 
 def person_medicines(person_id: int) -> list:
@@ -327,22 +334,35 @@ def view_rows(report, draft: dict, data=None, asked=None) -> list:
         ticked = bool(data is not None and data.get(prefix + "tick"))
         same = next((m for m in current if not differences(m, values)), None)
         found = set().union(*(differences(m, values) for m in current))
-        case = "same" if same else "differs" if current else "stopped" if stopped else "new"
+        missing = unread(drafted)
+        if same:  # nothing differs, but a part not read is never proof that nothing changed
+            case = "unread" if missing or not values["strength"] or not _read_pattern(values) else "same"
+        else:
+            case = "differs" if current else "stopped" if stopped else "new"
         check = {field: t("slip.check") for field in ("name", "strength", "duration") if drafted[field] is None}
-        if drafted["pattern"] is None:
+        if "dose" in missing:
             check["dose"] = t("slip.check_dose")
         stopped_on = None
         if case == "stopped":
             stopped_on = max((e["event_date"] for e in events
                               if e["medicine_id"] == stopped[-1]["id"] and e["kind"] == "stopped"), default=None)
+        candidates = list(current)
+        chosen = g.store.find("medicines", values["choice"]) if row_id(values["choice"]) else None
+        # Chosen, then the name was edited away from it: keep the choice in sight to be undone.
+        if chosen and chosen["person_id"] == report["person_id"] and chosen["status"] == "current" \
+                and chosen["id"] not in [m["id"] for m in current]:
+            candidates.append(chosen)
+        missing = missing or tuple(part for part, value in (("strength", values["strength"]),
+                                                            ("dose", _read_pattern(values))) if not value)
         rows.append({
             "i": i, "n": i + 1, "prefix": prefix, "case": case, "ticked": ticked, "check": check,
             "values": {prefix + field: value for field, value in values.items()},
             "asked": (asked or {}).get(prefix), "same": same, "stopped_on": stopped_on,
             "twin": bool(names[i]) and names.count(names[i]) > 1,
-            "differs": "dose" if "dose" in found else "strength",
+            "differs": next((kind for kind in ("dose", "strength", "written") if kind in found), None),
+            "unread": "_".join(missing),
             "read": {"pattern": _read_pattern(values), "units_milli": parse_milli(values["units"])},
             "candidates": [{**dict(m), "seen": medicines.latest_event_id(g.store, m["id"]),
-                            "words": _dose_words(m)} for m in current],
+                            "words": _dose_words(m)} for m in candidates],
         })
     return rows
