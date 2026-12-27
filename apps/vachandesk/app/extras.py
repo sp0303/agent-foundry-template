@@ -360,6 +360,15 @@ def billed(item_id):
     return _came_from(item_id)
 
 
+def _owed_after_undo(item_id):
+    """Whether the item, its note or its confirmation is now in the unbilled list."""
+    item = g.store.get("items", item_id)
+    rows = items.rows(g.store, item["project_id"])
+    note = item["confirms_id"] or item_id
+    owed = tally.project(0, None, rows, items.billed(g.store))["unbilled_items"]
+    return any(note in (i["id"], i["confirms_id"]) for i in owed)
+
+
 @bp.post("/items/<int:item_id>/unbilled")
 def unbilled(item_id):
     named = request.form.get("billing", "")
@@ -369,8 +378,10 @@ def unbilled(item_id):
                   tally.refused_billed(items.rows(g.store), items.billed(g.store)))
     if not items.unbill(g.store, item_id, named):
         auth.flash("flash.already_undone")
+    elif refused:
+        auth.flash("flash.unbilled_refused")
     else:
-        auth.flash("flash.unbilled_refused" if refused else "flash.unbilled")
+        auth.flash("flash.unbilled" if _owed_after_undo(item_id) else "flash.unbilled_nothing")
     return _came_from(item_id)
 
 
