@@ -27,6 +27,9 @@ approve the plan, verify the result.
 | 6 | **Kara** — Security engineer | Claude subagent | yes |
 | 7 | **Ira** — Skill curator | Claude subagent | yes |
 | 8 | **Vihaan** — DevOps | Claude subagent | yes |
+| 9 | **Meera** — Marketing strategist | Claude subagent | yes |
+| 10 | **Kabir** — Competitor analyst | Claude subagent | yes |
+| 11 | **Lekha** — Scribe | Claude subagent | yes |
 
 Plus two non-agent players: the **human sponsor** (two approval gates) and the
 **orchestrator** (currently the live Claude session; the `bridge/` server is the
@@ -57,6 +60,9 @@ are fenced by tools; the Antigravity role is fenced by scope + review.**
 - `AGENTS.md` (repo root) — vendor-neutral rules every agent obeys. Auto-loaded by
   both Claude Code and `agy`.
 - `.claude/agents/*` — Claude subagents (auto-load, enforced).
+- `.claude/skills/*` — how each role does its job well: method, checklists and tools. Preloaded
+  through `skills:` in the agent file. Some are vendored, with licence and pinned source.
+  `scripts/check-foundry.py` checks that agents and skills fit together.
 - `.agents/skills/*`, `.agents/agents/*` — Antigravity skills/agent files (correct
   format; inert in headless mode; kept for the Antigravity IDE and for the injected
   role text).
@@ -66,14 +72,15 @@ are fenced by tools; the Antigravity role is fenced by scope + review.**
 ## 5. Task lifecycle
 
 ```
-Human idea → BA (PRD) → [GATE 1: approve plan]
+Human idea → BA (PRD) → Competitor analyst + Marketing strategist (viability)
+  → [GATE 1: approve scope + viability]
   → Architect: scope, ADRs, interface contracts, task graph, task contracts
   → UX/UI (if a user surface): flows + specs
   → Developer (agy/Gemini): implement one contract on feat/T-xxx, with tests
   → QA (Claude) + Security (Claude): review — independent, different vendor
      ├─ changes requested → back to the developer (resume via --conversation)
      └─ approved + green → Architect merge decision
-  → DevOps: deploy → [GATE 2: verify] → publish
+  → Competitor analyst: re-check → DevOps: deploy → [GATE 2: verify] → publish
   ↺ Skill curator keeps agents/skills/rules and the MCP tool registry healthy
 ```
 

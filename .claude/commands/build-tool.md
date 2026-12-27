@@ -22,6 +22,9 @@ and wait for the human. Keep every build slice tiny so review is easy.
   copy structure, states), the `ux-ui-designer` updates `design/` in the same
   slice. Stale specs are a review failure.
 
+- **Keep the log.** After every stage, gate decision and failure, give **Lekha**
+  (`scribe`) the facts so `docs/project-log.md` stays current.
+
 ## Environment constraints (plan around them)
 - **You cannot launch `agy` yourself** (the harness blocks autonomous agents). At
   each build slice, give the human the exact `agy` command to paste, then wait for
@@ -33,7 +36,17 @@ and wait for the human. Keep every build slice tiny so review is easy.
 - Clarify: the problem, the target user, and their #1 job-to-be-done.
 - Produce a tight **MVP**: 1-3 must-have features, explicit non-goals, and
   **acceptance criteria in Given/When/Then**. Pick the simplest stack that ships.
-- **GATE 1:** present the plan and get the human's approval before any code.
+
+## Stage 1b - Viability (delegate to **Kabir**, `competitor-analyst`, then **Meera**, `marketing-strategist`)
+- Kabir writes `apps/<app>/docs/competitors.md`: who competes, what they ship and
+  plan, go-to-market, pricing, and user complaints.
+- Meera reads it and writes `apps/<app>/docs/go-to-market.md`: verdict, who pays,
+  SWOT, full costs, pricing and break-even, first customers, sales, onboarding.
+- Pass on a "don't build" or "won't pay" verdict unsoftened, at the top.
+- **GATE 1:** present the scope together with the SWOT, costs, competitors, and
+  go-to-market, and get the human's approval before any code.
+- Once approved, offer to set up Kabir's recurring check (weekly by default, by a
+  scheduled task or `/loop`).
 
 ## Stage 2 - Architecture (delegate to **Arjun**, the `architect` subagent)
 - Scope boundary (in/out/deferred), stack decision (ADR in `docs/decisions/` if
@@ -46,8 +59,13 @@ and wait for the human. Keep every build slice tiny so review is easy.
   stack choice fits where it will run.
 
 ## Stage 3 - Design (delegate to **Sparsha**, `ux-ui-designer`, only if there is a UI)
-- User flow, screen + state inventory (empty/loading/error/success/edge), a simple
-  visual system, and accessibility (WCAG 2.2 AA). Write specs to `design/`.
+- **Directions first:** two or three really different looks, as mockups of the same two
+  screens with real content, photographed on phone and computer, scored with the
+  `product-ui` critique.
+- **GATE 1b - the look:** show the human the images and a recommendation. **No screen is
+  built until the human has picked one.** "Plain but correct" is not an option to offer.
+- Then flows, components with every state, the remaining screens, exact words, and
+  accessibility (WCAG 2.2 AA). Write to `design/`.
 - The designer owns `design/` for the whole project and updates it whenever a
   later slice changes the design.
 
@@ -70,12 +88,15 @@ For each task contract:
    - Start it with the browser preview, load the changed screens, take a
      screenshot, and check the browser console for errors. Check both light and
      dark mode and a phone-width viewport if the UI supports them.
-   - Anything broken goes back to the developer before review.
+   - Use `node .claude/skills/product-ui/scripts/shoot.cjs` for the pictures, **open them**, and hold
+     them beside the approved mockup. Ask yourself whether the human would be proud to show it.
+   - Anything broken, or that looks weaker than the mockup, goes back to the developer before review.
 
 ## Stage 5 - Review (delegate to **Tara**, `qa-reviewer`, and **Kara**, `security-engineer`)
 - Reviewers must be a **different vendor than the author**. The developer is
   Gemini, so review on Claude.
-- QA: acceptance criteria, edge/negative/e2e, coverage, that only
+- QA scores the screens from the images with the `product-ui` critique; under the pass mark
+  means changes requested. Then: acceptance criteria, edge/negative/e2e, coverage, that only
   `allowed_paths` changed, and that `design/` and `docs/` still match the code.
   Security: threat model, OWASP/ASVS, secrets, deps.
 - Run the tests yourself. If changes are needed, resume the developer:
@@ -88,6 +109,8 @@ For each task contract:
 - **GATE 2:** the human merges. Never push to `main` yourself.
 
 ## Stage 7 - Release and publish (delegate to **Vihaan**, `devops`, after all slices are merged)
+- First, **Kabir** (`competitor-analyst`) re-runs his check. If he says the plan
+  should change, take that to the human before releasing.
 - Vihaan runs `docs/release-checklist.md` end to end: dependency
   audit, security headers/CSP, build from a clean checkout, smoke test, and a
   rollback plan. Security signs off on the checklist results.
