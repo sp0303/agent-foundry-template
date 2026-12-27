@@ -5,7 +5,7 @@
   <div class="field">
     <label for="f-message">{{ t('paste.message') }}</label>
     <p class="hint" id="f-message-hint">{{ t('paste.hint.fake') if trying_out() else t('paste.hint', company=config.AI_COMPANY) }}</p>
-    <textarea id="f-message" name="message" rows="10" aria-describedby="f-message-hint{% if errors.get('message') %} f-message-error{% endif %}"{% if errors.get('message') %} aria-invalid="true"{% endif %} data-limit="3000" data-count="{{ t('paste.count') }}">{{ values.message }}</textarea>
+    <textarea id="f-message" name="message" rows="10" aria-describedby="f-message-hint{% if errors.get('message') %} f-message-error{% endif %}"{% if errors.get('message') %} aria-invalid="true"{% endif %} data-limit="3000" data-count="{{ t('paste.count', length='{length}', limit='{limit}') }}">{{ values.message }}</textarea>
     <p class="hint" data-counter aria-live="polite"></p>
     {% if errors.get('message') %}<p class="field-error" id="f-message-error">{{ t(errors.message) }}</p>{% endif %}
   </div>
