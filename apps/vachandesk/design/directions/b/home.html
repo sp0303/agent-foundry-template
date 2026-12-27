@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Home | VachanDesk (B, sample data)</title><link rel="stylesheet" href="b.css"></head>
+<body>
+<header class="bar"><span class="logo">VachanDesk</span><a class="btn" href="#">New extra</a></header>
+<nav class="nav" aria-label="Main">
+  <a href="home.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Home</a>
+  <a href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>Clients</a>
+  <a class="only-phone" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New extra</a>
+  <a href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</a>
+</nav>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Agreed, not billed yet</h1>
+      <span class="fig">₹1,57,550</span>
+      <p>5 extras, excluding GST. ₹2,000 of this is noted by you, not confirmed by the client.</p>
+    </div>
+    <div>
+      <svg class="meter" viewBox="0 0 1000 20" preserveAspectRatio="none" role="img" aria-label="Of extras in play: billed 52,500 rupees, not billed 1,57,550, waiting 1,22,800"><rect width="1000" height="20" fill="#15130f"/><rect x="158" width="473" height="20" fill="#fff"/><rect x="631" width="369" height="20" fill="#ff8a3d"/><rect x="631" width="3" height="20" fill="#15130f"/></svg>
+      <p class="key"><span>Billed ₹52,500</span><span class="k-bill">To bill ₹1,57,550</span><span class="k-wait">Waiting ₹1,22,800</span></p>
+      <div class="row"><span>Goodwill given away: <strong class="money">₹14,000</strong></span><a class="btn" href="#">Download CSV</a></div>
+    </div>
+  </section>
+
+  <div class="board">
+    <section class="lane lane-wait">
+      <header><h2>Waiting for a yes<br>4 extras</h2><span class="fig">₹1,22,800</span></header>
+      <ul class="stack">
+        <li class="job"><p class="client">Dr Kulkarni, Kulkarni Dental</p><h3><a href="#">Two more ceiling lights</a></h3><blockquote>“Will these match the ones at reception?”</blockquote><span class="fig">₹12,800</span><button class="btn btn-main">Reply</button><span class="when flag">Asked you a question</span></li>
+        <li class="job"><p class="client">Iyer and Fernandes wedding</p><h3><a href="#">Sangeet stage, marigold backdrop</a></h3><span class="fig">₹64,000</span><button class="btn">Nudge</button><span class="when flag">Expires tomorrow</span></li>
+        <li class="job"><p class="client">Mehta residence</p><h3><a href="#">Pooja unit with brass inlay</a></h3><span class="fig">₹38,500</span><button class="btn">Nudge</button><span class="when">Sent 4 days ago, 3 days left</span></li>
+        <li class="job"><p class="client">Sharma Foods</p><h3><a href="#">Festive gift box artwork</a></h3><span class="fig">₹7,500</span><button class="btn">Nudge</button><span class="when">Sent yesterday</span></li>
+      </ul>
+    </section>
+
+    <section class="lane lane-yes">
+      <header><h2>Said yes, bill it<br>5 extras</h2><span class="fig">₹1,57,550</span></header>
+      <ul class="stack">
+        <li class="job"><p class="client">Mehta residence</p><h3><a href="#">Modular wardrobe, second bedroom</a></h3><span class="fig">₹1,23,450</span><button class="btn">Mark billed</button><span class="when">Yes on 18 December</span></li>
+        <li class="job"><p class="client">Iyer and Fernandes wedding</p><h3><a href="#">Extra mehendi seating for 40</a></h3><span class="fig">₹18,500</span><button class="btn">Mark billed</button><span class="when">Yes on 20 December</span></li>
+        <li class="job"><p class="client">Bluepeak Cafe</p><h3><a href="#">Outdoor menu board</a></h3><span class="fig">₹9,600</span><button class="btn">Mark billed</button><span class="when">Yes on 12 December</span></li>
+        <li class="job"><p class="client">Sharma Foods</p><h3><a href="#">One more landing page</a></h3><span class="fig">₹4,000</span><button class="btn">Mark billed</button><span class="when">Yes on 22 December</span></li>
+        <li class="job"><p class="client">Sharma Foods</p><h3><a href="#">Menu card design</a></h3><span class="fig">₹2,000</span><button class="btn">Mark billed</button><span class="when">Noted by you, not confirmed by the client</span></li>
+      </ul>
+    </section>
+
+    <section class="lane lane-done">
+      <header><h2>True totals<br>agreed to now</h2></header>
+      <div class="panel">
+        <table>
+          <thead><tr><th scope="col">Project</th><th scope="col" class="num">Agreed, now</th></tr></thead>
+          <tbody>
+            <tr><td>Mehta residence</td><td class="num"><span class="muted">₹8,50,000</span><br><span class="money">₹10,25,950</span></td></tr>
+            <tr><td>Iyer and Fernandes wedding</td><td class="num"><span class="muted">₹4,20,000</span><br><span class="money">₹4,38,500</span></td></tr>
+            <tr><td>Bluepeak Cafe</td><td class="num"><span class="muted">₹1,80,000</span><br><span class="money">₹1,89,600</span></td></tr>
+            <tr><td>Sharma Foods website<br><span class="muted">₹2,000 noted by you, not confirmed</span></td><td class="num"><span class="muted">₹50,000</span><br><span class="money">₹56,000</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="stack">
+        <li class="job"><p class="client">Declined, Mehta residence</p><h3><a href="#">Balcony wooden deck</a></h3><span class="fig">₹46,000</span><button class="btn">Send again</button></li>
+      </ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>
