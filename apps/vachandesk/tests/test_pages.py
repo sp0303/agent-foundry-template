@@ -409,3 +409,20 @@ def test_timeline_keeps_the_steps_of_one_second_in_order():
     question = {"item_id": 1, "asked_at": at, "replied_at": at}
     events = timeline([row], {1: at}, [question])
     assert [e[1] for e in events] == ["billed", "approved", "replied", "asked", "sent"]
+
+
+def test_footer_maker_on_every_kind_of_page(app, owner):
+    from app.text.en import TEXT
+    line = TEXT["footer.maker"]
+    project = owner.project()
+    waiting = owner.extra(project, title="Waiting one")
+    anon = app.test_client()
+    pages = (
+        (anon, "/welcome"),
+        (owner.web, "/"),
+        (owner.web, "/no/such/page"),
+        (anon, owner.link(waiting)),
+    )
+    for web, path in pages:
+        html = web.get(path).get_data(as_text=True)
+        assert html.count(line) == 1, path
