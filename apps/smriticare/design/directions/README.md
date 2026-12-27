@@ -1,30 +1,47 @@
-# SmritiCare: three new looks
+# SmritiCare: three new looks, pick one
 
-**Status: not ready to show the sponsor.** These pages have been written but never opened in a browser. There are no pictures, fonts or scores yet. All names and health details are made up.
+Open the pictures: `pictures/a.png`, `pictures/b.png`, `pictures/c.png`. Each shows Home on a computer, then Home, Medicines and the doctor's brief on a phone. Every name, date and dose is made up, and the same in all three. `pictures/a-dark.png` shows look A at night.
 
-Each has Home (phone and computer), Medicines and the doctor's one-page brief: `a/`, `b/`, `c/`.
+## A. Day chart (recommended)
+- **Idea:** the day is the picture. Morning, afternoon and night are three coloured bands, and the tablets sit on them. Half a tablet looks like half a tablet.
+- **Strength:** a parent, or a helper who does not know the medicines, sees what to take and when. It is useful every day, not only before a visit.
+- **Risk:** the chart is so strong that it competes with the next visit. With 15 medicines Home becomes long, and would need "show more".
 
-## A. Day chart
-- **Idea:** medicines laid out as morning, afternoon and night, like a pill organiser.
-- **Strength:** a parent or sibling can read it at a glance.
-- **Risk:** Home gets long with many medicines.
+## B. Threads
+- **Idea:** every medicine is a line from the last visit to the next. You see which one got stronger, which ended and which began.
+- **Strength:** it shows our main promise, "show what changed", in one picture. A doctor will understand it quickly. The most elegant of the three.
+- **Risk:** little to show before a second visit. A line chart takes some older relatives a moment to understand.
 
-## B. Since last visit
-- **Idea:** a dated line of what happened since this doctor last saw your parent, with changes shown as "Was" and "Now".
-- **Strength:** it puts our main promise, "show what changed", first.
-- **Risk:** it has little to show before a second visit.
+## C. Station board
+- **Idea:** the visit is a yellow Indian station sign; dates and doses are a departures board.
+- **Strength:** the easiest to read from a distance, and the one nobody forgets.
+- **Risk:** black and yellow also means "warning", which can feel loud for a health file. Medicines is the longest page. With no visit booked the big sign needs another job.
 
-## C. Clinic pass
-- **Idea:** a big yellow countdown to the visit, then what is going on the brief.
-- **Strength:** boldest and easiest to remember; quick to use in a corridor.
-- **Risk:** the countdown is empty when no visit is booked. Its medicine page is long.
+## Scores (out of 5, given by the designer, so please have someone else score them too)
 
-## Scores
-None. A score given without seeing the screen would be a guess.
+| | A | B | C |
+|---|---|---|---|
+| 1. Answer first | 4: "In 2 days" and the date tile lead, but the chart pulls the eye | 4: the headline says it in words; you read it, you don't just see it | 5: the date fills the screen |
+| 2. Clear order | 4: one main button; right column on the computer has four small groups | 4: headline, chart, lists | 4: three fields, three jobs |
+| 3. Type | 4: friendly and clear, a little quiet | 5: a real voice | 5: huge, narrow, like a sign |
+| 4. Space | 4: tidy; gaps a bit loose on the computer | 4: calm; lower right corner of the computer page is empty | 4: tidy; Medicines is long |
+| 5. Colour | 5: colour only means time of day or "late" | 4: one colour for "changed" and for buttons, two jobs | 3: loud, can read as a warning |
+| 6. Detail | 4: half tablets, was and now, dark version | 3: few icons, plain lists | 4: overdue tag, clear zeros |
+| 7. Only ours | 4: other pill apps use time of day, not like this | 5: one quick search found no app that shows dose changes this way | 5: belongs to India and to us |
+| 8. Of this year | 5 | 4 | 4 |
+| **Total of 40** (pass is 32) | **34** | **33** | **34** |
 
-## Recommendation (first thought, to be checked against pictures)
-**A**, using B's "Was / Now" block for dose changes. Doses are the thing that must never be misread, and A makes them the clearest. Only A has a dark version of Home.
+## Recommendation
+**A.** The scores are close, so the reason is the job: a dose must never be misread, and A makes doses the clearest for the most people. B's thread picture could later be added to A's brief.
 
-## To decide before building
-- A and B show medicines or changes on Home, and C shows counts for the brief. Today's design does not. Is that wanted? (Product decision.)
-- A and B use their own bottom or top menus and layouts; the written design (`../spec.md`) will be updated only after a direction is picked.
+## You need to decide
+1. **Pick A, B or C.**
+2. **Home for one parent at a time?** Today's plan shows everybody's tasks together. All three looks show one parent, with a small number on the other parent's name when something is due.
+3. **Medicines on Home?** A and B show them there; today's plan does not. C shows only counts.
+
+## Checked, and not checked
+- Checked with pictures or measurements: phone (360 and 320 wide), computer, double-size text on a phone, text contrast, no sideways scrolling, and that each brief prints on one A4 page.
+- Not checked: real phones, older people using it, screen readers, Hindi screens, other browsers than Chromium, very long lists or an empty file. Buttons are pictures only.
+- Dark version: only A.
+
+Fonts (SIL Open Font License) and icons (Lucide, ISC) are stored here with their licences. `tools/picture.cjs` makes the pictures again.

@@ -1,77 +1,325 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A: Home</title><link rel="stylesheet" href="a.css"></head>
-<body class="shell home">
-<svg class="sprite" width="0" height="0" aria-hidden="true">
-  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
-  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
-  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 5a3.5 3.5 0 010 7M18 15c2.5.5 4 2.5 4 6"/></symbol>
-  <symbol id="am" viewBox="0 0 24 24"><path d="M4 18h16M7 18a5 5 0 0110 0M12 5v4M5 11l2 2M19 11l-2 2"/></symbol>
-  <symbol id="noon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
-  <symbol id="pm" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 119.500 4 7 7 0 0020 14.5z"/></symbol>
-  <symbol id="late" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500v.5"/></symbol>
-  <symbol id="bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 016 0"/></symbol>
-  <symbol id="cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></symbol>
-  <symbol id="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Savitri Kulkarni, SmritiCare</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="a.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M12 3v6" /> <path d="M16 17a4 4 0 0 0-8 0" /> <path d="m19.07 9.93-1.41 1.41" /> <path d="M2 17h2" /> <path d="M20 17h2" /> <path d="M22 21H2" /> <path d="m4.93 9.93 1.41 1.41" /> <path d="m9 6 3-3 3 3" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="12" x2="12" y1="8" y2="12" /> <line x1="12" x2="12.01" y1="16" y2="16" /></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol>
+<symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0" /> <path d="M3.103 6.034h17.794" /> <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol>
+<symbol id="i-pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7" /> <path d="m8.5 8.5 7 7" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M11 2v2" /> <path d="M5 2v2" /> <path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1" /> <path d="M8 15a6 6 0 0 0 12 0v-3" /> <circle cx="20" cy="10" r="2" /></symbol>
+<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol>
+<symbol id="i-trending-up" viewBox="0 0 24 24"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></symbol>
+<symbol id="i-circle-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <rect x="9" y="9" width="6" height="6" rx="1" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
 </svg>
-
-<header class="top"><span class="mark">SmritiCare</span></header>
-
-<main>
-  <div class="wide">
-    <h1>Savitri Kulkarni</h1>
-    <nav class="people" aria-label="Choose a parent">
-      <a class="person" href="#" aria-current="page"><span class="av" aria-hidden="true">SK</span>Savitri</a>
-      <a class="person" href="#"><span class="av" aria-hidden="true">र</span><span lang="mr">रमेश</span></a>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <header class="site-head">
+    <div class="brand">
+      <svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">
+        <defs><clipPath id="m"><circle cx="15" cy="15" r="15"/></clipPath></defs>
+        <g clip-path="url(#m)">
+          <rect class="am" x="0" y="0" width="10" height="30"/>
+          <rect class="noon" x="10" y="0" width="10" height="30"/>
+          <rect class="night" x="20" y="0" width="10" height="30"/>
+        </g>
+      </svg>
+      <span class="brand-name">SmritiCare</span>
+    </div>
+    <nav class="main-nav" aria-label="Main">
+      <a class="nav-link" href="home.html" aria-current="page">
+        <span class="nav-icon-wrap"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg></span>
+        <span class="nav-label">Home</span>
+      </a>
+      <a class="nav-link" href="medicines.html">
+        <span class="nav-icon-wrap"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span>
+        <span class="nav-label">Files</span>
+      </a>
+      <a class="nav-link" href="#">
+        <span class="nav-icon-wrap"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span>
+        <span class="nav-label">Family</span>
+      </a>
     </nav>
-  </div>
+    <div class="rail-foot">
+      <p class="rail-family">Kulkarni family</p>
+      <p class="rail-user">Logged in as Meera</p>
+    </div>
+  </header>
 
-  <div class="col">
-    <section class="visit" aria-labelledby="v">
-      <h2 id="v">Next visit</h2>
-      <p class="soon">In 2 days</p>
-      <p class="when">Wed 13 Jan 2027, 10:30 am</p>
-      <p>Dr Sudha Menon, diabetes<br>Lakeside Clinic, Baner</p>
-      <a class="btn" href="brief.html">Open the brief</a>
-    </section>
-
-    <section class="list" aria-label="Needs doing">
-      <a class="row" href="#"><span class="dot bad"><svg class="i" aria-hidden="true"><use href="#late"/></svg></span><span><b>Book eye check</b><span class="tag bad">Overdue since 5 Jan</span> Rohan</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
-      <a class="row" href="#"><span class="dot"><svg class="i" aria-hidden="true"><use href="#cal"/></svg></span><span><b>Send BP readings to Dr Deshpande</b>Meera, by 15 Jan 2027</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
-      <a class="row" href="medicines.html"><span class="dot warn"><svg class="i" aria-hidden="true"><use href="#bag"/></svg></span><span><b>Buy soon: Metformin 500 mg</b>Runs out 16 Jan 2027 (estimate)</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
-    </section>
-
-    <section class="list" aria-label="Later visits">
-      <a class="row" href="#"><span class="dot"><svg class="i" aria-hidden="true"><use href="#cal"/></svg></span><span><b>Tue 2 Feb 2027</b>Dr Anil Deshpande, City Heart Centre</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
-    </section>
-  </div>
-
-  <div class="col">
-    <section aria-labelledby="d">
-      <h2 id="d">Her medicines through the day</h2>
-      <p class="muted">The number is how many tablets to take.</p>
-      <div class="day">
-        <div class="slot am"><h3><svg class="i" aria-hidden="true"><use href="#am"/></svg>Morning</h3>
-          <ul><li>Metformin 500 mg <b>1</b></li><li>Telmisartan 40 mg <b>1</b></li><li>Levothyroxine 50 mcg <b>1</b></li><li>Metoprolol 25 mg <b>½</b></li></ul></div>
-        <div class="slot noon"><h3><svg class="i" aria-hidden="true"><use href="#noon"/></svg>Afternoon</h3>
-          <ul><li>Calcium with D3 500 mg <b>1</b></li><li>Vitamin B12 1500 mcg <b>1</b></li></ul></div>
-        <div class="slot pm"><h3><svg class="i" aria-hidden="true"><use href="#pm"/></svg>Night</h3>
-          <ul><li>Metformin 500 mg <b>1</b></li><li>Amlodipine 5 mg <b>1</b></li><li>Atorvastatin 10 mg <b>1</b></li><li>Metoprolol 25 mg <b>½</b></li></ul></div>
+  <main id="main" class="main">
+    <div class="page-head">
+      <h1>Savitri Kulkarni</h1>
+      <div class="people" aria-label="Family members">
+        <a class="person-link person-current" href="home.html" aria-current="page">
+          <span class="avatar" aria-hidden="true">SK</span>
+          <span class="person-name">Savitri</span>
+        </a>
+        <a class="person-link person-pill" href="#">
+          <span class="person-pill-name" lang="mr">रमेश</span>
+          <span class="badge" aria-hidden="true">1</span>
+          <span class="vh">, 1 thing to do</span>
+        </a>
       </div>
-      <p class="muted">Only when needed: Paracetamol 650 mg, for knee pain.</p>
+    </div>
+
+    <section class="visit" aria-labelledby="next-visit-heading">
+      <div class="cal-tile">
+        <span class="cal-month">Jan</span>
+        <span class="cal-day">13</span>
+        <span class="cal-dow">Wed</span>
+        <span class="vh">2027</span>
+      </div>
+      <div class="visit-info">
+        <h2 id="next-visit-heading" class="visit-when"><span class="vh">Next visit: </span>In 2 days, 10:30 am</h2>
+        <p class="visit-doc">Dr Sudha Menon, diabetes</p>
+        <p class="visit-place">Lakeside Clinic, Baner</p>
+        <p class="visit-reason">Three-month sugar review</p>
+      </div>
+      <a class="btn-primary" href="brief.html">
+        <svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg>
+        <span>Open the brief</span>
+      </a>
     </section>
 
-    <section class="list" aria-label="Changed since the last visit">
-      <a class="row" href="medicines.html"><span><b>3 medicine changes since 12 Oct 2026</b>Amlodipine now 5 mg. Glimepiride stopped. Vitamin B12 started.</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
-    </section>
-  </div>
-</main>
+    <div class="home-columns">
+      <a class="overdue-strip" href="#">
+        <span class="tile tile-alert"><svg class="i" aria-hidden="true"><use href="#i-circle-alert"/></svg></span>
+        <span class="row-body">
+          <span class="row-title">Book eye check</span>
+          <span class="row-sub">
+            <span class="overdue">Overdue since 5 Jan</span>
+            <span>Rohan</span>
+          </span>
+        </span>
+        <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </a>
 
-<nav class="bar" aria-label="Main">
-  <span class="mark">SmritiCare</span>
-  <a href="home.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#home"/></svg>Home</a>
-  <a href="#"><svg class="i" aria-hidden="true"><use href="#folder"/></svg>Files</a>
-  <a href="#"><svg class="i" aria-hidden="true"><use href="#users"/></svg>Family</a>
-</nav>
+      <div class="home-col-left">
+        <section class="section" aria-labelledby="day-heading">
+          <h2 id="day-heading">Through the day</h2>
+          <table class="day">
+            <caption class="vh">Savitri's medicines through the day</caption>
+            <thead>
+              <tr>
+                <th scope="col"><span class="vh">Medicine</span></th>
+                <th scope="col" class="band am">
+                  <svg class="i" aria-hidden="true"><use href="#i-sunrise"/></svg>
+                  <span>Morning</span>
+                </th>
+                <th scope="col" class="band noon">
+                  <svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>
+                  <span>Afternoon</span>
+                </th>
+                <th scope="col" class="band night">
+                  <svg class="i" aria-hidden="true"><use href="#i-moon"/></svg>
+                  <span>Night</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Metformin</span>
+                      <span class="day-str">500&nbsp;mg</span>
+                      <span class="day-purpose">Sugar, after food</span>
+                    </div>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose">1</span></td>
+                <td class="band noon"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band night"><span class="dose">1</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Telmisartan</span>
+                      <span class="day-str">40&nbsp;mg</span>
+                      <span class="day-purpose">Blood pressure</span>
+                    </div>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose">1</span></td>
+                <td class="band noon"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band night"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Metoprolol</span>
+                      <span class="day-str">25&nbsp;mg</span>
+                      <span class="day-purpose">Heart rate</span>
+                    </div>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose dose-half">½</span></td>
+                <td class="band noon"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band night"><span class="dose dose-half">½</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Levothyroxine</span>
+                      <span class="day-str">50&nbsp;mcg</span>
+                      <span class="day-purpose">Thyroid, before breakfast</span>
+                    </div>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose">1</span></td>
+                <td class="band noon"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band night"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Calcium with D3</span>
+                      <span class="day-str">500&nbsp;mg</span>
+                      <span class="day-purpose">Bones</span>
+                    </div>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band noon"><span class="dose">1</span></td>
+                <td class="band night"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Vitamin B12</span>
+                      <span class="day-str">1500&nbsp;mcg</span>
+                      <span class="day-purpose">Low B12</span>
+                    </div>
+                    <span class="tag">Started</span>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band noon"><span class="dose">1</span></td>
+                <td class="band night"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Amlodipine</span>
+                      <span class="day-str">5&nbsp;mg</span>
+                      <span class="day-purpose">Blood pressure</span>
+                    </div>
+                    <span class="tag">Changed</span>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band noon"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band night"><span class="dose">1</span></td>
+              </tr>
+              <tr>
+                <th scope="row" class="day-med">
+                  <div class="day-med-wrap">
+                    <div>
+                      <span class="day-name">Atorvastatin</span>
+                      <span class="day-str">10&nbsp;mg</span>
+                      <span class="day-purpose">Cholesterol</span>
+                    </div>
+                  </div>
+                </th>
+                <td class="band am"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band noon"><span class="dose-empty" aria-hidden="true"></span><span class="vh">none</span></td>
+                <td class="band night"><span class="dose">1</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="chart-note">Only when needed: Paracetamol 650&nbsp;mg, for knee pain.</p>
+          <p class="chart-note">The number is how many to take.</p>
+        </section>
+      </div>
+
+      <div class="home-col-right">
+        <section class="section" aria-labelledby="todo-heading">
+          <h2 id="todo-heading">To do</h2>
+          <ul class="row-list">
+            <li>
+              <a class="row-link" href="#">
+                <span class="tile tile-hush"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg></span>
+                <span class="row-body">
+                  <span class="row-title">Send BP readings to Dr Deshpande</span>
+                  <span class="row-sub">
+                    <span>By 15 Jan</span>
+                    <span>Meera</span>
+                  </span>
+                </span>
+                <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </a>
+            </li>
+            <li>
+              <a class="row-link" href="medicines.html#metformin">
+                <span class="tile tile-soon"><svg class="i" aria-hidden="true"><use href="#i-shopping-bag"/></svg></span>
+                <span class="row-body">
+                  <span class="row-title">Buy soon: Metformin 500&nbsp;mg</span>
+                  <span class="row-sub">
+                    <span>Runs out 16 Jan (estimate)</span>
+                  </span>
+                </span>
+                <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </a>
+            </li>
+          </ul>
+        </section>
+
+        <section class="section" aria-labelledby="since-heading">
+          <h2 id="since-heading">Since the last visit</h2>
+          <a class="row-link" href="medicines.html">
+            <span class="tile tile-hush"><svg class="i" aria-hidden="true"><use href="#i-trending-up"/></svg></span>
+            <span class="row-body">
+              <span class="row-title">3 medicine changes</span>
+              <span class="row-sub">Amlodipine now 5&nbsp;mg. Glimepiride stopped. Vitamin B12 started.</span>
+            </span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </a>
+        </section>
+
+        <section class="section" aria-labelledby="later-heading">
+          <h2 id="later-heading">Later</h2>
+          <div class="row-item">
+            <span class="tile tile-hush"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+            <div class="row-body">
+              <p class="row-title">Tue 2 Feb 2027, 11:00 am</p>
+              <p class="row-sub">Dr Anil Deshpande, heart, City Heart Centre</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
 </body>
 </html>

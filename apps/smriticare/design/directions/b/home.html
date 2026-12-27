@@ -1,61 +1,382 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>B: Home</title><link rel="stylesheet" href="b.css"></head>
-<body class="home">
-<header class="top">
-  <span class="mark">SmritiCare</span>
-  <nav class="who" aria-label="Choose a parent"><a href="#" aria-current="page">Savitri</a><a href="#" lang="mr">रमेश</a></nav>
-  <nav class="desknav" aria-label="Main"><a href="home.html" aria-current="page">Home</a><a href="#">Files</a><a href="#">Family</a></nav>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Savitri Kulkarni, SmritiCare</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="b.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M12 3v6" /> <path d="M16 17a4 4 0 0 0-8 0" /> <path d="m19.07 9.93-1.41 1.41" /> <path d="M2 17h2" /> <path d="M20 17h2" /> <path d="M22 21H2" /> <path d="m4.93 9.93 1.41 1.41" /> <path d="m9 6 3-3 3 3" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="12" x2="12" y1="8" y2="12" /> <line x1="12" x2="12.01" y1="16" y2="16" /></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol>
+<symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0" /> <path d="M3.103 6.034h17.794" /> <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol>
+<symbol id="i-pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7" /> <path d="m8.5 8.5 7 7" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M11 2v2" /> <path d="M5 2v2" /> <path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1" /> <path d="M8 15a6 6 0 0 0 12 0v-3" /> <circle cx="20" cy="10" r="2" /></symbol>
+<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol>
+<symbol id="i-trending-up" viewBox="0 0 24 24"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></symbol>
+<symbol id="i-circle-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <rect x="9" y="9" width="6" height="6" rx="1" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+</svg>
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="site-head">
+  <div class="site-head-inner">
+    <a class="brand" href="home.html">
+      <svg class="mark" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true">
+        <path class="bm-t" d="M1 4H29"/>
+        <path class="bm-m" d="M1 16H13L18 10H29"/>
+        <path class="bm-t" d="M1 22H29"/>
+      </svg>
+      <span class="brand-name">SmritiCare</span>
+    </a>
+
+    <nav class="main-nav" aria-label="Main">
+      <a class="nav-link" href="home.html" aria-current="page">
+        <svg class="i" aria-hidden="true"><use href="#i-house"/></svg>
+        <span class="nav-label">Home</span>
+      </a>
+      <a class="nav-link" href="medicines.html">
+        <svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>
+        <span class="nav-label">Files</span>
+      </a>
+      <a class="nav-link" href="#">
+        <svg class="i" aria-hidden="true"><use href="#i-users"/></svg>
+        <span class="nav-label">Family</span>
+      </a>
+    </nav>
+
+    <div class="people">
+      <a class="person-savitri" href="home.html" aria-current="page">Savitri</a>
+      <a class="person-ramesh" href="#">
+        <span lang="mr" class="person-name-mr">रमेश</span>
+        <span class="person-todo">1 to do</span>
+      </a>
+    </div>
+  </div>
 </header>
-<main>
-  <div class="col side">
-    <section class="next" aria-labelledby="n">
-      <h2 id="n">Next visit, in 2 days</h2>
-      <p class="when">Wed 13 Jan 2027, 10:30 am</p>
-      <p>Savitri Kulkarni with Dr Sudha Menon, Lakeside Clinic</p>
-      <a class="btn deskbtn" href="brief.html">Open the brief</a>
-    </section>
-    <section aria-labelledby="t">
-      <h2 id="t">To do</h2>
-      <ul class="meds">
-        <li><a href="#"><b>Book eye check</b></a><span class="bad"><b>Overdue</b></span><p class="full muted">Rohan, was due 5 Jan 2027</p></li>
-        <li><a href="#"><b>Send BP readings to Dr Deshpande</b></a><span>15 Jan</span><p class="full muted">Meera</p></li>
-        <li><a href="medicines.html"><b>Buy Metformin 500 mg</b></a><span class="tag warn">Buy soon</span><p class="full muted">Runs out 16 Jan 2027 (estimate)</p></li>
-        <li><a href="#"><b>Dr Anil Deshpande</b></a><span>2 Feb</span><p class="full muted">Later visit, City Heart Centre</p></li>
+
+<main id="main">
+  <section class="wrap opening" aria-labelledby="page-title">
+    <div class="opening-lead">
+      <p class="file-name">Savitri Kulkarni</p>
+      <h1 id="page-title">
+        <span class="h1-lead">Dr Menon in 2 days.</span>
+        <span class="h1-sub">Three medicines changed since the last visit.</span>
+      </h1>
+    </div>
+    <div class="opening-visit">
+      <p class="visit-when">Wed 13 Jan 2027, 10:30 am</p>
+      <p class="visit-meta">Lakeside Clinic, Baner. Three-month sugar review.</p>
+      <a class="btn-primary" href="brief.html">Open the brief</a>
+    </div>
+  </section>
+
+  <section class="chart-band" aria-labelledby="changes-heading">
+    <div class="chart-inner">
+      <h2 id="changes-heading">Since 12 October</h2>
+
+      <div class="chart-phone">
+        <div class="axis" aria-hidden="true">
+          <div class="axis-end">
+            <span class="axis-date">12 Oct</span>
+            <span class="axis-sub">Last visit</span>
+          </div>
+          <span class="axis-month axis-nov">Nov</span>
+          <span class="axis-month axis-dec">Dec</span>
+          <div class="axis-end axis-end-right">
+            <span class="axis-date">13 Jan</span>
+            <span class="axis-sub">Next visit</span>
+          </div>
+        </div>
+
+        <article class="med-story">
+          <div class="med-story-head">
+            <h3 class="med-story-name">Amlodipine</h3>
+            <span class="med-story-change">2.5&nbsp;mg to 5&nbsp;mg</span>
+          </div>
+          <div class="thread-track">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="soft" x="0" y="9" width="520" height="6"/>
+              <rect class="mark" x="520" y="2" width="410" height="20"/>
+            </svg>
+          </div>
+          <p class="med-story-note">Changed 3 Dec. BP was high at home.</p>
+        </article>
+
+        <article class="med-story">
+          <div class="med-story-head">
+            <h3 class="med-story-name">Glimepiride</h3>
+            <span class="med-story-change">Stopped</span>
+          </div>
+          <div class="thread-track">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="mark" x="0" y="6.5" width="370" height="11"/>
+              <rect class="mark" x="370" y="0" width="7" height="24"/>
+            </svg>
+          </div>
+          <p class="med-story-note">18 Nov. Sugar went low twice.</p>
+        </article>
+
+        <article class="med-story">
+          <div class="med-story-head">
+            <h3 class="med-story-name">Vitamin B12</h3>
+            <span class="med-story-change">Started</span>
+          </div>
+          <div class="thread-track">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="mark" x="203" y="0" width="7" height="24"/>
+              <rect class="mark" x="210" y="6.5" width="720" height="11"/>
+            </svg>
+          </div>
+          <p class="med-story-note">2 Nov. For low B12.</p>
+        </article>
+
+        <div class="bundle-wrap">
+          <div class="thread-track">
+            <svg class="thread-bundle" viewBox="0 0 930 56" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="2.5" width="930" height="3"/>
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+              <rect class="t" x="0" y="18.5" width="930" height="3"/>
+              <rect class="t" x="0" y="26.5" width="930" height="3"/>
+              <rect class="t" x="0" y="34.5" width="930" height="3"/>
+              <rect class="t" x="0" y="42.5" width="930" height="3"/>
+              <rect class="t" x="0" y="50.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <p class="bundle-caption">7 other medicines did not change</p>
+        </div>
+
+        <a class="all-meds-link" href="medicines.html">
+          <span>See all medicines</span>
+          <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </a>
+      </div>
+
+      <div class="chart-desktop">
+        <div class="desk-row desk-axis-row" aria-hidden="true">
+          <span></span>
+          <div class="axis desk-axis">
+            <div class="axis-end">
+              <span class="axis-date">12 Oct</span>
+              <span class="axis-sub">Last visit</span>
+            </div>
+            <span class="axis-month axis-nov">Nov</span>
+            <span class="axis-month axis-dec">Dec</span>
+            <div class="axis-end axis-end-right">
+              <span class="axis-date">13 Jan</span>
+              <span class="axis-sub">Next visit</span>
+            </div>
+          </div>
+          <span></span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name desk-med-changed">Amlodipine 5&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="soft" x="0" y="9" width="520" height="6"/>
+              <rect class="mark" x="520" y="2" width="410" height="20"/>
+            </svg>
+          </div>
+          <span class="desk-med-note mark-text">2.5&nbsp;mg to 5&nbsp;mg, 3 Dec</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name desk-med-changed">Glimepiride 1&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="mark" x="0" y="6.5" width="370" height="11"/>
+              <rect class="mark" x="370" y="0" width="7" height="24"/>
+            </svg>
+          </div>
+          <span class="desk-med-note mark-text">Stopped 18 Nov</span>
+        </div>
+
+        <div class="desk-row desk-row-gap">
+          <span class="desk-med-name desk-med-changed">Vitamin B12 1500&nbsp;mcg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="mark" x="203" y="0" width="7" height="24"/>
+              <rect class="mark" x="210" y="6.5" width="720" height="11"/>
+            </svg>
+          </div>
+          <span class="desk-med-note mark-text">Started 2 Nov</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Metformin 500&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">1 morning, 1 night</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Telmisartan 40&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">1 morning</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Metoprolol 25&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">½ morning, ½ night</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Levothyroxine 50&nbsp;mcg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">1 morning</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Calcium with D3 500&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">1 afternoon</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Atorvastatin 10&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">1 night</span>
+        </div>
+
+        <div class="desk-row">
+          <span class="desk-med-name">Paracetamol 650&nbsp;mg</span>
+          <div class="thread-track desk-thread-cell">
+            <svg class="thread" viewBox="0 0 930 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="t" x="0" y="10.5" width="930" height="3"/>
+            </svg>
+          </div>
+          <span class="desk-med-note">Only when needed</span>
+        </div>
+
+        <a class="desk-all-meds" href="medicines.html">
+          <span>See all medicines</span>
+          <svg class="i" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap lower-grid">
+    <section class="home-section" aria-labelledby="todo-heading">
+      <h2 id="todo-heading">To do</h2>
+      <ul class="row-list">
+        <li>
+          <a class="row-link" href="#">
+            <span class="row-date">5 Jan</span>
+            <span class="row-body">
+              <span class="row-title">Book eye check</span>
+              <span class="row-sub row-sub-alert">
+                <svg class="i" aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                <span>Overdue. Rohan</span>
+              </span>
+            </span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </a>
+        </li>
+        <li>
+          <a class="row-link" href="#">
+            <span class="row-date">15 Jan</span>
+            <span class="row-body">
+              <span class="row-title">Send BP readings to Dr Deshpande</span>
+              <span class="row-sub">Meera</span>
+            </span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </a>
+        </li>
+        <li>
+          <a class="row-link" href="medicines.html">
+            <span class="row-date">16 Jan</span>
+            <span class="row-body">
+              <span class="row-title">Buy Metformin 500&nbsp;mg</span>
+              <span class="row-sub">Runs out 16 Jan (estimate)</span>
+            </span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </a>
+        </li>
       </ul>
     </section>
-  </div>
 
-  <section class="col story" aria-labelledby="h">
-    <h1 id="h">3 medicine changes since Dr Menon last saw her</h1>
-    <ol class="thread">
-      <li>
-        <span class="date">3 Dec 2026, Dr Anil Deshpande</span>
-        <h3>Amlodipine changed</h3>
-        <div class="wasnow"><div>Was<b>2.5 mg</b>at night</div><div>Now<b>5 mg</b>at night</div></div>
-        <p class="muted">BP was high at home.</p>
-      </li>
-      <li>
-        <span class="date">18 Nov 2026</span>
-        <h3>Glimepiride 1 mg stopped</h3>
-        <p class="muted">Sugar went low twice.</p>
-      </li>
-      <li>
-        <span class="date">2 Nov 2026</span>
-        <h3>Vitamin B12 1500 mcg started</h3>
-        <p class="muted">0-1-0 (morning-afternoon-night)</p>
-      </li>
-      <li class="old">
-        <span class="date">12 Oct 2026</span>
-        <h3>Last visit, Dr Sudha Menon</h3>
-        <p><a href="#">Prescription photo</a></p>
-      </li>
-    </ol>
-  </section>
+    <section class="home-section" aria-labelledby="ready-heading">
+      <h2 id="ready-heading">Ready for the doctor</h2>
+      <ul class="row-list">
+        <li>
+          <a class="row-link" href="brief.html#questions">
+            <span class="row-icon">
+              <svg class="i" aria-hidden="true"><use href="#i-circle-question-mark"/></svg>
+            </span>
+            <span class="row-body">
+              <span class="row-title">4 questions</span>
+              <span class="row-sub">First: why are her feet swelling?</span>
+            </span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </a>
+        </li>
+        <li>
+          <a class="row-link" href="brief.html#reports">
+            <span class="row-icon">
+              <svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg>
+            </span>
+            <span class="row-body">
+              <span class="row-title">3 reports</span>
+              <span class="row-sub">Latest 8 Jan 2027</span>
+            </span>
+            <svg class="i chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <section class="home-section" aria-labelledby="later-heading">
+      <h2 id="later-heading">After that</h2>
+      <p class="later-when">Tue 2 Feb 2027, 11:00 am</p>
+      <p class="later-where">Dr Anil Deshpande, heart, City Heart Centre</p>
+    </section>
+  </div>
 </main>
-<div class="dock">
-  <a class="btn" href="brief.html">Open the brief</a>
-  <nav aria-label="Main"><a href="home.html" aria-current="page">Home</a><a href="#">Files</a><a href="#">Family</a></nav>
-</div>
 </body>
 </html>
