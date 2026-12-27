@@ -45,6 +45,16 @@ def test_every_route_with_an_id_hides_the_other_workspace(two, app):
     covered = 0
     for rule in rules_with_ids(app):
         names = list(rule.arguments)
+        if names == ["owner_id"]:
+            assert rule.endpoint.startswith("admin."), f"non-admin owner_id route: {rule.rule}"
+            with app.test_request_context():
+                path = url_for(rule.endpoint, owner_id=a.id)
+            for method in sorted(rule.methods - {"HEAD", "OPTIONS"}):
+                response = b.get(path) if method == "GET" else b.post(path, FORM)
+                assert response.status_code == 404, (method, path, response.status_code)
+                assert "AAA" not in response.get_data(as_text=True)
+                covered += 1
+            continue
         assert len(names) == 1 and names[0] in ids, f"route not covered: {rule.rule}"
         for value in ids[names[0]]:
             with app.test_request_context():
@@ -100,12 +110,21 @@ def test_store_refuses_an_unscoped_query(app):
 
 
 def test_no_raw_connections_outside_the_allowed_modules():
-    allowed = {"db.py", "store.py", "auth.py", "links.py", "cli.py"}
+    allowed = {
+        "db.py", "store.py", "auth.py", "links.py", "cli.py",
+        "admin.py",
+        "helper/__init__.py", "helper/usage.py", "helper/routes.py",
+    }
     raw = re.compile(
         r"\.execute(many|script)?\(|sqlite3|pymongo|MongoClient|db\.mongo\(|db\.get\(\)\.|db\.connect\(|\.conn\b"
     )
-    offenders = [(f.name, line) for f in APP.rglob("*.py") if f.name not in allowed
-                 for line in f.read_text().splitlines() if raw.search(line)]
+    offenders = [
+        (f.relative_to(APP).as_posix(), line)
+        for f in APP.rglob("*.py")
+        if f.relative_to(APP).as_posix() not in allowed
+        for line in f.read_text().splitlines()
+        if raw.search(line)
+    ]
     assert offenders == []
 
 

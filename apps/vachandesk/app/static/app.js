@@ -55,16 +55,68 @@
     button.hidden = false;
     button.addEventListener("click", function () { window.print(); });
   });
-  each("[data-show]", function (button) {
-    var input = document.getElementById(button.getAttribute("data-show"));
-    var showText = button.textContent;
-    button.hidden = false;
-    button.addEventListener("click", function () {
-      var hidden = input.type === "password";
-      input.type = hidden ? "text" : "password";
-      button.textContent = hidden ? button.getAttribute("data-hide-text") : showText;
-    });
-  });
+
+  // Google Identity Services sign-in button.
+  var gBox = document.querySelector("[data-google-signin]");
+  if (gBox) {
+    var gForm = document.getElementById(gBox.getAttribute("data-form"));
+    var gBlocked = document.getElementById("g-blocked");
+    var gReady = gBox.getAttribute("data-ready");
+    var gCodeInput = gBox.getAttribute("data-code-input");
+    var gAuto = gBox.getAttribute("data-auto-submit") === "1";
+    var gDone = false;
+
+    function showBlocked() {
+      if (!gDone && gBlocked) { gBlocked.hidden = false; }
+    }
+
+    function onGoogleCredential(response) {
+      if (!gForm || !response || !response.credential) { return; }
+      var cred = gForm.querySelector('input[name="credential"]');
+      if (cred) { cred.value = response.credential; }
+      if (gCodeInput) {
+        var visibleCode = document.getElementById(gCodeInput);
+        var hiddenCode = gForm.querySelector('input[name="code"]');
+        if (visibleCode && hiddenCode) { hiddenCode.value = visibleCode.value; }
+      }
+      if (gAuto) {
+        gForm.submit();
+      } else if (gReady) {
+        var readyEl = document.getElementById(gReady);
+        if (readyEl) { readyEl.hidden = false; }
+      }
+    }
+
+    function startGoogle() {
+      if (gDone || !window.google || !window.google.accounts || !window.google.accounts.id) {
+        return false;
+      }
+      gDone = true;
+      window.google.accounts.id.initialize({
+        client_id: gBox.getAttribute("data-client-id"),
+        nonce: gBox.getAttribute("data-nonce"),
+        callback: onGoogleCredential,
+        auto_select: false
+      });
+      window.google.accounts.id.renderButton(gBox, {
+        theme: "outline",
+        size: "large",
+        width: 280
+      });
+      return true;
+    }
+
+    var gScript = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+    if (gScript) {
+      gScript.addEventListener("load", startGoogle);
+      gScript.addEventListener("error", showBlocked);
+    }
+    if (!startGoogle()) {
+      window.setTimeout(function () {
+        if (!startGoogle()) { showBlocked(); }
+      }, 4000);
+    }
+  }
 
   each("a[data-nudge]", function (link) {
     link.addEventListener("click", function () {

@@ -616,14 +616,16 @@ found by link hash. `workspace_id` never comes from a URL or form.
 Table and column names come from code constants. Raw connections only in `db.py`, `store.py`, `auth.py`, `links.py` and `cli.py`; a test scans for
 exceptions. `/c/` templates get only the offer dict and the state, never a row.
 
-### 5.9 Accounts
+### 5.9 Accounts (Google login only, `004_google.sql`)
 
-- **Login name:** lower-cased, `[a-z0-9._-]{3,30}`, unique. **Password:** 8-128 characters, not the login name.
-- **Session:** 32 random bytes in the cookie, SHA-256 in the table. Ends after 30 idle days or 90 in total; `last_seen_at` is written at most hourly.
-- **Recovery code:** 20 random characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ`, in groups of 4; spaces, dashes and case are ignored; stored as SHA-256.
-  Using it sets the password, ends all sessions, replaces the code and signs in. If both are lost, `reset-owner <login>` prints a new code.
-- **Sign-up codes:** `SIGNUP_CODES` pairs reusable codes with channel labels, compared in constant time, ignoring case. With `OPEN_SIGNUP=0` a valid code is
-  required; an empty list means nobody can sign up. With open sign-up an unknown code counts as `none`.
+- **Identity:** Google Identity Services ID token (popup mode), verified in `app/google.py` (`RS256` only, `PyJWKClient` cached with 5 s timeout, audience = `GOOGLE_CLIENT_ID`, issuer `https://accounts.google.com` or `accounts.google.com`, 60 s leeway, `email_verified` true, non-empty `sub`, matching one-time browser nonce). Accounts are keyed by `google_sub`, never by email; `email` and `owner_name` are refreshed on each sign-in.
+- **Migration `004_google.sql` (user_version 4):** renames `login_name` to `google_sub`, drops `password_hash` and `recovery_hash`, adds `email` and `owner_name`. MongoDB top-level field becomes `google_sub` with a unique index; `migrate` drops the old `login_name` index.
+- **Session:** 32 random bytes in the cookie, SHA-256 in MongoDB `sessions`, storing `workspace_id`, `email`, `csrf_token`, optional `acting`, `flash`, `created_at`, `last_seen_at`. Ends after 30 idle days or 90 in total; `last_seen_at` is written at most hourly. No `devices` collection.
+- **Admin & blocking:** `is_admin()` checks the session email against `ADMIN_EMAILS` on every request. `act_as(owner_id)` / `stop_acting()` store or clear `acting` on the session and rotate its CSRF token. `blocked` collection (`{_id: email}`) prevents signing in or keeping a session.
+- **Nonce:** generated per page load, kept hashed in an HttpOnly cookie (`ws_anon` on `/login`, `ws_nonce` on `/settings/delete`), recorded in `used_nonces` on consumption so each nonce works once.
+- **Sign-up codes:** `SIGNUP_CODES` pairs reusable codes with channel labels, compared in constant time, ignoring case. With `OPEN_SIGNUP=0` a valid code is required for new workspaces (`ADMIN_EMAILS` and existing accounts never need one). With open sign-up an unknown code counts as `none`.
+- **Removed:** passwords, recovery codes, `/recover`, `/settings/password`, `/settings/recovery-code`, `devices`, `reset-owner`. `/signup` redirects to `/login` keeping `?code=`. Deleting a workspace requires the business name and a fresh Google sign-in (`auth.fresh_google`).
+- **Headers:** only pages with the Google button widen CSP (`script-src https://accounts.google.com/gsi/client`, `frame-src` and `connect-src https://accounts.google.com/gsi/`, `style-src https://accounts.google.com/gsi/style`) and set `Referrer-Policy: strict-origin-when-cross-origin`. `helper.page` alone adds `connect-src wss://generativelanguage.googleapis.com`, `media-src blob:`, and `Permissions-Policy: microphone=(self)`. All other pages keep the strict default headers. No `unsafe-inline` anywhere.
 
 ### 5.10 Limits and counts
 

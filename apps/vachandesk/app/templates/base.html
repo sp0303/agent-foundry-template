@@ -7,11 +7,21 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% block head %}{% endblock %}
 </head>
 {% set page_body %}{% block body_class %}{% endblock %}{% endset %}
 {% set body_classes = (['has-dock'] if signed_nav else []) + ([page_body|trim] if page_body|trim else []) %}
 <body{% if body_classes %} class="{{ body_classes|join(' ') }}"{% endif %} data-sending="{{ t('action.sending') }}">
 <a class="skip" href="#main">{{ t('skip') }}</a>
+{% if g.get('acting') %}
+<div class="acting-bar" role="status">
+  <span>{{ t('acting.bar', name=g.workspace.business_name or g.workspace.email) }}</span>
+  <form method="post" action="{{ url_for('admin.leave') }}" class="one-button">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="link-btn">{{ t('acting.leave') }}</button>
+  </form>
+</div>
+{% endif %}
 {% block bar %}{% endblock %}
 <main id="main" tabindex="-1" class="{% block width %}read{% endblock %}">
 {% block content %}{% endblock %}

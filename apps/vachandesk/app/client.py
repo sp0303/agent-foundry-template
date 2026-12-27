@@ -1,7 +1,7 @@
 """The /c/ pages. The secret link is the only protection; GET and HEAD write nothing."""
 import json
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
 
 from . import auth, clock, db, forms, items, links, offer
 from .store import WorkspaceStore
@@ -41,15 +41,34 @@ def set_aside_at():
                default=None)
 
 
+def _is_refused_session(session):
+    """True when this session is acting as an operator, belongs to an admin, or owns this workspace."""
+    if not session:
+        return False
+    if session.get("acting"):
+        return True
+    email = (session.get("email") or "").strip().lower()
+    if email and email in current_app.config["ADMIN_EMAILS"]:
+        return True
+    return session["workspace_id"] == g.store.workspace_id
+
+
 def _own_link():
-    """Is the person looking at this the business itself?"""
-    session = auth.read_session()
-    return bool(session) and session["workspace_id"] == g.store.workspace_id
+    """Is the person looking at this the business itself or an operator/admin?"""
+    return _is_refused_session(auth.read_session())
 
 
 def _check_sender():
     site = request.headers.get("Sec-Fetch-Site")
     if site not in (None, "same-origin", "none") or _own_link():
+        abort(403)
+
+
+def _refuse_acting():
+    """While acting as an operator or signed in as an admin, a client's yes, no or question is refused."""
+    if g.get("acting"):
+        abort(403)
+    if _is_refused_session(auth.read_session()):
         abort(403)
 
 
@@ -92,6 +111,7 @@ def _back(token, **query):
 @bp.post("/c/<token>/approve")
 def approve(token):
     item = _open_link(token)
+    _refuse_acting()
     _check_sender()
     typed = request.form.get("name", "")
     outcome, current = items.approve(g.store, item["id"], forms.name_of_approver(typed),
@@ -112,6 +132,7 @@ def approve(token):
 @bp.post("/c/<token>/decline")
 def decline(token):
     item = _open_link(token)
+    _refuse_acting()
     _check_sender()
     form = forms.Form(request.form)
     reason = form.text("reason", limit=forms.REASON_MAX, multiline=True)
@@ -129,6 +150,7 @@ def decline(token):
 @bp.post("/c/<token>/question")
 def question(token):
     item = _open_link(token)
+    _refuse_acting()
     _check_sender()
     form = forms.Form(request.form)
     text = form.text("text", required="error.question.empty", limit=forms.QUESTION_MAX,

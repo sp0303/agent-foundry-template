@@ -1,0 +1,25 @@
+{% extends "owner.html" %}
+{% block title %}{{ t('admin.confirm_title') }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  {{ m.back(back_url, back_label) }}
+
+  <div class="admin-card">
+    <h1>{{ head }}</h1>
+    <p>{{ body }}</p>
+    <div class="admin-actions">
+      {% if action %}
+      <form method="post" action="{{ action }}" class="one-button">
+        {{ m.csrf() }}
+        {% for name, value in fields.items() %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <button class="btn {{ 'btn--danger' if danger else 'btn--primary' }}">{{ t('admin.confirm_yes') }}</button>
+      </form>
+      {% endif %}
+      <a class="btn" href="{{ cancel_url }}">{{ t('admin.action_cancel') }}</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

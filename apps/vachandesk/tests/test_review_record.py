@@ -24,13 +24,13 @@ def stored(owner):
             "draft": draft, "mine": owner.id, "theirs": other.id}
 
 
-COLUMNS = "login_name,password_hash,recovery_hash,created_at"
+COLUMNS = "google_sub,created_at"
 ITEM = ("id,workspace_id,project_id,kind,status,form_key,title,price_paise,gst_mode,created_at")
 
 ATTACKS = [
     f"INSERT OR REPLACE INTO workspaces(id,{COLUMNS}) SELECT id,{COLUMNS} FROM workspaces WHERE id={{mine}}",
     f"REPLACE INTO workspaces({COLUMNS}) SELECT {COLUMNS} FROM workspaces WHERE id={{mine}}",
-    "UPDATE OR REPLACE workspaces SET login_name='kite' WHERE id={theirs}",
+    "UPDATE OR REPLACE workspaces SET google_sub='sub-kite' WHERE id={theirs}",
     "UPDATE OR REPLACE workspaces SET id={mine} WHERE id={theirs}",
     "UPDATE OR REPLACE workspaces SET rowid={mine} WHERE id={theirs}",
     "UPDATE workspaces SET id=999 WHERE id={mine}",
@@ -72,11 +72,22 @@ def test_the_whole_workspace_can_still_be_deleted(stored):
     assert dump(app, stored["theirs"])["workspaces"]
 
 
-def test_taken_login_name_is_still_a_polite_answer(owner):
+def test_taken_google_sub_cannot_create_a_second_workspace(owner):
+    from app import db
+    from conftest import csrf_in, make_id_token, nonce_in
+
+    assert db.create_workspace(
+        {"google_sub": owner.sub, "email": "other@example.com", "owner_name": "Dup", "created_at": 1},
+        database=db.mongo(owner.app.config),
+    ) is None
     web = owner.app.test_client()
-    with pytest.raises(AssertionError, match="That login name is taken"):
-        Owner(owner.app, login="kite")
-    assert web
+    html = web.get("/login").get_data(as_text=True)
+    csrf, nonce = csrf_in(html), nonce_in(html)
+    cred = make_id_token(sub=owner.sub, email=owner.email, name=owner.name, nonce=nonce)
+    response = web.post("/login", data={"csrf": csrf, "nonce": nonce, "credential": cred})
+    assert response.status_code == 303
+    assert owner.one("SELECT COUNT(*) FROM workspaces") == 1
+    assert db.by_sub(owner.sub, database=db.mongo(owner.app.config))["id"] == owner.id
 
 
 # ---- a billed note that the client then confirms -----------------------------------

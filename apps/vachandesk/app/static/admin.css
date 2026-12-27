@@ -1,0 +1,120 @@
+/* Admin screens. Uses tokens.css variables only. No inline styles. */
+
+.admin-page { display: grid; gap: var(--space-5); }
+.admin-page > * { margin: 0; min-width: 0; }
+
+.admin-head { display: grid; gap: var(--space-2); }
+.admin-head h1 { margin: 0; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.admin-nav a {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--target); font-weight: var(--weight-strong);
+}
+
+.admin-search {
+  display: grid; gap: var(--space-3); align-items: end;
+}
+.admin-search .field { margin: 0; }
+.admin-search-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.admin-search-actions .btn { width: auto; min-height: var(--target); }
+
+.admin-section { display: grid; gap: var(--space-3); }
+.admin-section > h2 { margin: 0; font-size: var(--text-l); }
+
+.admin-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.admin-table {
+  width: 100%; border-collapse: collapse; font-size: var(--text-s); line-height: 1.35;
+}
+.admin-table th {
+  text-align: left; font-weight: var(--weight-strong); color: var(--ink-2);
+  padding: 0 var(--space-3) var(--space-2) 0;
+  border-bottom: var(--line-strong) solid var(--ink); vertical-align: bottom;
+  white-space: nowrap;
+}
+.admin-table td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  border-bottom: var(--line) solid var(--rule); vertical-align: top;
+}
+.admin-table .num { text-align: right; white-space: nowrap; }
+.admin-table th:last-child, .admin-table td:last-child { padding-right: 0; }
+.admin-table td a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: var(--weight-strong); }
+
+.admin-dl {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3) var(--space-5); padding: var(--space-4);
+  border-radius: var(--radius-block); background: var(--panel);
+}
+.admin-dl dt { font-size: var(--text-s); color: var(--ink-2); }
+.admin-dl dd { font-weight: var(--weight-strong); margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+
+.admin-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.admin-actions .btn { width: auto; min-height: var(--target); }
+
+.admin-card {
+  padding: var(--space-5) var(--space-4); border-radius: var(--radius-block);
+  background: var(--panel); display: grid; gap: var(--space-4);
+}
+.admin-card h1, .admin-card h2 { margin: 0; }
+.admin-card p { margin: 0; }
+
+.admin-badge {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: 1.75rem; padding: 2px var(--space-3); border-radius: var(--radius-pill);
+  font-size: var(--text-s); font-weight: var(--weight-strong);
+  background: var(--panel); color: var(--ink); white-space: nowrap;
+}
+.admin-badge--blocked { background: var(--no-wash); color: var(--no); }
+.admin-badge--active { background: var(--billed); color: var(--on-block); }
+.admin-badge--warn { background: var(--tobill); color: var(--on-block); }
+
+.admin-diff {
+  display: grid; gap: var(--space-3); margin-top: var(--space-2);
+}
+.admin-diff-item {
+  padding: var(--space-3); border-radius: var(--radius-control);
+  background: var(--panel); display: grid; gap: var(--space-2);
+}
+.admin-diff-cols {
+  display: grid; gap: var(--space-2);
+}
+.admin-diff pre {
+  margin: 0; padding: var(--space-2); border-radius: var(--space-1);
+  background: var(--page); border: var(--line) solid var(--rule);
+  font-size: 0.8125rem; line-height: 1.4; overflow-x: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-diff-label {
+  font-size: var(--text-s); font-weight: var(--weight-strong); color: var(--ink-2);
+}
+
+.admin-month-bar {
+  display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end;
+}
+.admin-month-bar form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
+.admin-month-bar .field { min-width: 10rem; }
+.admin-month-bar .btn { width: auto; min-height: var(--target); }
+
+@media (max-width: 39.99rem) {
+  .admin-table, .admin-table tbody { display: block; }
+  .admin-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .admin-table tr {
+    display: block; padding: var(--space-3) 0; border-bottom: var(--line) solid var(--rule);
+  }
+  .admin-table td {
+    display: flex; justify-content: space-between; align-items: center; gap: var(--space-3);
+    padding: 4px 0; border: 0; text-align: right;
+  }
+  .admin-table td::before {
+    content: attr(data-th); color: var(--ink-2); font-size: var(--text-s);
+    text-align: left; flex: none;
+  }
+  .admin-table td:first-child { font-weight: var(--weight-strong); text-align: left; }
+  .admin-table td:first-child::before { content: none; }
+}
+
+@media (min-width: 40rem) {
+  .admin-search { grid-template-columns: minmax(0, 24rem) auto; }
+  .admin-diff-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

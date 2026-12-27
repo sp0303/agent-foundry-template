@@ -1,4 +1,7 @@
 {% extends "owner.html" %}
+{% block head %}
+{% if client_id %}<script src="https://accounts.google.com/gsi/client" async defer></script>{% endif %}
+{% endblock %}
 {% block page %}
 {{ m.back(url_for('settings.index'), t('nav.settings')) }}
 <h1>{{ t('delete.title') }}</h1>
@@ -6,11 +9,21 @@
 <p class="quiet">{{ t('delete.records') }}</p>
 <a class="btn" href="{{ url_for('settings.download') }}">{{ t('settings.download') }}</a>
 {{ m.summary(errors) }}
-<form method="post">
+<form id="delete-form" method="post">
   {{ m.csrf() }}
+  <input type="hidden" name="nonce" value="{{ nonce }}">
+  <input type="hidden" name="credential" value="">
   <p>{{ t('delete.type_this') }} <strong>{{ business }}</strong></p>
   {{ m.field('business_name', 'delete.type', values, errors, attrs={'autocomplete': 'off', 'maxlength': '120', 'required': 'required'}) }}
-  {{ m.field('password', 'field.password', {}, errors, type='password', attrs={'autocomplete': 'current-password', 'maxlength': '128', 'required': 'required'}) }}
+  {% if not client_id %}
+  <p class="banner" role="status">{{ t('login.google_off') }}</p>
+  {% else %}
+  <p class="quiet">{{ t('delete.google') }}</p>
+  <p class="banner banner--error" id="g-blocked" role="alert" hidden>{{ t('login.google_blocked') }}</p>
+  <div class="g-slot" id="g-signin" data-google-signin="1" data-client-id="{{ client_id }}" data-nonce="{{ nonce }}" data-form="delete-form" data-ready="g-ready"></div>
+  <p class="banner banner--ok" id="g-ready" role="status" hidden>{{ t('delete.google_ready') }}</p>
+  {% if errors.get('google') %}<p class="field-error" id="f-google">{{ t(errors.google) }}</p>{% endif %}
+  {% endif %}
   <button class="btn btn--danger">{{ t('delete.submit') }}</button>
 </form>
 {% endblock %}

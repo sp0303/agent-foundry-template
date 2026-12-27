@@ -1,4 +1,4 @@
-"""Business details, password, recovery code, download and deletion."""
+"""Business details, download and deletion."""
 import contextlib
 import fcntl
 import logging
@@ -8,7 +8,7 @@ import tempfile
 from flask import (Blueprint, Response, current_app, g, redirect, render_template, request,
                    url_for)
 
-from . import auth, clock, export, forms, items
+from . import admin, auth, clock, export, forms, helper, items
 from .db import tx
 
 bp = Blueprint("settings", __name__)
@@ -70,9 +70,10 @@ def _settings_page(values, errors, status=200):
     used = {"clients": store.one("SELECT COUNT(*) AS n FROM clients WHERE workspace_id=:wid")["n"],
             "projects": store.one("SELECT COUNT(*) AS n FROM projects WHERE workspace_id=:wid")["n"],
             "extras": items.count_extras(store)}
+    email = g.workspace.get("email") or g.session.get("email") or ""
     return render_template("settings.html", values=values, errors=errors, used=used,
                            limits=limits(store), plan=g.workspace["plan"],
-                           login_name=g.workspace["login_name"]), status
+                           email=email), status
 
 
 @bp.route("/settings", methods=["GET", "POST"])
@@ -86,46 +87,6 @@ def index():
     save_business(g.store, values)
     auth.flash("flash.saved")
     return redirect(url_for("settings.index"), 303)
-
-
-def _confirm_password(field="password"):
-    """The hash the typed password matched, or None. Limited for this session."""
-    attempt = auth.confirm_attempt(g.session)
-    given = request.form.get(field, "")
-    matched = auth.password_matches(g.store.workspace_id, given) if len(given) <= 128 else None
-    if matched:
-        auth.forget(attempt)
-    return matched
-
-
-@bp.route("/settings/password", methods=["GET", "POST"])
-def password():
-    def page(errors, status=200):
-        return render_template("password.html", errors=errors), status
-
-    if request.method == "GET":
-        return page({})
-    checked = _confirm_password("current")
-    if not checked:
-        return page({"current": "error.password.wrong"}, 400)
-    fresh = request.form.get("password", "")
-    problem = auth.password_problem(fresh, g.workspace["login_name"])
-    if problem:
-        return page({"password": problem}, 400)
-    if not auth.change_password(g.session, fresh, checked):
-        return page({"current": "error.password.wrong"}, 400)
-    auth.flash("flash.password")
-    return redirect(url_for("settings.index"), 303)
-
-
-@bp.post("/settings/recovery-code")
-def recovery_code():
-    checked = _confirm_password("password")
-    code = auth.replace_recovery_code(g.session, checked) if checked else None
-    if not code:
-        return _settings_page(_business_values(g.workspace),
-                              {"code_password": "error.password.wrong"}, 400)
-    return render_template("code.html", code=code, then=url_for("settings.index"))
 
 
 @bp.get("/settings/export")
@@ -159,26 +120,35 @@ def download():
 
 @bp.route("/settings/delete", methods=["GET", "POST"])
 def delete():
+    g.google_login = True
+    client_id = current_app.config["GOOGLE_CLIENT_ID"]
+
     def page(errors, values, status=200):
+        nonce = auth.issue_nonce() if client_id else ""
         return render_template("delete.html", errors=errors, values=values,
-                               business=g.workspace["business_name"]), status
+                               business=g.workspace["business_name"],
+                               client_id=client_id, nonce=nonce), status
 
     if request.method == "GET":
         return page({}, {})
     typed = forms.clean(request.form.get("business_name", ""))
-    checked = _confirm_password("password")
+    credential = request.form.get("credential", "")
+    errors = {}
     if typed != g.workspace["business_name"]:
-        return page({"business_name": "error.no_match"}, {"business_name": typed}, 400)
-    if not checked:
-        return page({"password": "error.password.wrong"}, {"business_name": typed}, 400)
-    with tx() as conn:
-        if not auth.still_checked(conn, g.session, checked):
-            return page({"password": "error.password.wrong"}, {"business_name": typed}, 400)
+        errors["business_name"] = "error.no_match"
+    if not auth.fresh_google(credential):
+        errors["google"] = "error.google.fresh"
+    if errors:
+        return page(errors, {"business_name": typed}, 400)
+    wid = g.store.workspace_id
+    with tx():
         g.store.delete_workspace()
+    admin.scrub_workspace(wid)
+    helper.forget(wid)
     with contextlib.suppress(FileNotFoundError):
-        os.remove(export.lock_path(current_app.config["DATA_DIR"], g.store.workspace_id))
+        os.remove(export.lock_path(current_app.config["DATA_DIR"], wid))
     logging.getLogger("app.requests").info(
-        '{"event": "workspace_deleted", "workspace": %d}' % g.store.workspace_id)
+        '{"event": "workspace_deleted", "workspace": %d}' % wid)
     response = redirect(url_for("public.goodbye"), 303)
     auth.drop_cookie(response)
     return response

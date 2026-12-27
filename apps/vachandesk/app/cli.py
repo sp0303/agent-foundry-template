@@ -1,7 +1,6 @@
-"""Operator commands: init, backup, restore, after-restore, reset-owner, report."""
+"""Operator commands: init, backup, restore, after-restore, report."""
 import gzip
 import os
-import sys
 import time
 
 import click
@@ -24,7 +23,7 @@ def _backup_dir(data_dir):
 
 
 def cleanup(data_dir, backup_days, database=None):
-    """Drop dead sessions, old throttle records, stale devices and expired backups."""
+    """Drop dead sessions, old throttle records, used nonces and expired backups."""
     now = clock.now()
     database = database if database is not None else db.mongo()
     database["sessions"].delete_many({
@@ -34,7 +33,12 @@ def cleanup(data_dir, backup_days, database=None):
         ]
     })
     database["throttle"].delete_many({"last": {"$lte": now - 86400}})
-    database["devices"].delete_many({"created_at": {"$lte": now - auth.DEVICE_LIFE}})
+    database["used_nonces"].delete_many({"at": {"$lte": now - 3600}})
+    database["chats"].delete_many({"updated_at": {"$lte": now - 86400}})
+    database["helper_cards"].delete_many({"created_at": {"$lte": now - 86400}})
+    database["helper_photos"].delete_many({"created_at": {"$lte": now - 86400}})
+    database["ai_grants"].delete_many({"started_at": {"$lte": now - 40 * 86400}})
+    database["admin_log"].delete_many({"at": {"$lte": now - 365 * 86400}})
     workspaces = set(db.each_workspace(database))
     for name in os.listdir(data_dir):  # locks of workspaces deleted by hand, as after a restore
         lock = export.LOCK_NAME.fullmatch(name)
@@ -72,27 +76,23 @@ def initialise(cfg):
 
 
 def after_restore(cfg=None):
-    """A restored database has forgotten every change since the backup, so trust none of the old
-    ways in. Returns the login names, each of which now needs `reset-owner`."""
+    """A restored database has forgotten every change since the backup, so end all sessions
+    and cut open links. Returns the workspace ids affected."""
     now = clock.now()
     database = db.mongo(cfg)
     database["sessions"].delete_many({})
-    database["devices"].delete_many({})
     database["throttle"].delete_many({})
-    names = []
+    database["used_nonces"].delete_many({})
+    wids = []
     # Any link not yet answered with a yes may have been withdrawn or cut off since.
     current = ("COALESCE((SELECT link_hash FROM fresh_links f WHERE f.item_id=i.id "
                "ORDER BY f.rowid DESC LIMIT 1), i.link_hash)")
     for wid in db.each_workspace(database):
         with db.tx(wid, database=database) as conn:
-            row = conn.execute("SELECT login_name FROM workspaces WHERE id=?", (wid,)).fetchone()
+            row = conn.execute("SELECT id FROM workspaces WHERE id=?", (wid,)).fetchone()
             if row is None:
                 continue
-            names.append(row["login_name"])
-            conn.execute(
-                "UPDATE workspaces SET password_hash=?, recovery_hash=? WHERE id=?",
-                (auth.DISABLED, auth.DISABLED, wid),
-            )
+            wids.append(row["id"])
             conn.execute(
                 "INSERT INTO dead_links(link_hash, item_id, workspace_id, reason, cut_at) "
                 f"SELECT {current}, id, workspace_id, 'restore', ? FROM items i "
@@ -105,7 +105,7 @@ def after_restore(cfg=None):
                 "WHERE status='sent' AND expires_at > ?",
                 (now, now),
             )
-    return names
+    return wids
 
 
 def backup_now(cfg, cleanup_first=True, filename=None):
@@ -157,8 +157,8 @@ def restore_from(file_path, cfg):
         raise SystemExit("database is newer than this version of the app")
     db.ensure_indexes(database)
     database["sessions"].delete_many({})
-    database["devices"].delete_many({})
     database["throttle"].delete_many({})
+    database["used_nonces"].delete_many({})
     max_wid = 0
     for doc in body:
         doc.pop("lease", None)
@@ -239,31 +239,9 @@ def register(app):
     @app.cli.command("after-restore")
     def after_restore_command():
         """Run once on a restored database, before starting the app."""
-        names = after_restore(current_app.config)
-        click.echo("Everyone is signed out. Passwords, recovery codes and open links no longer work.")
-        click.echo("After checking who is asking, run reset-owner for each:")
-        for name in names:
-            click.echo(f"  {name}")
-
-    @app.cli.command("reset-owner")
-    @click.argument("login_name")
-    def reset_command(login_name):
-        """Disable the password and print a new recovery code. Check who is asking first."""
-        database = db.mongo(current_app.config)
-        found = db.by_login(login_name.lower(), database=database)
-        if found is None:
-            click.echo("no such login name", err=True)
-            sys.exit(1)
-        wid = found["id"]
-        code = auth.new_recovery_code()
-        with db.tx(wid, database=database) as conn:
-            # The old password and code stop working now, not when the new code is used.
-            conn.execute(
-                "UPDATE workspaces SET password_hash=?, recovery_hash=? WHERE id=?",
-                (auth.DISABLED, auth.recovery_digest(code), wid),
-            )
-            auth.end_all(wid, database)
-        click.echo(f"recovery code: {code}")
+        wids = after_restore(current_app.config)
+        click.echo("Everyone is signed out. Open links no longer work.")
+        click.echo(f"Affected workspaces: {len(wids)}")
 
     @app.cli.command("report")
     def report_command():

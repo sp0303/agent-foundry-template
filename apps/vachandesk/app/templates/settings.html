@@ -24,23 +24,7 @@
   </section>
   <section aria-labelledby="signin-head">
     <h2 id="signin-head">{{ t('settings.signin') }}</h2>
-    <p class="quiet">{{ t('settings.signed_in_as', name=login_name) }}</p>
-    <a class="btn" href="{{ url_for('settings.password') }}">{{ t('password.title') }}</a>
-    <div class="choices">
-      <details class="confirm"{% if errors.get('code_password') %} open{% endif %}>
-        <summary>{{ t('settings.new_code') }}{{ m.icon('chevron-down', 'turn') }}</summary>
-        <form method="post" action="{{ url_for('settings.recovery_code') }}">
-          {{ m.csrf() }}
-          <p>{{ t('settings.new_code_hint') }}</p>
-          <div class="field">
-            <label for="f-code_password">{{ t('field.password') }}</label>
-            <input id="f-code_password" name="password" type="password" autocomplete="current-password" maxlength="128"{% if errors.get('code_password') %} aria-invalid="true"{% endif %} required>
-            {% if errors.get('code_password') %}<p class="field-error">{{ t(errors.code_password) }}</p>{% endif %}
-          </div>
-          <button class="btn btn--primary">{{ t('settings.new_code') }}</button>
-        </form>
-      </details>
-    </div>
+    <p class="quiet">{{ t('settings.signed_in_as', email=email) }}</p>
     {{ m.post(url_for('settings.logout'), 'action.sign_out') }}
   </section>
   <section aria-labelledby="delete-head">

@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from app import messages, projects, tally
-from app.text.en import TEXT
+from app.text import TEXT
 
 from conftest import text_of, visit
 
@@ -60,6 +60,8 @@ def test_every_key_built_from_a_variable_exists():
         "client.before_free.": tally.ANSWERED,
         "statement.said.": tally.ANSWERED,
         "error.http.": sorted(codes),
+        # dynamic reasons mapped in app/helper/routes.py when gemini.Unavailable is raised
+        "helper.err.": ["off", "busy", "network", "refused"],
         # the second button of a confirmation
         ".yes": re.findall(r"'([a-z0-9_]+\.[a-z0-9_.]+)'[^)\n]*\bconfirm='", templates),
     }

@@ -9,7 +9,7 @@ import pytest
 from werkzeug.exceptions import TooManyRequests
 
 from app import auth, cli, clock, create_app, db
-from conftest import FAST_HASH, TEST_MONGO_URL, Owner, approve_extra, dump
+from conftest import TEST_MONGO_URL, Owner, approve_extra, dump
 
 
 def _insert_client(conn, wid, name):
@@ -177,21 +177,20 @@ def test_throttle_is_exact_under_20_parallel_tries(app):
     assert doc is not None and len(doc["hits"]) == limit
 
 
-def test_deleted_workspace_leaves_no_document_session_or_device(app, owner):
+def test_deleted_workspace_leaves_no_document_or_session(app, owner):
     mdb = db.mongo(app.config)
     wid = owner.id
     assert mdb.workspaces.find_one({"_id": wid}) is not None
     assert mdb.sessions.count_documents({"workspace_id": wid}) >= 1
-    assert mdb.devices.count_documents({"workspace_id": wid}) >= 1
 
+    nonce, cred = owner.fresh_google()
     response = owner.post(
         "/settings/delete",
-        {"business_name": owner.business, "password": owner.password},
+        {"business_name": owner.business, "nonce": nonce, "credential": cred},
     )
     assert response.location == "/goodbye"
     assert mdb.workspaces.find_one({"_id": wid}) is None
     assert mdb.sessions.count_documents({"workspace_id": wid}) == 0
-    assert mdb.devices.count_documents({"workspace_id": wid}) == 0
 
 
 def test_backup_then_restore_and_refuse_non_empty(app, owner, tmp_path, mongo_client):
@@ -212,7 +211,6 @@ def test_backup_then_restore_and_refuse_non_empty(app, owner, tmp_path, mongo_cl
             "DATA_DIR": str(restored_dir),
             "MONGO_URL": TEST_MONGO_URL,
             "MONGO_DB": target_db,
-            "PASSWORD_HASH_METHOD": FAST_HASH,
         })
         res = second.test_cli_runner().invoke(args=["restore", str(backup)])
         assert res.exit_code == 0, res.output

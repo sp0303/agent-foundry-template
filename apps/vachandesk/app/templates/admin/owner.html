@@ -1,0 +1,127 @@
+{% extends "owner.html" %}
+{% block width %}page{% endblock %}
+{% block title %}{{ t('admin.owner_title', name=owner.display_name) }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  {{ m.back(url_for('admin.index'), t('admin.back_index')) }}
+
+  <div class="admin-head">
+    <h1>{{ owner.display_name }}</h1>
+    <p class="quiet">{{ t('admin.owner_id', id=owner.id) }}</p>
+  </div>
+
+  <dl class="admin-dl">
+    <div>
+      <dt>{{ t('admin.col_status') }}</dt>
+      <dd>
+        {% if blocked %}
+        <span class="admin-badge admin-badge--blocked">{{ t('admin.blocked') }}</span>
+        {% else %}
+        <span class="admin-badge admin-badge--active">{{ t('admin.active') }}</span>
+        {% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>{{ t('admin.owner_plan') }}</dt>
+      <dd>{{ owner.plan }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('admin.owner_channel') }}</dt>
+      <dd>{{ owner.channel }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('admin.owner_account') }}</dt>
+      <dd>{{ owner.google_sub or t('admin.none') }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('admin.col_created') }}</dt>
+      <dd>{{ day_of(owner.created_at) if owner.created_at else t('admin.never') }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('admin.col_last_seen') }}</dt>
+      <dd>{{ moment(last_seen_at) if last_seen_at else t('admin.never') }}</dd>
+    </div>
+  </dl>
+
+  <section class="admin-section" aria-labelledby="owner-actions-head">
+    <h2 id="owner-actions-head">{{ t('admin.owner_actions') }}</h2>
+    <div class="admin-actions">
+      <a class="btn btn--primary" href="{{ url_for('admin.enter_confirm', owner_id=owner.id) }}">{{ t('admin.action_enter') }}</a>
+      {% if owner.email %}
+        {% if blocked %}
+        <a class="btn" href="{{ url_for('admin.unblock_confirm', owner_id=owner.id) }}">{{ t('admin.action_unblock') }}</a>
+        {% else %}
+        <a class="btn btn--danger" href="{{ url_for('admin.block_confirm', owner_id=owner.id) }}">{{ t('admin.action_block') }}</a>
+        {% endif %}
+      {% endif %}
+      {% if can_move %}
+      <a class="btn" href="{{ url_for('admin.move_project', owner_id=owner.id) }}">{{ t('admin.action_move_project') }}</a>
+      {% endif %}
+      <a class="btn" href="{{ url_for('admin.transfer', owner_id=owner.id) }}">{{ t('admin.action_transfer') }}</a>
+      <a class="btn" href="{{ url_for('admin.log', owner=owner.id) }}">{{ t('admin.owner_log') }}</a>
+    </div>
+  </section>
+
+  <section class="admin-section" aria-labelledby="owner-people-head">
+    <h2 id="owner-people-head">{{ t('admin.owner_people') }}</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ t('admin.col_person') }}</th>
+            <th>{{ t('admin.col_role') }}</th>
+            <th>{{ t('admin.col_last_seen') }}</th>
+            <th>{{ t('admin.col_status') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-th="{{ t('admin.col_person') }}">
+              <div>{{ owner.email or t('admin.no_email') }}</div>
+              <div class="quiet">{{ owner.owner_name or t('admin.no_name') }}</div>
+            </td>
+            <td data-th="{{ t('admin.col_role') }}">{{ t('admin.role_owner') }}</td>
+            <td data-th="{{ t('admin.col_last_seen') }}">{{ moment(last_seen_at) if last_seen_at else t('admin.never') }}</td>
+            <td data-th="{{ t('admin.col_status') }}">
+              {% if blocked %}
+              <span class="admin-badge admin-badge--blocked">{{ t('admin.blocked') }}</span>
+              {% else %}
+              <span class="admin-badge admin-badge--active">{{ t('admin.active') }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="admin-section" aria-labelledby="owner-records-head">
+    <h2 id="owner-records-head">{{ t('admin.owner_records') }}</h2>
+    <dl class="admin-dl">
+      <div><dt>{{ t('admin.record_clients') }}</dt><dd>{{ records.clients }}</dd></div>
+      <div><dt>{{ t('admin.record_projects') }}</dt><dd>{{ records.projects }}</dd></div>
+      <div><dt>{{ t('admin.record_items') }}</dt><dd>{{ records.items }}</dd></div>
+      <div><dt>{{ t('admin.record_approvals') }}</dt><dd>{{ records.approvals }}</dd></div>
+      <div><dt>{{ t('admin.record_questions') }}</dt><dd>{{ records.questions }}</dd></div>
+      <div><dt>{{ t('admin.record_billings') }}</dt><dd>{{ records.billings }}</dd></div>
+      <div><dt>{{ t('admin.record_set_asides') }}</dt><dd>{{ records.set_asides }}</dd></div>
+      <div><dt>{{ t('admin.record_sessions') }}</dt><dd>{{ records.sessions }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="admin-section" aria-labelledby="owner-ai-head">
+    <h2 id="owner-ai-head">{{ t('admin.owner_ai') }} ({{ month }})</h2>
+    <dl class="admin-dl">
+      <div><dt>{{ t('admin.col_calls') }}</dt><dd>{{ ai_month.calls }}</dd></div>
+      <div><dt>{{ t('admin.col_tokens') }}</dt><dd>{{ ai_month.tokens }}</dd></div>
+      <div><dt>{{ t('admin.col_seconds') }}</dt><dd>{{ t('admin.ai_voice_minutes', minutes=fmt_minutes(ai_month.seconds)) }}</dd></div>
+      <div><dt>{{ t('admin.col_usd') }}</dt><dd>{{ fmt_usd(ai_month.micro_usd) }}</dd></div>
+      <div><dt>{{ t('admin.col_inr') }}</dt><dd>{{ fmt_inr(ai_month.micro_usd, rate) }}</dd></div>
+      <div><dt>{{ t('admin.col_failures') }}</dt><dd>{{ ai_month.failures }}</dd></div>
+      <div><dt>{{ t('admin.col_unknown') }}</dt><dd>{{ ai_month.unknown_cost }}</dd></div>
+    </dl>
+    <p class="quiet">{{ t('admin.owner_ai_all') }}: {{ ai_all.calls }} calls, {{ fmt_usd(ai_all.micro_usd) }} / {{ fmt_inr(ai_all.micro_usd, rate) }}{% if ai_all.unknown_cost %}, {{ t('admin.col_unknown') }}: {{ ai_all.unknown_cost }}{% endif %}.</p>
+  </section>
+</div>
+{% endblock %}

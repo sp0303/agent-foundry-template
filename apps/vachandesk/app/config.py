@@ -23,10 +23,16 @@ DEFAULTS = {
     "OPERATOR_NAME": "",
     "OPERATOR_CONTACT": "",
     "BACKUP_DAYS": "7",
+    "GOOGLE_CLIENT_ID": "",
+    "ADMIN_EMAILS": "",
+    "GEMINI_API_KEY": "",
+    "GEMINI_TEXT_MODEL": "gemini-3.1-flash-lite",
+    "GEMINI_SPEECH_MODEL": "gemini-3.8-flash-lite-tts",
+    "GEMINI_LIVE_MODEL": "gemini-3.8-live",
+    "CHAT_DAILY": "100",
+    "VOICE_SECONDS_DAILY": "300",
+    "LIVE_STARTS_DAILY": "8",
 }
-
-# Not an environment variable: only create_app(config) can change it (tests use a cheap hash).
-INTERNAL = {"PASSWORD_HASH_METHOD": "scrypt:32768:8:3"}
 
 
 class ConfigError(SystemExit):
@@ -59,6 +65,10 @@ def _codes(text):
     return codes
 
 
+def _emails(text):
+    return frozenset(e.strip().lower() for e in text.split(",") if e.strip())
+
+
 def _plans(text):
     try:
         plans = json.loads(text)
@@ -77,7 +87,6 @@ def _plans(text):
 def load(overrides=None, environ=None):
     environ = os.environ if environ is None else environ
     raw = {name: environ.get(name, default) for name, default in DEFAULTS.items()}
-    raw.update(INTERNAL)
     raw.update(overrides or {})
 
     url = urlsplit(str(raw["PUBLIC_URL"]).strip())
@@ -115,5 +124,14 @@ def load(overrides=None, environ=None):
         OPEN_SIGNUP=str(raw["OPEN_SIGNUP"]) == "1",
         SIGNUP_CODES=_codes(str(raw["SIGNUP_CODES"])),
         PLANS=_plans(str(raw["PLANS_JSON"])),
+        GOOGLE_CLIENT_ID=str(raw["GOOGLE_CLIENT_ID"]).strip(),
+        ADMIN_EMAILS=_emails(str(raw["ADMIN_EMAILS"])),
+        GEMINI_API_KEY=str(raw["GEMINI_API_KEY"]).strip(),
+        GEMINI_TEXT_MODEL=str(raw["GEMINI_TEXT_MODEL"]).strip(),
+        GEMINI_SPEECH_MODEL=str(raw["GEMINI_SPEECH_MODEL"]).strip(),
+        GEMINI_LIVE_MODEL=str(raw["GEMINI_LIVE_MODEL"]).strip(),
+        CHAT_DAILY=_int(raw, "CHAT_DAILY", 0, 100000),
+        VOICE_SECONDS_DAILY=_int(raw, "VOICE_SECONDS_DAILY", 0, 86400),
+        LIVE_STARTS_DAILY=_int(raw, "LIVE_STARTS_DAILY", 0, 1000),
     )
     return cfg

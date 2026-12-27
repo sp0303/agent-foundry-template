@@ -9,7 +9,7 @@ import pytest
 from bson import json_util
 
 from app import cli, create_app, db, links
-from conftest import FAST_HASH, TEST_MONGO_URL, Owner, Visitor, approve_extra, dump, visit, whole
+from conftest import TEST_MONGO_URL, Owner, Visitor, approve_extra, dump, visit, whole
 
 
 def reopen(app):
@@ -17,7 +17,6 @@ def reopen(app):
         "DATA_DIR": app.config["DATA_DIR"],
         "MONGO_URL": app.config["MONGO_URL"],
         "MONGO_DB": app.config["MONGO_DB"],
-        "PASSWORD_HASH_METHOD": FAST_HASH,
     })
     fresh.testing = True
     return fresh
@@ -52,6 +51,12 @@ def test_init_warns_about_operator(make_app, tmp_path):
 def test_privacy_shows_operator(app):
     html = app.test_client().get("/privacy").get_data(as_text=True)
     assert "op@example.com" in html and "cannot be edited in the app" in html
+    lower = html.lower()
+    assert "optional" in lower
+    assert "gemini" in lower
+    assert "24 hours" in lower
+    assert "operator" in lower and "logged" in lower
+    assert "google sign-in" in lower and "name" in lower and "email" in lower and "account number" in lower
 
 
 def test_healthz_fails_without_a_database(tmp_path, mongo_client):
@@ -95,7 +100,6 @@ def test_backup_and_restore(app, owner, tmp_path, fake_clock, mongo_client):
             "DATA_DIR": str(restored_dir),
             "MONGO_URL": TEST_MONGO_URL,
             "MONGO_DB": second_db,
-            "PASSWORD_HASH_METHOD": FAST_HASH,
         })
         restore_res = second.test_cli_runner().invoke(args=["restore", str(backup)])
         assert restore_res.exit_code == 0, restore_res.output
@@ -126,11 +130,36 @@ def test_cleanup_drops_dead_sessions_and_attempts(app, owner, fake_clock):
     assert owner.one("SELECT COUNT(*) FROM attempts") == 0
 
 
+def test_cleanup_drops_old_assistant_records(app, fake_clock):
+    mdb = db.mongo(app.config)
+    now = fake_clock()
+    mdb["chats"].insert_many([
+        {"_id": "old", "updated_at": now - 86400},
+        {"_id": "new", "updated_at": now - 86399},
+    ])
+    mdb["helper_cards"].insert_many([
+        {"_id": "old", "created_at": now - 86400},
+        {"_id": "new", "created_at": now - 86399},
+    ])
+    mdb["helper_photos"].insert_many([
+        {"_id": "old", "created_at": now - 86400},
+        {"_id": "new", "created_at": now - 86399},
+    ])
+    mdb["ai_grants"].insert_many([
+        {"_id": "old", "started_at": now - 40 * 86400},
+        {"_id": "new", "started_at": now - 40 * 86400 + 1},
+    ])
+    cli.cleanup(app.config["DATA_DIR"], app.config["BACKUP_DAYS"], database=mdb)
+    for col in ("chats", "helper_cards", "helper_photos", "ai_grants"):
+        ids = [doc["_id"] for doc in mdb[col].find({}, {"_id": 1})]
+        assert ids == ["new"], (col, ids)
+
+
 def test_token_is_nowhere_in_the_database(app, owner):
     item = owner.extra(owner.project())
     token = owner.link(item).rsplit("/", 1)[1]
     mdb = db.mongo(app.config)
-    for col in ("workspaces", "sessions", "devices", "throttle", "meta"):
+    for col in ("workspaces", "sessions", "throttle", "meta"):
         for doc in mdb[col].find({}):
             assert token not in json_util.dumps(doc)
 
@@ -169,17 +198,18 @@ def test_delete_workspace(app, owner):
     theirs = build_everything(other)
     kept = dump(app, other.id)
     gone = owner.id
-    wrong = owner.post("/settings/delete", {"business_name": "kite", "password": owner.password})
+    nonce, cred = owner.fresh_google()
+    wrong = owner.post("/settings/delete", {"business_name": "kite", "nonce": nonce, "credential": cred})
     assert wrong.status_code == 400
-    assert owner.post("/settings/delete", {"business_name": "Kite Studio", "password": "no"}).status_code == 400
+    assert owner.post("/settings/delete", {"business_name": "Kite Studio", "nonce": "", "credential": ""}).status_code == 400
+    nonce, cred = owner.fresh_google()
     response = owner.post("/settings/delete", {"business_name": "Kite Studio",
-                                               "password": owner.password})
+                                               "nonce": nonce, "credential": cred})
     assert response.location == "/goodbye"
     assert all(rows == [] for rows in dump(app, gone).values())
     mdb = db.mongo(app.config)
     assert mdb.workspaces.find_one({"_id": gone}) is None
     assert mdb.sessions.count_documents({"workspace_id": gone}) == 0
-    assert mdb.devices.count_documents({"workspace_id": gone}) == 0
     for link in mine:
         assert app.test_client().get(link).status_code == 404
     assert owner.get("/").location == "/welcome"
@@ -200,12 +230,12 @@ def test_report_week_four(app, fake_clock, day, active):
 
 def test_report_counts_two_channels(make_app, fake_clock):
     app = make_app(SIGNUP_CODES="AAAA:alpha,BBBB:beta")
-    from test_accounts import signup
+    from test_accounts import login_with_google
     a, b = Owner(app, "one", "PRIVATE-NAME"), Owner(app, "two", "PRIVATE-2")
     c = app.test_client()
-    signup(app, c, login_name="three", code="BBBB")
+    login_with_google(app, sub="sub-three", code="BBBB", web=c)
     with whole(app, write=True) as conn:
-        conn.execute("UPDATE workspaces SET channel='alpha' WHERE login_name IN ('one','two')")
+        conn.execute("UPDATE workspaces SET channel='alpha' WHERE google_sub IN ('sub-one','sub-two')")
     item = approve_extra(a, a.project(), price="4321", title="PRIVATE-EXTRA")
     a.ok(a.post(f"/items/{item}/billed"))
     b.extra(b.project())

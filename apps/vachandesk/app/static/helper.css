@@ -1,0 +1,282 @@
+/* Assistant page styles. Uses tokens from tokens.css; works at 360 px and 1280 px. */
+.helper [hidden],
+.helper-live-panel[hidden],
+.helper-photo-name[hidden],
+.helper-controls [hidden] {
+  display: none !important;
+}
+
+.helper {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 46rem;
+}
+
+.helper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.helper-head h1 + p {
+  margin-top: var(--space-1);
+}
+
+.helper-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.helper-left {
+  font-size: var(--text-s);
+  color: var(--ink-2);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.helper-notice {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-block);
+  background: var(--panel);
+}
+
+.helper-notice h2 {
+  margin: 0;
+}
+
+.helper-notice .btn {
+  width: auto;
+  min-width: 12rem;
+  justify-self: start;
+}
+
+.helper-log {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 8rem;
+  padding-block: var(--space-2);
+}
+
+.helper-empty {
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-block);
+  outline: var(--line-strong) dashed var(--wait-edge);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+.helper-msg {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-block);
+  max-width: 100%;
+}
+
+.helper-msg--you {
+  justify-self: end;
+  background: var(--base);
+  color: var(--on-base);
+  border-bottom-right-radius: 2px;
+  max-width: min(88%, 34rem);
+}
+
+.helper-msg--you .who {
+  color: var(--on-base);
+  opacity: 0.85;
+}
+
+.helper-msg--assistant {
+  justify-self: start;
+  background: var(--panel);
+  color: var(--ink);
+  border-bottom-left-radius: 2px;
+  max-width: min(92%, 38rem);
+}
+
+.helper-msg--assistant .helper-speak {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
+.helper-msg--done {
+  background: var(--billed);
+  color: var(--on-block);
+}
+
+.helper-msg--done .who {
+  color: var(--on-block);
+}
+
+.helper-msg--error {
+  background: var(--no-wash);
+  color: var(--ink);
+  border-left: 4px solid var(--no);
+}
+
+.helper-msg--error .who {
+  color: var(--no);
+}
+
+.helper-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-block);
+  border: var(--line-strong) solid var(--ink);
+  background: var(--page);
+}
+
+.helper-card h2 {
+  font-size: var(--text-l);
+  margin: 0;
+}
+
+.helper-changes {
+  display: grid;
+  gap: var(--space-2);
+  border-top: var(--line) solid var(--rule);
+  padding-top: var(--space-3);
+}
+
+.helper-change {
+  display: grid;
+  gap: 2px;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line) solid var(--rule);
+}
+
+.helper-change dt {
+  font-weight: var(--weight-strong);
+  font-size: var(--text-s);
+}
+
+.helper-change dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-s);
+}
+
+.helper-old {
+  color: var(--ink-2);
+}
+
+.helper-new {
+  font-weight: var(--weight-strong);
+}
+
+.helper-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.helper-card-actions .btn {
+  width: auto;
+  min-width: 8rem;
+  min-height: 2.75rem;
+}
+
+.helper-card-state {
+  font-weight: var(--weight-strong);
+}
+
+.helper-live-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-block);
+  background: var(--panel);
+  border: var(--line-strong) solid var(--action);
+}
+
+.helper-live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.helper-live-state {
+  font-weight: var(--weight-heavy);
+  flex: 1 1 auto;
+}
+
+.helper-live-timer {
+  font-size: var(--text-s);
+  font-weight: var(--weight-strong);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.helper-live-transcript {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.helper-live-line {
+  font-size: var(--text-s);
+  margin: 0;
+}
+
+.helper-form {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--line) solid var(--rule);
+}
+
+.helper-form textarea {
+  min-height: 3.5rem;
+  max-height: 12rem;
+}
+
+.helper-photo-name {
+  margin: 0;
+}
+
+.helper-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.helper-controls .btn {
+  width: auto;
+  min-height: 2.75rem;
+}
+
+.helper-controls .btn--primary {
+  margin-left: auto;
+  min-width: 6.5rem;
+}
+
+.helper-file-btn {
+  position: relative;
+  cursor: pointer;
+}
+
+@media (max-width: 39.99rem) {
+  .helper-controls .btn--primary {
+    flex: 1 1 100%;
+    margin-left: 0;
+    min-height: var(--target);
+  }
+
+  .helper-card-actions .btn {
+    flex: 1 1 calc(50% - var(--space-1));
+    min-width: 0;
+  }
+
+  .helper-msg--you,
+  .helper-msg--assistant {
+    max-width: 100%;
+  }
+}

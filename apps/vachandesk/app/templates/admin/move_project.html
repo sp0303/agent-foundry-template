@@ -1,0 +1,49 @@
+{% extends "owner.html" %}
+{% block title %}{{ t('admin.move_title') }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  {{ m.back(url_for('admin.owner', owner_id=owner.id), t('admin.back_owner')) }}
+
+  <div class="admin-head">
+    <h1>{{ t('admin.move_title') }}</h1>
+    <p class="quiet">{{ owner.display_name }} ({{ t('admin.owner_id', id=owner.id) }})</p>
+    <p>{{ t('admin.move_hint') }}</p>
+  </div>
+
+  {{ m.summary(errors) }}
+
+  {% if projects and clients|length >= 2 %}
+  <form method="post" action="{{ url_for('admin.move_project_post', owner_id=owner.id) }}">
+    {{ m.csrf() }}
+    <div class="field">
+      <label for="f-project_id">{{ t('admin.move_project_label') }}</label>
+      <select id="f-project_id" name="project_id">
+        {% for p in projects %}
+        {% set c = clients_by_id.get(p.client_id) %}
+        <option value="{{ p.id }}"{% if values.get('project_id') == (p.id|string) %} selected{% endif %}>{{ p.title }}{% if c %} ({{ c.name }}){% endif %}</option>
+        {% endfor %}
+      </select>
+      {% if errors.get('project_id') %}<p class="field-error" id="f-project_id-error">{{ t(errors.project_id) }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="f-client_id">{{ t('admin.move_client_label') }}</label>
+      <select id="f-client_id" name="client_id">
+        {% for c in clients %}
+        <option value="{{ c.id }}"{% if values.get('client_id') == (c.id|string) %} selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.get('client_id') %}<p class="field-error" id="f-client_id-error">{{ t(errors.client_id) }}</p>{% endif %}
+    </div>
+
+    <div class="admin-actions">
+      <button class="btn btn--primary">{{ t('admin.action_continue') }}</button>
+      <a class="btn" href="{{ url_for('admin.owner', owner_id=owner.id) }}">{{ t('admin.action_cancel') }}</a>
+    </div>
+  </form>
+  {% else %}
+  <p class="empty">{{ t('admin.move_empty') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

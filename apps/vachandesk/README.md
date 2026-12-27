@@ -34,11 +34,16 @@ All are environment variables. A bad value stops start-up with a one-line reason
 | `BIND` | `127.0.0.1:8000` (`0.0.0.0:8000` in Docker) | gunicorn address |
 | `WEB_WORKERS` / `WEB_THREADS` | `2` / `4` | gunicorn |
 | `APP_TZ` | `Asia/Kolkata` | Service time zone: dates and expiry |
-| `OPEN_SIGNUP` | `1` | `0` = a sign-up code is needed |
-| `SIGNUP_CODES` | empty | `CODE:channel,CODE:channel`. Codes `[A-Z0-9-]{4,40}`, labels `[a-z0-9-]{1,30}`, `none` is reserved. Link: `/signup?code=CODE` |
+| `OPEN_SIGNUP` | `1` | `0` = a sign-up code is needed for new workspaces (`ADMIN_EMAILS` never need one) |
+| `SIGNUP_CODES` | empty | `CODE:channel,CODE:channel`. Codes `[A-Z0-9-]{4,40}`, labels `[a-z0-9-]{1,30}`, `none` is reserved. Link: `/login?code=CODE` (`/signup` redirects keeping `?code=`) |
 | `PLANS_JSON` | `{"free":{"projects":50,"extras":1000}}` | Limits per plan; must contain `free`. `extras` counts every version and noted item. Optional `clients` (200) and `versions` of one extra or scope (50) |
 | `OPERATOR_NAME`, `OPERATOR_CONTACT` | empty | Shown on `/privacy`; `init` warns when empty |
 | `BACKUP_DAYS` | `7` | Age at which backups are deleted |
+| `GOOGLE_CLIENT_ID` | empty | Google Identity Services OAuth client ID (popup mode, authorised JS origin) |
+| `ADMIN_EMAILS` | empty | Comma-separated emails allowed to open `/admin` (never need a sign-up code) |
+| `GEMINI_API_KEY` | empty | Gemini API key for the assistant; empty turns it off |
+| `GEMINI_TEXT_MODEL`, `GEMINI_SPEECH_MODEL`, `GEMINI_LIVE_MODEL` | `gemini-3.1-flash-lite`, `gemini-3.8-flash-lite-tts`, `gemini-3.8-live` | Gemini model names |
+| `CHAT_DAILY`, `VOICE_SECONDS_DAILY`, `LIVE_STARTS_DAILY` | `100`, `300`, `8` | Per-person daily assistant limits |
 
 ## Deploy with systemd
 
@@ -105,13 +110,11 @@ link.
 1. Stop the app.
 2. Start with an empty MongoDB database and a new, empty `DATA_DIR` containing the saved `link.key`.
 3. Run `flask --app app restore <backup.jsonl.gz>` (it refuses if the database is not empty).
-4. Run `flask --app app init`, then `flask --app app after-restore`. It prints the login names.
+4. Run `flask --app app init`, then `flask --app app after-restore`.
 5. **Repeat deletions:** delete again any workspace deleted since the backup. The request log
    has a `workspace_deleted` line with its number.
-6. Start the app.
-7. For each owner, **after checking who is asking**, run `flask --app app reset-owner <login>`
-   and give them the recovery code; they set a new password at `/recover`.
-8. Tell each owner:
+6. Start the app. Everyone signs back in with Google.
+7. Tell each owner:
    - Home lists "Send these links again". Open each one, make a new version and send it.
    - Withdraw again anything they withdrew since the backup, before sending.
    - On an approved extra whose link they had cut off since the backup, press "This link
@@ -122,9 +125,6 @@ link.
 
 ## Operator commands
 
-- `flask --app app reset-owner <login name>` disables the old password and recovery code, signs
-  that owner out everywhere and prints a new recovery code. **Check who is asking first**:
-  whoever gets the code gets the workspace.
 - `flask --app app restore <file>` restores a `.jsonl.gz` backup into an empty database.
 - `flask --app app after-restore` is for a restored database only (see Restore).
 - `flask --app app report` prints counts by sign-up channel: workspaces, first extra sent,
@@ -142,9 +142,7 @@ link.
 - A link shows that someone holding it said yes, not who. An owner can set aside an answer that
   was not their client's: it stops counting, but the record stays, old links and later versions
   say so, and the statement lists it. That makes misuse visible; it does not prevent it.
-- Sign-in is limited per address, per name and per browser. A browser that has signed in before
-  has its own allowance, so a stranger hammering a login name cannot lock its owner out there.
-  A new browser can be locked out for up to an hour; the recovery code still works.
+- Sign-in uses Google Identity Services only and is limited to 60 attempts per address in 15 minutes.
 
 ## Updating
 

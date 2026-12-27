@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.config import load
-from conftest import approve_extra, text_of, visit
+from conftest import approve_extra, csrf_in, make_id_token, nonce_in, text_of, visit
 
 ROOT = Path(__file__).resolve().parents[1]
 ALREADY = "That was already undone. Nothing changed."
@@ -118,12 +118,15 @@ def restored_item(owner, app, noted=False):
         owner.ok(owner.post(f"/items/{item}/send"))
     else:
         note, item = None, owner.extra(project)
-    app.test_cli_runner().invoke(args=["after-restore"])
-    code = app.test_cli_runner().invoke(args=["reset-owner", "kite"]).output.split(": ")[1].strip()
-    token = re.search(r'name="csrf" value="([^"]+)"',
-                      owner.web.get("/recover").get_data(as_text=True))[1]
-    assert owner.web.post("/recover", data={"csrf": token, "login_name": "kite", "code": code,
-                                            "password": "brand new pass"}).status_code == 200
+    result = app.test_cli_runner().invoke(args=["after-restore"])
+    assert result.exit_code == 0, result.output
+    assert "Affected workspaces: 1" in result.output
+    assert owner.get("/").location == "/welcome"
+    html = owner.web.get("/login").get_data(as_text=True)
+    csrf, nonce = csrf_in(html), nonce_in(html)
+    cred = make_id_token(sub=owner.sub, email=owner.email, name=owner.name, nonce=nonce)
+    response = owner.web.post("/login", data={"csrf": csrf, "nonce": nonce, "credential": cred})
+    assert response.status_code == 303
     assert "Send these links again" in owner.text("/")
     return project, note, item
 

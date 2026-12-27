@@ -3,6 +3,7 @@ import re
 import sqlite3
 import sys
 import threading
+import time
 import uuid
 from collections import Counter
 from contextlib import ExitStack, contextmanager
@@ -10,19 +11,62 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import clock, create_app, db  # noqa: E402
+from app import clock, create_app, db, google  # noqa: E402
 from app.cli import initialise  # noqa: E402
 
 IST = ZoneInfo("Asia/Kolkata")
-FAST_HASH = "pbkdf2:sha256:1"
 TEST_MONGO_URL = os.environ.get("TEST_MONGO_URL", "mongodb://127.0.0.1:27117")
+TEST_GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com"
 _SHARED_CLIENT = None
+
+# Deterministic-per-process RSA keypair for signing test Google ID tokens.
+_TEST_PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+_TEST_PUBLIC_KEY = _TEST_PRIVATE_KEY.public_key()
+_OTHER_PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def make_id_token(
+    sub="sub-kite",
+    email="kite@example.com",
+    name="Kite Owner",
+    nonce="",
+    aud=TEST_GOOGLE_CLIENT_ID,
+    iss="https://accounts.google.com",
+    email_verified=True,
+    exp=None,
+    alg="RS256",
+    key=None,
+    extra=None,
+):
+    now = int(time.time())
+    payload = {
+        "sub": sub,
+        "email": email,
+        "name": name,
+        "aud": aud,
+        "iss": iss,
+        "email_verified": email_verified,
+        "iat": now,
+        "exp": now + 300 if exp is None else exp,
+    }
+    if nonce is not None:
+        payload["nonce"] = nonce
+    if extra:
+        payload.update(extra)
+    signing = _TEST_PRIVATE_KEY if key is None else key
+    if alg == "none":
+        return jwt.encode(payload, key="", algorithm="none")
+    if alg == "HS256":
+        return jwt.encode(payload, key="shared-secret", algorithm="HS256")
+    return jwt.encode(payload, key=signing, algorithm=alg, headers={"kid": "test-kid"})
 
 
 def mongo_client_shared():
@@ -47,10 +91,6 @@ def mongo_client():
     return client
 
 
-def ist(year, month, day, hour=0, minute=0, second=0):
-    return int(datetime(year, month, day, hour, minute, second, tzinfo=IST).timestamp())
-
-
 class Clock:
     def __init__(self):
         self.at = ist(2026, 6, 20, 10, 0)
@@ -65,11 +105,20 @@ class Clock:
         self.at += seconds + days * 86400
 
 
+def ist(year, month, day, hour=0, minute=0, second=0):
+    return int(datetime(year, month, day, hour, minute, second, tzinfo=IST).timestamp())
+
+
 @pytest.fixture(autouse=True)
 def fake_clock(monkeypatch):
     fake = Clock()
     monkeypatch.setattr(clock, "now", fake)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def fake_google_key(monkeypatch):
+    monkeypatch.setattr(google, "signing_key", lambda _credential: _TEST_PUBLIC_KEY)
 
 
 @pytest.fixture
@@ -88,7 +137,7 @@ def make_app(tmp_path, mongo_client):
             "DATA_DIR": str(tmp_path / folder),
             "MONGO_URL": TEST_MONGO_URL,
             "MONGO_DB": name,
-            "PASSWORD_HASH_METHOD": FAST_HASH,
+            "GOOGLE_CLIENT_ID": TEST_GOOGLE_CLIENT_ID,
             "OPERATOR_NAME": "Op",
             "OPERATOR_CONTACT": "op@example.com",
             **config,
@@ -121,12 +170,8 @@ def _build_schema_without_triggers(conn):
     # Plain helper tables standing in for MongoDB collections.
     conn.execute(
         "CREATE TABLE IF NOT EXISTS sessions ("
-        "token_hash TEXT PRIMARY KEY, workspace_id INTEGER, csrf_token TEXT, "
+        "token_hash TEXT PRIMARY KEY, workspace_id INTEGER, email TEXT, csrf_token TEXT, "
         "flash TEXT, created_at INTEGER, last_seen_at INTEGER)"
-    )
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS devices ("
-        "token_hash TEXT PRIMARY KEY, workspace_id INTEGER, created_at INTEGER)"
     )
     conn.execute(
         "CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, at INTEGER NOT NULL)"
@@ -136,8 +181,8 @@ def _build_schema_without_triggers(conn):
 
 @contextmanager
 def whole(app, write=False):
-    """One in-memory sqlite3 connection with the full schema, all workspaces, sessions,
-    devices and attempts. With write=True, saves changes back to MongoDB."""
+    """One in-memory sqlite3 connection with the full schema, all workspaces, sessions
+    and attempts. With write=True, saves changes back to MongoDB."""
     mdb = db.mongo(app.config)
     conn = sqlite3.connect(":memory:", isolation_level=None)
     conn.row_factory = sqlite3.Row
@@ -151,7 +196,7 @@ def whole(app, write=False):
             for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' "
                 "AND name NOT LIKE 'sqlite_%' "
-                "AND name NOT IN ('sessions', 'devices', 'attempts')"
+                "AND name NOT IN ('sessions', 'attempts')"
             ).fetchall()
         ]
         max_seq = {}
@@ -170,7 +215,6 @@ def whole(app, write=False):
                 if val > max_seq.get(name, 0):
                     max_seq[name] = val
 
-        # Populate sqlite_sequence so AUTOINCREMENT matches MongoDB docs.
         has_seq = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
         ).fetchone()
@@ -182,17 +226,10 @@ def whole(app, write=False):
         orig_sessions = {d["_id"]: d for d in mdb.sessions.find({})}
         for token_hash, s in orig_sessions.items():
             conn.execute(
-                "INSERT INTO sessions(token_hash, workspace_id, csrf_token, flash, created_at, last_seen_at) "
-                "VALUES (?,?,?,?,?,?)",
-                (token_hash, s["workspace_id"], s["csrf_token"], s.get("flash"),
+                "INSERT INTO sessions(token_hash, workspace_id, email, csrf_token, flash, created_at, last_seen_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (token_hash, s["workspace_id"], s.get("email"), s["csrf_token"], s.get("flash"),
                  s["created_at"], s["last_seen_at"]),
-            )
-
-        orig_devices = {d["_id"]: d for d in mdb.devices.find({})}
-        for token_hash, d in orig_devices.items():
-            conn.execute(
-                "INSERT INTO devices(token_hash, workspace_id, created_at) VALUES (?,?,?)",
-                (token_hash, d["workspace_id"], d["created_at"]),
             )
 
         orig_attempts = []
@@ -214,7 +251,6 @@ def whole(app, write=False):
                 if wid not in current_wids:
                     mdb.workspaces.delete_one({"_id": wid})
                     mdb.sessions.delete_many({"workspace_id": wid})
-                    mdb.devices.delete_many({"workspace_id": wid})
                     continue
                 new_tables = {}
                 for table in ws_tables:
@@ -227,7 +263,7 @@ def whole(app, write=False):
                             f"SELECT * FROM {table} WHERE workspace_id=? ORDER BY rowid", (wid,)
                         ).fetchall()
                     new_tables[table] = [dict(r) for r in rows]
-                new_login = new_tables["workspaces"][0]["login_name"]
+                new_sub = new_tables["workspaces"][0]["google_sub"]
                 new_seq = dict(doc.get("seq", {}))
                 for table in ws_tables:
                     if table in new_seq:
@@ -235,13 +271,13 @@ def whole(app, write=False):
                         if vals:
                             new_seq[table] = max(new_seq[table], max(vals))
                 if (new_tables != doc.get("tables", {})
-                        or new_login != doc.get("login_name")
+                        or new_sub != doc.get("google_sub")
                         or new_seq != doc.get("seq", {})):
                     updated = {
                         "_id": wid,
                         "rev": doc["rev"] + 1,
                         "schema": doc["schema"],
-                        "login_name": new_login,
+                        "google_sub": new_sub,
                         "tables": new_tables,
                         "seq": new_seq,
                     }
@@ -268,7 +304,7 @@ def whole(app, write=False):
                     "_id": wid,
                     "rev": 1,
                     "schema": db.latest_version(),
-                    "login_name": new_tables["workspaces"][0]["login_name"],
+                    "google_sub": new_tables["workspaces"][0]["google_sub"],
                     "tables": new_tables,
                     "seq": new_seq,
                 })
@@ -283,17 +319,6 @@ def whole(app, write=False):
             for tid, doc in cur_sessions.items():
                 if orig_sessions.get(tid) != doc:
                     mdb.sessions.replace_one({"_id": tid}, doc, upsert=True)
-
-            cur_devices = {}
-            for r in conn.execute("SELECT * FROM devices").fetchall():
-                d = dict(r)
-                tid = d.pop("token_hash")
-                cur_devices[tid] = {"_id": tid, **d}
-            for tid in set(orig_devices) - set(cur_devices):
-                mdb.devices.delete_one({"_id": tid})
-            for tid, doc in cur_devices.items():
-                if orig_devices.get(tid) != doc:
-                    mdb.devices.replace_one({"_id": tid}, doc, upsert=True)
 
             cur_attempts = [(r[0], r[1]) for r in conn.execute("SELECT key, at FROM attempts").fetchall()]
             if Counter(cur_attempts) != Counter(orig_attempts):
@@ -320,6 +345,10 @@ def csrf_in(html):
     return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
 
 
+def nonce_in(html):
+    return re.search(r'name="nonce" value="([^"]+)"', html).group(1)
+
+
 def shown_in(html):
     return re.search(r'name="shown" value="([0-9a-f]{64})"', html).group(1)
 
@@ -337,20 +366,34 @@ def text_of(response):
 
 
 class Owner:
-    """A signed-in business driving the app over HTTP."""
+    """A signed-in business driving the app over HTTP using Google Sign-In."""
 
-    def __init__(self, app, login="kite", business="Kite Studio", password="correct horse"):
+    def __init__(self, app, login=None, business="Kite Studio", sub=None, email=None, name="Owner"):
         self.app = app
-        self.login = login
-        self.password = password
+        if sub is None:
+            sub = f"sub-{login}" if login else "sub-kite"
+        self.sub = sub
+        self.login = login or sub
+        self.email = email or f"{sub}@example.com"
+        self.name = name
         self.business = business
         self.web = app.test_client()
-        response = self.web.post("/signup", data={
-            "csrf": self.anon_csrf("/signup"), "login_name": login, "password": password})
-        assert response.status_code == 200, text_of(response)
-        self.recovery = re.search(r'id="recovery-code">([^<]+)<', response.get_data(as_text=True)).group(1)
+        html = self.web.get("/login").get_data(as_text=True)
+        csrf = csrf_in(html)
+        nonce = nonce_in(html)
+        token = make_id_token(sub=self.sub, email=self.email, name=self.name, nonce=nonce)
+        response = self.web.post("/login", data={
+            "csrf": csrf, "nonce": nonce, "credential": token,
+        })
+        assert response.status_code == 303, text_of(response)
         self.ok(self.post("/setup", {"business_name": business, "phone": "98000 00000",
                                      "gst_mode": "excluding"}))
+
+    def fresh_google(self, path="/settings/delete"):
+        """Fetch a nonce from path and return (nonce, signed credential) for this owner."""
+        html = self.web.get(path).get_data(as_text=True)
+        nonce = nonce_in(html)
+        return nonce, make_id_token(sub=self.sub, email=self.email, name=self.name, nonce=nonce)
 
     def anon_csrf(self, path):
         return csrf_in(self.web.get(path).get_data(as_text=True))
@@ -381,7 +424,7 @@ class Owner:
 
     @property
     def id(self):
-        return self.one("SELECT id FROM workspaces WHERE login_name=?", self.login)
+        return self.one("SELECT id FROM workspaces WHERE google_sub=?", self.sub)
 
     def client(self, name="Sharma Foods", contact="Neha", phone="98111 11111", email=""):
         response = self.ok(self.post("/clients/new", {
@@ -405,7 +448,7 @@ class Owner:
             "project": str(project_id), "title": title, "price": price,
             "agreed_on": clock.today().isoformat(), **fields})
         assert response.status_code == 303, text_of(response)
-        return int(response.location.rsplit("/", 1)[1])
+        return int(re.search(r"/items/(\d+)", response.location).group(1))
 
     def link(self, item_id):
         html = self.web.get(f"/items/{item_id}/share").get_data(as_text=True)

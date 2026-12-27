@@ -1,0 +1,126 @@
+{% extends "owner.html" %}
+{% block width %}page{% endblock %}
+{% block title %}{{ t('admin.ai_title') }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+{% macro breakdown_table(title, key_label, rows) %}
+<section class="admin-section">
+  <h2>{{ title }}</h2>
+  {% if rows %}
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ key_label }}</th>
+          <th class="num">{{ t('admin.col_count') }}</th>
+          <th class="num">{{ t('admin.col_tokens') }}</th>
+          <th class="num">{{ t('admin.col_seconds') }}</th>
+          <th class="num">{{ t('admin.col_usd') }}</th>
+          <th class="num">{{ t('admin.col_inr') }}</th>
+          <th class="num">{{ t('admin.col_failures') }}</th>
+          <th class="num">{{ t('admin.col_unknown') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for name, data in rows.items() %}
+        <tr>
+          <td data-th="{{ key_label }}">{{ name }}</td>
+          <td class="num" data-th="{{ t('admin.col_count') }}">{{ data.calls }}</td>
+          <td class="num" data-th="{{ t('admin.col_tokens') }}">{{ data.tokens }}</td>
+          <td class="num" data-th="{{ t('admin.col_seconds') }}">{{ t('admin.ai_voice_minutes', minutes=fmt_minutes(data.seconds)) }}</td>
+          <td class="num" data-th="{{ t('admin.col_usd') }}">{{ fmt_usd(data.micro_usd) }}</td>
+          <td class="num" data-th="{{ t('admin.col_inr') }}">{{ fmt_inr(data.micro_usd, rate) }}</td>
+          <td class="num" data-th="{{ t('admin.col_failures') }}">{{ data.failures }}</td>
+          <td class="num" data-th="{{ t('admin.col_unknown') }}">{{ data.unknown_cost }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="quiet">{{ t('admin.ai_empty') }}</p>
+  {% endif %}
+</section>
+{% endmacro %}
+<div class="admin-page">
+  {{ m.back(url_for('admin.index'), t('admin.back_index')) }}
+
+  <div class="admin-head">
+    <h1>{{ t('admin.ai_title') }}</h1>
+    <p class="quiet">{{ t('admin.ai_rate', rate=rate) }}</p>
+    <p class="quiet">{{ t('admin.ai_live_estimate_note') }}</p>
+  </div>
+
+  <div class="admin-month-bar">
+    <a class="btn" href="{{ url_for('admin.ai', month=prev_month) }}">{{ t('admin.ai_prev_month') }}</a>
+    <form method="get" action="{{ url_for('admin.ai') }}">
+      <div class="field">
+        <label for="f-month">{{ t('admin.ai_month_label') }}</label>
+        <input id="f-month" name="month" type="month" value="{{ month }}">
+      </div>
+      <button class="btn btn--primary">{{ t('admin.ai_show_month') }}</button>
+    </form>
+    <a class="btn" href="{{ url_for('admin.ai', month=next_month) }}">{{ t('admin.ai_next_month') }}</a>
+  </div>
+
+  {% if report %}
+  {% set tot = report.total %}
+  <section class="admin-section" aria-labelledby="ai-total-head">
+    <h2 id="ai-total-head">{{ t('admin.ai_total', month=month) }}</h2>
+    <dl class="admin-dl">
+      <div><dt>{{ t('admin.col_count') }}</dt><dd>{{ tot.calls }}</dd></div>
+      <div><dt>{{ t('admin.col_tokens') }}</dt><dd>{{ tot.tokens }}</dd></div>
+      <div><dt>{{ t('admin.col_seconds') }}</dt><dd>{{ t('admin.ai_voice_minutes', minutes=fmt_minutes(tot.seconds)) }}</dd></div>
+      <div><dt>{{ t('admin.col_usd') }}</dt><dd>{{ fmt_usd(tot.micro_usd) }}</dd></div>
+      <div><dt>{{ t('admin.col_inr') }}</dt><dd>{{ fmt_inr(tot.micro_usd, rate) }}</dd></div>
+      <div><dt>{{ t('admin.col_failures') }}</dt><dd>{{ tot.failures }}</dd></div>
+      <div><dt>{{ t('admin.col_unknown') }}</dt><dd>{{ tot.unknown_cost }}</dd></div>
+    </dl>
+    {% if tot.unknown_cost %}
+    <div class="banner" role="note">
+      {{ m.icon('triangle-alert') }}
+      <p>{{ t('admin.ai_unknown_note', count=tot.unknown_cost) }}</p>
+    </div>
+    {% endif %}
+  </section>
+
+  {{ breakdown_table(t('admin.ai_by_person'), t('admin.col_person'), report.by_person) }}
+  {{ breakdown_table(t('admin.ai_by_model'), t('admin.col_model'), report.by_model) }}
+  {{ breakdown_table(t('admin.ai_by_day'), t('admin.col_day'), report.by_day) }}
+  {{ breakdown_table(t('admin.ai_by_kind'), t('admin.col_kind'), report.by_kind) }}
+  {% else %}
+  <p class="empty">{{ t('admin.ai_unavailable') }}</p>
+  {% endif %}
+
+  {% if prices %}
+  <section class="admin-section" aria-labelledby="ai-sources-head">
+    <h2 id="ai-sources-head">{{ t('admin.ai_sources') }}</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ t('admin.ai_source_col_model') }}</th>
+            <th>{{ t('admin.ai_source_col_rates') }}</th>
+            <th>{{ t('admin.ai_source_col_source') }}</th>
+            <th>{{ t('admin.ai_source_col_change') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in prices %}
+          <tr>
+            <td data-th="{{ t('admin.ai_source_col_model') }}">{{ p.model }}</td>
+            <td data-th="{{ t('admin.ai_source_col_rates') }}">
+              <div>{{ p.rates }}</div>
+              {% if p.note %}<div class="quiet">{{ p.note }}</div>{% endif %}
+            </td>
+            <td data-th="{{ t('admin.ai_source_col_source') }}">{{ p.source }}</td>
+            <td data-th="{{ t('admin.ai_source_col_change') }}">{{ p.change }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

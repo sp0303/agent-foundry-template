@@ -61,8 +61,10 @@ def test_every_post_route_leaves_an_approved_item_alone(record):
             "phone": "9800000000", "gst_mode": "including", "current": "wrong", "password": "wrong"}
     tried = 0
     for rule in owner.app.url_map.iter_rules():
-        if "POST" not in rule.methods or rule.endpoint in ("settings.logout", "public.signup",
-                                                           "public.login", "public.recover"):
+        if "POST" not in rule.methods or rule.endpoint in ("settings.logout", "public.login"):
+            continue
+        if rule.endpoint.startswith("admin."):
+            # Admin routes take owner_id (not item/project/client/question ids) and return 404 to non-admins.
             continue
         with owner.app.test_request_context():
             from flask import url_for

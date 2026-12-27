@@ -1,25 +1,21 @@
-"""Sessions, CSRF, throttle, sign-up, login, recovery and passwords."""
+"""Sessions, CSRF, Google nonce, throttle, sign-in, admin acting and blocking."""
 import hashlib
 import hmac
 import ipaddress
-import re
 import secrets
 
 from flask import abort, current_app, g, request
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
-from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import clock, db
+from . import clock, db, google
 
 SESSION_COOKIE = "ws_session"
 ANON_COOKIE = "ws_anon"
-DEVICE_COOKIE = "ws_device"
-DEVICE_LIFE = 365 * 86400
+NONCE_COOKIE = "ws_nonce"
 IDLE = 30 * 86400
 TOTAL = 90 * 86400
-CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
-LOGIN_NAME = re.compile(r"[a-z0-9._-]{3,30}")
+NONCE_LIFE = 600
 
 
 def digest(text):
@@ -35,9 +31,12 @@ def same(a, b):
 def _session_dict(doc):
     if doc is None:
         return None
+    email = (doc.get("email") or "").strip().lower()
     return {
         "token_hash": doc["_id"],
         "workspace_id": doc["workspace_id"],
+        "email": email,
+        "acting": doc.get("acting"),
         "csrf_token": doc["csrf_token"],
         "flash": doc.get("flash"),
         "created_at": doc["created_at"],
@@ -45,18 +44,41 @@ def _session_dict(doc):
     }
 
 
+def _is_blocked(email, sub=None, database=None):
+    addr = (email or "").strip().lower()
+    sub_val = (sub or "").strip()
+    clauses = []
+    if addr:
+        clauses.append({"_id": addr})
+    if sub_val:
+        clauses.append({"sub": sub_val})
+    if not clauses:
+        return False
+    database = database if database is not None else db.mongo()
+    query = clauses[0] if len(clauses) == 1 else {"$or": clauses}
+    return bool(database["blocked"].find_one(query, {"_id": 1}))
+
+
 def read_session():
-    """The signed-in session row, or None. Never writes."""
+    """The signed-in session dict, or None. Never writes."""
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
-    doc = db.mongo()["sessions"].find_one({"_id": digest(token)})
+    database = db.mongo()
+    doc = database["sessions"].find_one({"_id": digest(token)})
     if doc is None:
         return None
     now = clock.now()
     if now - doc["last_seen_at"] >= IDLE or now - doc["created_at"] >= TOTAL:
         return None
-    return _session_dict(doc)
+    session = _session_dict(doc)
+    sub = doc.get("google_sub") or doc.get("sub")
+    if not sub:
+        ws_doc = database["workspaces"].find_one({"_id": session["workspace_id"]}, {"google_sub": 1})
+        sub = ws_doc.get("google_sub") if ws_doc else None
+    if _is_blocked(session["email"], sub=sub, database=database):
+        return None
+    return session
 
 
 def keep_session(session):
@@ -67,6 +89,8 @@ def keep_session(session):
             {"_id": session["token_hash"]},
             {"$set": {"last_seen_at": now}},
         )
+    if g.get("acting"):
+        return
     row = db.get().execute(
         "SELECT created_at, week4_active_at FROM workspaces WHERE id=?",
         (session["workspace_id"],),
@@ -83,66 +107,23 @@ def keep_session(session):
             )
 
 
-def start_session(response, workspace_id, password_hash):
-    """Inside no transaction. Also ends whatever session the browser had.
-
-    `password_hash` is what the person was checked against or has just set. False, and no
-    session, when it is no longer the stored one: someone changed it in between.
-    """
+def _start_session(response, workspace_id, email):
     token = secrets.token_urlsafe(32)
     now = clock.now()
     old = request.cookies.get(SESSION_COOKIE)
     database = db.mongo()
-    try:
-        with db.tx(workspace_id, database=database) as conn:
-            if _stored_hash(conn, workspace_id) != password_hash:
-                return False
-            if old:
-                database["sessions"].delete_one({"_id": digest(old)})
-            database["sessions"].insert_one({
-                "_id": digest(token),
-                "workspace_id": workspace_id,
-                "csrf_token": secrets.token_urlsafe(32),
-                "flash": None,
-                "created_at": now,
-                "last_seen_at": now,
-            })
-            device = _remember_device(database, workspace_id, now)
-    except db.Missing:
-        return False
-    set_cookie(response, SESSION_COOKIE, token, max_age=TOTAL)
-    if device:
-        set_cookie(response, DEVICE_COOKIE, device, max_age=DEVICE_LIFE)
-    return True
-
-
-def _stored_hash(conn, workspace_id):
-    row = conn.execute("SELECT password_hash FROM workspaces WHERE id=?", (workspace_id,)).fetchone()
-    return row["password_hash"] if row else None
-
-
-def _device_hash():
-    token = request.cookies.get(DEVICE_COOKIE)
-    return digest(token) if token else ""
-
-
-def _remember_device(database, workspace_id, now):
-    """A new device cookie value, or None when this browser already holds one for the workspace."""
-    existing_hash = _device_hash()
-    devices = database["devices"]
-    if existing_hash and devices.find_one({"_id": existing_hash, "workspace_id": workspace_id}, {"_id": 1}):
-        return None
-    token = secrets.token_urlsafe(32)
-    new_hash = digest(token)
-    devices.insert_one({"_id": new_hash, "workspace_id": workspace_id, "created_at": now})
-    old = list(
-        devices.find({"workspace_id": workspace_id, "_id": {"$ne": new_hash}}, {"_id": 1})
-        .sort([("created_at", -1)])
-        .skip(19)
-    )
     if old:
-        devices.delete_many({"_id": {"$in": [d["_id"] for d in old]}})
-    return token
+        database["sessions"].delete_one({"_id": digest(old)})
+    database["sessions"].insert_one({
+        "_id": digest(token),
+        "workspace_id": workspace_id,
+        "email": email.strip().lower(),
+        "csrf_token": secrets.token_urlsafe(32),
+        "flash": None,
+        "created_at": now,
+        "last_seen_at": now,
+    })
+    set_cookie(response, SESSION_COOKIE, token, max_age=TOTAL)
 
 
 def set_cookie(response, name, value, max_age=None):
@@ -151,14 +132,26 @@ def set_cookie(response, name, value, max_age=None):
                         secure=cfg["HTTPS"], path=cfg["URL_PREFIX"] or "/")
 
 
-def drop_cookie(response):
+def drop_cookie(response, name=SESSION_COOKIE):
     cfg = current_app.config
-    response.delete_cookie(SESSION_COOKIE, path=cfg["URL_PREFIX"] or "/",
+    response.delete_cookie(name, path=cfg["URL_PREFIX"] or "/",
                            secure=cfg["HTTPS"], httponly=True, samesite="Lax")
 
 
 def end_session(session):
     db.mongo()["sessions"].delete_one({"_id": session["token_hash"]})
+
+
+def end_all(workspace_id, database=None):
+    """Sign every browser out of a workspace."""
+    database = database if database is not None else db.mongo()
+    database["sessions"].delete_many({"workspace_id": workspace_id})
+
+
+def end_email(email, database=None):
+    """Sign out every session belonging to an email address."""
+    database = database if database is not None else db.mongo()
+    database["sessions"].delete_many({"email": email.strip().lower()})
 
 
 def flash(message):
@@ -182,22 +175,141 @@ def take_flash():
     return key, argument
 
 
-# ---- CSRF ------------------------------------------------------------------
+# ---- admin, acting, blocking ----------------------------------------------
+
+def is_admin():
+    """True when signed in and the email is in ADMIN_EMAILS. Checked every request."""
+    session = g.get("session")
+    if not session:
+        return False
+    email = (session.get("email") or "").strip().lower()
+    return bool(email) and email in current_app.config["ADMIN_EMAILS"]
+
+
+def who():
+    """Identity of the signed-in person."""
+    session = g.get("session")
+    if not session:
+        return None
+    acting = bool(g.get("acting"))
+    owner_id = g.store.workspace_id if "store" in g else session["workspace_id"]
+    email = (session.get("email") or "").strip().lower()
+    return {
+        "email": email,
+        "owner_id": owner_id,
+        "person_id": email or owner_id,
+        "admin": is_admin(),
+        "acting": acting,
+    }
+
+
+def act_as(owner_id):
+    """Store acting owner_id on the session document and rotate its CSRF token."""
+    session = g.get("session")
+    if not session or not is_admin():
+        abort(404)
+    new_csrf = secrets.token_urlsafe(32)
+    db.mongo()["sessions"].update_one(
+        {"_id": session["token_hash"]},
+        {"$set": {"acting": int(owner_id), "csrf_token": new_csrf}},
+    )
+    session["acting"] = int(owner_id)
+    session["csrf_token"] = new_csrf
+    g.acting = True
+
+
+def stop_acting():
+    """Remove acting from the session document and rotate its CSRF token."""
+    session = g.get("session")
+    if not session:
+        return
+    new_csrf = secrets.token_urlsafe(32)
+    db.mongo()["sessions"].update_one(
+        {"_id": session["token_hash"]},
+        {"$unset": {"acting": ""}, "$set": {"csrf_token": new_csrf}},
+    )
+    session["acting"] = None
+    session["csrf_token"] = new_csrf
+    g.acting = False
+
+
+def set_blocked(email, blocked, sub=None):
+    """Block or unblock an email address (and optionally Google sub). Blocking ends all of that person's sessions."""
+    addr = email.strip().lower()
+    database = db.mongo()
+    if blocked:
+        doc = {"_id": addr, "at": clock.now()}
+        if sub:
+            doc["sub"] = sub.strip()
+        database["blocked"].replace_one({"_id": addr}, doc, upsert=True)
+        end_email(addr, database=database)
+    else:
+        database["blocked"].delete_one({"_id": addr})
+
+
+# ---- CSRF & Google nonce ---------------------------------------------------
+
+def _split_anon(raw):
+    if not raw:
+        return "", ""
+    csrf, _, nonce_hash = raw.partition(".")
+    return csrf, nonce_hash
+
 
 def csrf_token():
     if g.get("session"):
         return g.session["csrf_token"]
-    token = request.cookies.get(ANON_COOKIE) or g.get("new_anon")
+    raw = g.get("new_anon") or request.cookies.get(ANON_COOKIE, "")
+    token, _nonce = _split_anon(raw)
     if not token:
-        token = g.new_anon = secrets.token_urlsafe(32)
+        token = secrets.token_urlsafe(32)
+        g.new_anon = token
     return token
 
 
 def check_csrf():
     sent = request.form.get("csrf", "")
-    wanted = g.session["csrf_token"] if g.session else request.cookies.get(ANON_COOKIE, "")
+    if g.session:
+        wanted = g.session["csrf_token"]
+    else:
+        wanted, _nonce = _split_anon(request.cookies.get(ANON_COOKIE, ""))
     if not wanted or not sent or not same(sent, wanted):
         abort(400, "csrf")
+
+
+def issue_nonce():
+    """Create a one-time nonce and store its hash in the HttpOnly cookie."""
+    nonce = secrets.token_urlsafe(24)
+    nonce_hash = digest(nonce)
+    if g.get("session"):
+        g.new_nonce = nonce_hash
+    else:
+        token = csrf_token()
+        g.new_anon = f"{token}.{nonce_hash}"
+    return nonce
+
+
+def take_nonce(sent_nonce):
+    """Return sent_nonce if it matches this browser's cookie and has not been used yet."""
+    if not sent_nonce or not isinstance(sent_nonce, str):
+        return None
+    if g.get("session"):
+        cookie_hash = request.cookies.get(NONCE_COOKIE, "")
+        g.drop_nonce = True
+    else:
+        token, cookie_hash = _split_anon(request.cookies.get(ANON_COOKIE, ""))
+        if token:
+            g.new_anon = token
+    if not cookie_hash:
+        return None
+    nonce_hash = digest(sent_nonce)
+    if not same(nonce_hash, cookie_hash):
+        return None
+    try:
+        db.mongo()["used_nonces"].insert_one({"_id": nonce_hash, "at": clock.now()})
+    except DuplicateKeyError:
+        return None
+    return sent_nonce
 
 
 # ---- throttle --------------------------------------------------------------
@@ -296,186 +408,82 @@ def forget(ids):
         col.update_one({"_id": key}, {"$pull": {"hits": {"id": hit_id}}})
 
 
-def login_attempt(name):
-    """A browser that has signed in to this business before is counted on its own, so failures
-    from elsewhere cannot lock it out."""
-    device_hash = _device_hash()
-    if device_hash:
-        ws = db.by_login(name)
-        if ws and db.mongo()["devices"].find_one(
-            {"_id": device_hash, "workspace_id": ws["id"]}, {"_id": 1}
-        ):
-            return throttle([(_hashed("device", device_hash), 8, 900)])
-    ip = client_ip()
-    return throttle([(_hashed("name-ip", name, ip), 8, 900), (_hashed("ip", ip), 60, 900),
-                     (_hashed("name", name), 50, 3600)])
-
-
-def recovery_attempt(name):
-    """Separate from sign-in. No limit by name alone: the code is too long to guess, and such a
-    limit would let a stranger keep the owner from using it."""
-    ip = client_ip()
-    return throttle([(_hashed("recover-name-ip", name, ip), 8, 900),
-                     (_hashed("recover-ip", ip), 60, 900)])
-
-
-def confirm_attempt(session):
-    """A password typed by someone already signed in: counted for that session only."""
-    return throttle([(_hashed("confirm", session["token_hash"]), 8, 900)])
-
-
-def signup_attempt():
-    throttle([(_hashed("signup", client_ip()), 10, 3600)])
+def login_attempt():
+    """60 sign-in attempts per address in 15 minutes."""
+    return throttle([(_hashed("ip", client_ip()), 60, 900)])
 
 
 def question_attempt(item_id):
     throttle([(_hashed("q-item", str(item_id)), 10, 3600), (_hashed("q-ip", client_ip()), 60, 3600)])
 
 
-# ---- passwords, codes, accounts -------------------------------------------
-
-def hash_password(password):
-    return generate_password_hash(password, method=current_app.config["PASSWORD_HASH_METHOD"])
-
-
-def _dummy_hash():
-    cache = current_app.extensions
-    if "dummy_hash" not in cache:
-        cache["dummy_hash"] = hash_password(secrets.token_urlsafe(16))
-    return cache["dummy_hash"]
-
-
-def password_problem(password, login_name):
-    if not 8 <= len(password) <= 128:
-        return "error.password.length"
-    if password.lower() == login_name:
-        return "error.password.same"
-    return None
-
-
-def new_recovery_code():
-    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(20))
-    return "-".join(raw[i:i + 4] for i in range(0, 20, 4))
-
-
-def recovery_digest(code):
-    return digest(re.sub(r"[\s-]", "", code).upper())
-
+# ---- Google sign-in & codes ------------------------------------------------
 
 def channel_for(code):
     """The label for a sign-up code, or None when no such code."""
     found = None
     wanted = code.strip().upper()
+    if not wanted:
+        return None
     for known, channel in current_app.config["SIGNUP_CODES"].items():
         if same(wanted, known):
             found = channel
     return found
 
 
-def create_workspace(login_name, password, channel):
-    """(workspace id, recovery code, password hash), or None when the login name is taken."""
-    code = new_recovery_code()
-    hashed = hash_password(password)
-    wid = db.create_workspace({
-        "login_name": login_name,
-        "password_hash": hashed,
-        "recovery_hash": recovery_digest(code),
-        "channel": channel,
-        "created_at": clock.now(),
-    })
-    if wid is None:
+def sign_in(response, profile, channel):
+    """Sign in by Google profile. Returns workspace_id, or None when a code is needed."""
+    email = profile["email"].strip().lower()
+    sub = profile["sub"]
+    owner_name = profile.get("name") or ""
+    if _is_blocked(email, sub=sub):
         return None
-    return wid, code, hashed
-
-
-DISABLED = "!"  # no password or code matches it; only the operator's reset opens the account
-
-
-def check_login(login_name, password):
-    """(workspace id, the hash it matched), or None. Unknown names cost the same as wrong
-    passwords, and so does an account the operator has disabled."""
-    row = db.by_login(login_name)
-    stored = row["password_hash"] if row and row["password_hash"] != DISABLED else None
-    ok = check_password_hash(stored or _dummy_hash(), password)
-    return (row["id"], stored) if stored and ok else None
-
-
-def password_matches(workspace_id, password):
-    """The hash the password matched, or None."""
-    stored = _stored_hash(db.get(), workspace_id)
-    if not stored or stored == DISABLED:
-        return None
-    return stored if check_password_hash(stored, password) else None
-
-
-def recover(login_name, code, password):
-    """(workspace id, new code, new hash) after ending all sessions, or None."""
-    fresh = new_recovery_code()
-    hashed = hash_password(password)
-    found = db.by_login(login_name)
-    if not found:
-        same(recovery_digest(code), digest(""))
-        return None
-    database = db.mongo()
-    try:
-        with db.tx(found["id"], database=database) as conn:
-            row = conn.execute(
-                "SELECT id, recovery_hash FROM workspaces WHERE id=?",
-                (found["id"],),
-            ).fetchone()
-            ok = same(recovery_digest(code), row["recovery_hash"] if row else digest(""))
-            if not row or not ok:
-                return None
-            conn.execute(
-                "UPDATE workspaces SET password_hash=?, recovery_hash=? WHERE id=?",
-                (hashed, recovery_digest(fresh), row["id"]),
-            )
-            end_all(row["id"], database)
-    except db.Missing:
-        return None
-    return row["id"], fresh, hashed
-
-
-def end_all(workspace_id, database=None):
-    """Sign every browser out and forget the devices."""
-    database = database if database is not None else db.mongo()
-    database["sessions"].delete_many({"workspace_id": workspace_id})
-    database["devices"].delete_many({"workspace_id": workspace_id})
-
-
-def still_checked(conn, session, password_hash):
-    """Inside a write transaction: the session still exists and the password that was checked a
-    moment ago is still the stored one."""
-    alive = db.mongo()["sessions"].find_one({"_id": session["token_hash"]}, {"_id": 1})
-    return bool(alive) and _stored_hash(conn, session["workspace_id"]) == password_hash
-
-
-def change_password(session, password, checked):
-    hashed = hash_password(password)
-    wid = session["workspace_id"]
-    database = db.mongo()
-    with db.tx(wid, database=database) as conn:
-        if not still_checked(conn, session, checked):
-            return False
-        conn.execute("UPDATE workspaces SET password_hash=? WHERE id=?", (hashed, wid))
-        database["sessions"].delete_many(
-            {"workspace_id": wid, "_id": {"$ne": session["token_hash"]}}
-        )
-        database["devices"].delete_many(
-            {"workspace_id": wid, "_id": {"$ne": _device_hash()}}
-        )
-    return True
-
-
-def replace_recovery_code(session, checked):
-    """The new code, or None."""
-    code = new_recovery_code()
-    wid = session["workspace_id"]
-    with db.tx(wid) as conn:
-        if not still_checked(conn, session, checked):
+    found = db.by_sub(sub)
+    if found is None:
+        needs_code = not current_app.config["OPEN_SIGNUP"]
+        is_admin_email = email in current_app.config["ADMIN_EMAILS"]
+        if needs_code and not is_admin_email and not channel:
             return None
+        wid = db.create_workspace({
+            "google_sub": sub,
+            "email": email,
+            "owner_name": owner_name,
+            "channel": channel or "none",
+            "created_at": clock.now(),
+        })
+        if wid is None:
+            found = db.by_sub(sub)
+            if found is None:
+                return None
+            wid = found["id"]
+    else:
+        wid = found["id"]
+    with db.tx(wid) as conn:
         conn.execute(
-            "UPDATE workspaces SET recovery_hash=? WHERE id=?",
-            (recovery_digest(code), wid),
+            "UPDATE workspaces SET email=?, owner_name=? WHERE id=?",
+            (email, owner_name, wid),
         )
-    return code
+    _start_session(response, wid, email)
+    return wid
+
+
+def fresh_google(credential):
+    """True when the token is for the signed-in owner and passes verify."""
+    session = g.get("session")
+    if not session:
+        return False
+    workspace = g.get("workspace")
+    if not workspace:
+        return False
+    nonce = take_nonce(request.form.get("nonce", ""))
+    if not nonce:
+        return False
+    try:
+        profile = google.verify(credential, nonce)
+    except google.Refused:
+        return False
+    if profile["sub"] != workspace["google_sub"]:
+        return False
+    if _is_blocked(profile["email"], sub=profile["sub"]):
+        return False
+    return True

@@ -112,12 +112,11 @@ Nothing is recorded by opening the page: approve, decline and question are form 
 
 Never headline the approval link or claim nobody else does this.
 
-### 3.3 Sign up, sign in, recovery
-- Sign up: **Login name** (hint "What you'll type to sign in"), **Password** (hint "At least 8 characters", Show toggle), **Sign-up code** (only when open sign-up is off). Primary **Create my account**. Errors: "! That login name is taken. Try another." "! That code doesn't work. Check it with whoever gave it to you."
-- Recovery code (shown once): code in large spaced figures, **Copy code**, checkbox **I've saved it somewhere safe**, primary **Continue**. Text "This is the only way back in if you forget your password."
-- Business details: **Business name**, **Phone**, **GSTIN (optional)**, **Prices are** (radio: excluding GST / including GST), primary **Save and continue**.
-- Sign in: **Login name**, **Password**; **Sign in**; link "Forgot password?". Error "! Login name or password isn't right."
-- Recover: **Login name**, **Recovery code**, **New password**; **Set new password**; then shows a fresh code if the architect rotates it.
+### 3.3 Sign in (Google)
+- `/login`: the app name, one line on what the app does, the **Sign in with Google** button (Google Identity Services, popup mode), "Your clients never need to sign in.", and the **Privacy** link.
+- States: Google not set up (`GOOGLE_CLIENT_ID` empty), script blocked or offline, refused token, **Sign-up code** needed (when `OPEN_SIGNUP=0` for a new workspace; known accounts never need one, `ADMIN_EMAILS` never need one), too many tries (429).
+- `/signup` redirects to `/login` and keeps `?code=`.
+- Business details (first sign-in): **Business name**, **Phone**, **GSTIN (optional)**, **Prices are** (radio: excluding GST / including GST), primary **Save and continue**.
 
 ### 3.4 Home
 
@@ -205,7 +204,7 @@ A set-aside extra stays in the list with status **Set aside** and counts in no f
 **"Billed, then set aside" warning:** "You billed ₹4,000 for this, and that answer was set aside" (`.billing-note` with a warning icon) with **Undo billed**. Shows on Home (3.4), this project's row, the extra page (above the offer), and the CSV (amount 0.00, confirmation "Answer set aside"). On every later version's extra page, owner only: "You already billed ₹4,000 for this, on an answer that was set aside. Don't bill it twice." with the same button. If its note was billed first, the amount is only what was billed above the note. While such money is billed, the note is not offered as unbilled anywhere, and marking it billed is refused: "! Not marked. You already billed money for this, on an answer that was set aside. To bill it here instead, undo that billing first." A later yes offers only what goes beyond what was billed and ends the "Don't bill it twice" warning; instead it shows "₹4,000 of this is already billed" or "You billed ₹500 more than agreed". Billings on the same work are undone newest first; an older one shows no **Undo billed**, and a stale press answers "! Not undone. Undo the later billing first." with the link **See the later billing**. While Home has bills to check and nothing owed, the headline says "Nothing to bill now. Check the bills below." instead of "All billed. Nice.", and the project is not listed under "Nothing to do on these". After undo: "Billing undone. Nothing is owed for this, because the answer was set aside.", or "Billing undone. What you noted is back in the unbilled list.", or "Billing undone. The newer version is now in the unbilled list."
 
 ### 3.10 Settings
-Business details form (3.3) with **Save**; "Plan: Free" with limits; **Download all my data** (one at a time); **Sign out**; **Delete workspace**: explains "All data goes and client links stop working.", field **Type your business name to confirm**, red **Delete everything**. Error "! That doesn't match."
+Business details form (3.3) with **Save**; "Plan: Free" with limits; **Download all my data** (one at a time); **Signing in** shows the Google email and **Sign out**; **Delete workspace**: explains "All data goes and client links stop working.", field **Type your business name to confirm**, fresh Google sign-in, red **Delete everything**. Error "! That doesn't match."
 
 ### 3.11 Not found and error
 "Nothing here." with **Go home** (signed in only). Server error: "Something broke on our side. Try again in a minute."

@@ -448,7 +448,8 @@ def test_reads_of_items_go_through_the_view():
     assert raw == []
 
 
-def test_w11_a_filled_first_version_database_is_brought_up(make_app):
+@pytest.mark.parametrize("old_version", [1, 2, 3])
+def test_w11_a_filled_first_version_database_is_brought_up(make_app, old_version):
     app = make_app()
     owner = Owner(app)
     project, item = answered(owner)
@@ -463,8 +464,11 @@ def test_w11_a_filled_first_version_database_is_brought_up(make_app):
 
     before = everything()
     mdb = db.mongo(app.config)
-    mdb.workspaces.update_many({}, {"$set": {"schema": 1}, "$unset": {"tables.set_asides": ""}})
-    mdb.meta.update_one({"_id": "schema"}, {"$set": {"version": 1}})
+    update = {"$set": {"schema": old_version}}
+    if old_version == 1:
+        update["$unset"] = {"tables.set_asides": ""}
+    mdb.workspaces.update_many({}, update)
+    mdb.meta.update_one({"_id": "schema"}, {"$set": {"version": old_version}})
     initialise(app.config)
     backups = list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.jsonl.gz"))
     assert len(backups) == 1
@@ -478,6 +482,42 @@ def test_w11_a_filled_first_version_database_is_brought_up(make_app):
     with whole(app) as conn:
         for table in (*tables, "set_asides", "dead_links", "fresh_links"):
             assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+
+
+@pytest.mark.parametrize("old_version", [1, 2, 3])
+def test_w11_old_login_name_doc_upgrades_to_google_sub(make_app, old_version):
+    app = make_app()
+    owner = Owner(app)
+    project, item = answered(owner)
+    wid = owner.id  # looked up by Google account, which this test changes
+    mdb = db.mongo(app.config)
+    doc = mdb.workspaces.find_one({"_id": wid})
+    ws = dict(doc["tables"]["workspaces"][0])
+    old_name = "legacy-kite"
+    ws["login_name"] = old_name
+    ws["password_hash"] = "old-pw-hash"
+    ws["recovery_hash"] = "old-rec-hash"
+    ws.pop("google_sub", None)
+    ws.pop("email", None)
+    ws.pop("owner_name", None)
+    doc["schema"] = old_version
+    doc["tables"]["workspaces"] = [ws]
+    if old_version == 1:
+        doc["tables"].pop("set_asides", None)
+    mdb.workspaces.replace_one({"_id": wid}, doc)
+    mdb.meta.update_one({"_id": "schema"}, {"$set": {"version": old_version}})
+    initialise(app.config)
+    upgraded = mdb.workspaces.find_one({"_id": wid})
+    assert upgraded["schema"] == db.latest_version()
+    assert upgraded["google_sub"] == old_name
+    ws_after = upgraded["tables"]["workspaces"][0]
+    assert ws_after["google_sub"] == old_name
+    assert "login_name" not in ws_after
+    assert "password_hash" not in ws_after
+    assert "recovery_hash" not in ws_after
+    assert len(upgraded["tables"]["projects"]) == 1
+    assert len(upgraded["tables"]["items"]) == 1
+    assert len(upgraded["tables"]["approvals"]) == 1
 
 
 @pytest.mark.parametrize("answer", ["approved", "declined"])

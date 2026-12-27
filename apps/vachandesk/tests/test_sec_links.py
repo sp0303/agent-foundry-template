@@ -9,7 +9,7 @@ import pytest
 
 from app import client
 from app.cli import backup_now
-from conftest import Owner, Visitor, approve_extra, text_of, visit, whole
+from conftest import Owner, Visitor, approve_extra, csrf_in, make_id_token, nonce_in, text_of, visit, whole
 
 GONE = "This link no longer works. Ask the business for a new one"
 SECRET = ("One more landing page", "4,000", "Kite Studio", "Sharma")
@@ -174,24 +174,52 @@ def test_a_restore_revives_nothing(app, owner, make_app):
     backup = backup_now(app.config)
     owner.ok(owner.post(f"/items/{item}/withdraw"))  # after the backup, so the restore forgets it
     restored, output = restore(app, make_app, backup)
-    assert "kite" in output and "reset-owner" in output
+    assert "Everyone is signed out" in output and "Affected workspaces: 1" in output
+    assert "kite" not in output
 
     web = restored.test_client()
     web.set_cookie("ws_session", cookie)
     assert web.get("/settings").status_code == 303
-    token = re.search(r'name="csrf" value="([^"]+)"', web.get("/login").get_data(as_text=True))[1]
-    assert web.post("/login", data={"csrf": token, "login_name": "kite",
-                                    "password": owner.password}).status_code == 400
-    assert web.post("/recover", data={"csrf": token, "login_name": "kite", "code": owner.recovery,
-                                      "password": "brand new pass"}).status_code == 400
     assert Visitor(restored, link).approve("Mallory", held).status_code == 410
     assert_gone(restored, link)
     assert Visitor(restored, done_link).open().status_code == 200  # a yes already given stays
 
-    code = restored.test_cli_runner().invoke(args=["reset-owner", "kite"]).output.split(": ")[1]
-    response = web.post("/recover", data={"csrf": token, "login_name": "kite",
-                                          "code": code.strip(), "password": "brand new pass"})
-    assert response.status_code == 200
+    html = web.get("/login").get_data(as_text=True)
+    csrf, nonce = csrf_in(html), nonce_in(html)
+    cred = make_id_token(sub=owner.sub, email=owner.email, name=owner.name, nonce=nonce)
+    response = web.post("/login", data={"csrf": csrf, "nonce": nonce, "credential": cred})
+    assert response.status_code == 303
     home = text_of(web.get("/"))
     assert "Send these links again" in home and "One more landing page" in home
     assert "needs to be sent again" in text_of(web.get(f"/items/{item}"))
+
+
+def test_admin_and_acting_session_cannot_answer_or_ask_on_client_link(make_app):
+    app = make_app(ADMIN_EMAILS="admin@example.com")
+    owner = Owner(app, login="owner", business="Kite Studio")
+    item = owner.extra(owner.project(), title="Pooja unit", price="38500")
+    link = owner.link(item)
+    shown = Visitor(app, link).shown()
+
+    admin = Owner(app, login="admin", business="Admin Desk", sub="sub-admin", email="admin@example.com")
+    for path, data in (
+        (f"{link}/approve", {"name": "Fake Client", "shown": shown}),
+        (f"{link}/decline", {"reason": "no"}),
+        (f"{link}/question", {"text": "who is this?"}),
+    ):
+        assert admin.web.post(path, data=data).status_code == 403
+
+    entered = admin.post(f"/admin/owners/{owner.id}/enter")
+    assert entered.status_code == 303
+    assert "You can't answer for them from your own account." in text_of(admin.web.get(link))
+    for path, data in (
+        (f"{link}/approve", {"name": "Fake Client", "shown": shown}),
+        (f"{link}/decline", {"reason": "no"}),
+        (f"{link}/question", {"text": "who is this?"}),
+    ):
+        assert admin.web.post(path, data=data).status_code == 403
+
+    assert owner.status(item) == "sent"
+    assert owner.one("SELECT COUNT(*) FROM approvals") == 0
+    assert owner.one("SELECT COUNT(*) FROM questions") == 0
+    assert Visitor(app, link).approve("Neha Sharma", shown).status_code == 303

@@ -182,8 +182,9 @@ def test_export_lock_files_go_with_the_workspace(app, owner):
     owner.get("/settings/export").get_data()
     path = os.path.join(data, f"export-{owner.id}.lock")
     assert os.path.exists(path)
+    nonce, cred = owner.fresh_google()
     owner.ok(owner.post("/settings/delete", {"business_name": "Kite Studio",
-                                             "password": owner.password}))
+                                             "nonce": nonce, "credential": cred}))
     assert not os.path.exists(path)
 
 

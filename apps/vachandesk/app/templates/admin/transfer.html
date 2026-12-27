@@ -1,0 +1,25 @@
+{% extends "owner.html" %}
+{% block title %}{{ t('admin.transfer_title') }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  {{ m.back(url_for('admin.owner', owner_id=owner.id), t('admin.back_owner')) }}
+
+  <div class="admin-head">
+    <h1>{{ t('admin.transfer_title') }}</h1>
+    <p class="quiet">{{ owner.display_name }} ({{ t('admin.owner_id', id=owner.id) }})</p>
+    <p>{{ t('admin.transfer_hint') }}</p>
+  </div>
+
+  {{ m.summary(errors) }}
+
+  <form method="post" action="{{ url_for('admin.transfer_post', owner_id=owner.id) }}">
+    {{ m.csrf() }}
+    {{ m.field('email', 'admin.transfer_email_label', values, errors, type='email', hint='admin.transfer_email_hint') }}
+    <div class="admin-actions">
+      <button class="btn btn--danger">{{ t('admin.action_continue') }}</button>
+      <a class="btn" href="{{ url_for('admin.owner', owner_id=owner.id) }}">{{ t('admin.action_cancel') }}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

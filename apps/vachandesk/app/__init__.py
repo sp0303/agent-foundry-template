@@ -15,11 +15,26 @@ from .items import Refused
 from .text import t, tn
 
 PUBLIC = {"static", "public.healthz", "public.welcome", "public.privacy", "public.signup",
-          "public.login", "public.recover", "public.goodbye", "client.page", "client.approve",
+          "public.login", "public.goodbye", "client.page", "client.approve",
           "client.decline", "client.question"}
 NO_SETUP = {"settings.setup", "settings.logout"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
        "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+CSP_GOOGLE = (
+    "default-src 'none'; "
+    "script-src 'self' https://accounts.google.com/gsi/client; "
+    "style-src 'self' https://accounts.google.com/gsi/style; "
+    "img-src 'self'; "
+    "font-src 'self'; "
+    "connect-src 'self' https://accounts.google.com/gsi/; "
+    "frame-src https://accounts.google.com/gsi/; "
+    "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+)
+CSP_HELPER = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    "connect-src 'self' wss://generativelanguage.googleapis.com; media-src blob:; "
+    "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+)
 
 request_log = logging.getLogger("app.requests")
 
@@ -79,11 +94,13 @@ def create_app(config=None):
         money_field=money.field, date_text=views.date_text, day_of=views.day_of,
         moment=views.moment, phone_display=forms.phone_display, days_ago=views.days_ago,
         days_left=views.days_left, year_needed=views.year_needed, step=views.step,
-        take_flash=auth.take_flash)
+        take_flash=auth.take_flash, is_admin=auth.is_admin)
 
-    from . import client, clients, extras, home, projects, public, settings
-    for module in (public, client, home, clients, projects, extras, settings):
+    from . import admin, client, clients, extras, helper, home, projects, public, settings
+    from .helper import routes as helper_routes
+    for module in (public, client, home, clients, projects, extras, settings, admin):
         app.register_blueprint(module.bp)
+    app.register_blueprint(helper_routes.bp)
     from .cli import register
     register(app)
 
@@ -91,7 +108,10 @@ def create_app(config=None):
     def gate():
         g.started = time.monotonic()
         g.session = None
+        g.acting = False
         endpoint = request.endpoint
+        if endpoint == "helper.say":
+            request.max_content_length = 9 * 1024 * 1024
         if endpoint == "static" or request.path.startswith("/c/"):
             return None  # client pages use the secret link, never the session
         g.session = auth.read_session()
@@ -106,9 +126,22 @@ def create_app(config=None):
             if request.query_string:
                 wanted += "?" + request.query_string.decode("latin-1")
             return redirect(url_for("public.login", next=wanted), 303)
-        conn = db.open(g.session["workspace_id"])
+        target_id = g.session["workspace_id"]
+        acting_id = g.session.get("acting")
+        if acting_id is not None and auth.is_admin():
+            conn = db.open(acting_id)
+            if conn is not None:
+                target_id = acting_id
+                g.session["workspace_id"] = acting_id
+                g.acting = True
+            else:
+                auth.stop_acting()
+                conn = db.open(target_id)
+        else:
+            conn = db.open(target_id)
         if conn is None:
             g.session = None
+            g.acting = False
             if request.path == "/" and request.method in ("GET", "HEAD"):
                 return redirect(url_for("public.welcome"), 303)
             wanted = request.path
@@ -116,21 +149,36 @@ def create_app(config=None):
                 wanted += "?" + request.query_string.decode("latin-1")
             return redirect(url_for("public.login", next=wanted), 303)
         auth.keep_session(g.session)
-        g.store = store.WorkspaceStore(conn, g.session["workspace_id"])
+        g.store = store.WorkspaceStore(conn, target_id)
         g.workspace = g.store.workspace()
         if request.method == "POST":
             auth.check_csrf()
-        if g.workspace["business_name"] is None and endpoint not in NO_SETUP:
+            if g.acting and not (endpoint or "").startswith("admin."):
+                admin.before_change()
+        if g.workspace["business_name"] is None and endpoint not in NO_SETUP \
+                and not (endpoint or "").startswith("admin."):
             return redirect(url_for("settings.setup"), 303)
         return None
 
     @app.after_request
     def finish(response):
+        endpoint = request.endpoint or ""
+        if g.get("acting") and request.method == "POST" and not endpoint.startswith("admin."):
+            admin.after_change(response)
         headers = response.headers
-        headers["Content-Security-Policy"] = CSP
+        if g.get("google_login"):
+            headers["Content-Security-Policy"] = CSP_GOOGLE
+            headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        elif endpoint == "helper.page":
+            headers["Content-Security-Policy"] = CSP_HELPER
+            headers["Referrer-Policy"] = "same-origin"
+            headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+        else:
+            headers["Content-Security-Policy"] = CSP
+            headers["Referrer-Policy"] = "same-origin"
+            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         headers["X-Content-Type-Options"] = "nosniff"
-        headers["Referrer-Policy"] = "same-origin"
-        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         if cfg["HTTPS"]:
             headers["Strict-Transport-Security"] = "max-age=31536000"
         if request.endpoint != "static":
@@ -139,6 +187,10 @@ def create_app(config=None):
             headers["X-Robots-Tag"] = "noindex, nofollow"
         if g.get("new_anon"):
             auth.set_cookie(response, auth.ANON_COOKIE, g.new_anon)
+        if g.get("new_nonce"):
+            auth.set_cookie(response, auth.NONCE_COOKIE, g.new_nonce, max_age=auth.NONCE_LIFE)
+        elif g.get("drop_nonce"):
+            auth.drop_cookie(response, auth.NONCE_COOKIE)
         workspace = g.store.workspace_id if "store" in g else None
         request_log.info(json.dumps({
             "time": clock.now(), "ip": request.remote_addr, "workspace": workspace,

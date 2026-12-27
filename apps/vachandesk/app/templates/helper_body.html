@@ -1,0 +1,200 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='helper.css') }}">
+<section
+  class="helper"
+  id="helper-app"
+  data-csrf="{{ csrf_token() }}"
+  data-agree-url="{{ url_for('helper.agree') }}"
+  data-say-url="{{ url_for('helper.say') }}"
+  data-confirm-url="{{ url_for('helper.confirm') }}"
+  data-speak-url="{{ url_for('helper.speak') }}"
+  data-clear-url="{{ url_for('helper.clear') }}"
+  data-live-start-url="{{ url_for('helper.live_start') }}"
+  data-live-act-url="{{ url_for('helper.live_act') }}"
+  data-live-end-url="{{ url_for('helper.live_end') }}"
+  data-mic-url="{{ url_for('static', filename='helper-mic.js') }}"
+  data-agreed="{{ '1' if agreed else '0' }}"
+  data-off="{{ '1' if off else '0' }}"
+  data-acting="{{ '1' if acting else '0' }}"
+  data-photo="{{ '1' if photo_allowed else '0' }}"
+  data-voice-left="{{ voice_left }}"
+  data-t-you="{{ t('helper.you') }}"
+  data-t-assistant="{{ t('helper.assistant') }}"
+  data-t-done="{{ t('helper.done_label') }}"
+  data-t-error="{{ t('helper.error_label') }}"
+  data-t-listen="{{ t('helper.listen') }}"
+  data-t-speaking-reply="{{ t('helper.speaking_reply') }}"
+  data-t-empty="{{ t('helper.empty') }}"
+  data-t-voice-left="{{ t('helper.voice_left', seconds='{seconds}') }}"
+  data-t-voice-none="{{ t('helper.voice_none') }}"
+  data-t-photo-selected="{{ t('helper.photo_selected', name='{name}') }}"
+  data-t-card-title="{{ t('helper.card.title') }}"
+  data-t-card-yes="{{ t('helper.card.yes') }}"
+  data-t-card-no="{{ t('helper.card.no') }}"
+  data-t-card-was="{{ t('helper.card.was') }}"
+  data-t-card-now="{{ t('helper.card.now') }}"
+  data-t-card-empty="{{ t('helper.card.empty') }}"
+  data-t-card-gone="{{ t('helper.card.gone') }}"
+  data-t-live-asking-mic="{{ t('helper.live.asking_mic') }}"
+  data-t-live-connecting="{{ t('helper.live.connecting') }}"
+  data-t-live-listening="{{ t('helper.live.listening') }}"
+  data-t-live-speaking="{{ t('helper.live.speaking') }}"
+  data-t-live-mic-refused="{{ t('helper.live.mic_refused') }}"
+  data-t-live-lost="{{ t('helper.live.lost') }}"
+  data-t-live-time-up="{{ t('helper.live.time_up') }}"
+  data-t-live-stopped="{{ t('helper.live.stopped') }}"
+  data-t-live-seconds-left="{{ t('helper.live.seconds_left', seconds='{seconds}') }}"
+  data-t-live-you-said="{{ t('helper.live.you_said') }}"
+  data-t-live-it-said="{{ t('helper.live.it_said') }}"
+  data-t-err-network="{{ t('helper.err.network') }}"
+>
+  <header class="helper-head">
+    <div>
+      <h1>{{ t('helper.title') }}</h1>
+      <p class="quiet">{{ t('helper.subtitle') }}</p>
+    </div>
+    {% if not off and agreed %}
+    <div class="helper-meta">
+      <span class="helper-left" id="helper-left">
+        {% if voice_left > 0 %}{{ t('helper.voice_left', seconds=voice_left) }}{% else %}{{ t('helper.voice_none') }}{% endif %}
+      </span>
+      <button type="button" class="btn btn--small" id="helper-clear">{{ t('helper.clear') }}</button>
+    </div>
+    {% endif %}
+  </header>
+
+  <noscript>
+    <div class="banner banner--error" role="alert">
+      <p>{{ t('helper.noscript') }}</p>
+    </div>
+  </noscript>
+
+  {% if off %}
+  <div class="banner" role="status">
+    <p>{{ t('helper.off') }}</p>
+  </div>
+  {% elif not agreed %}
+  <div class="helper-notice" id="helper-notice">
+    <h2>{{ t('helper.notice.title') }}</h2>
+    <p>{{ t('helper.notice.body') }}</p>
+    <button type="button" class="btn btn--primary" id="helper-agree" {% if acting %}disabled{% endif %}>{{ t('helper.notice.agree') }}</button>
+    <p class="field-error" id="helper-notice-error" role="alert" hidden></p>
+  </div>
+  {% else %}
+  <div class="helper-log" id="helper-log" role="log" aria-live="polite" aria-relevant="additions">
+    {% if not items %}
+    <p class="quiet helper-empty" id="helper-empty">{{ t('helper.empty') }}</p>
+    {% endif %}
+    {% for item in items %}
+      {% if item.kind == 'you' %}
+      <article class="helper-msg helper-msg--you">
+        <span class="who">{{ t('helper.you') }}</span>
+        <p class="pre">{{ item.text }}</p>
+      </article>
+      {% elif item.kind == 'text' %}
+      <article class="helper-msg helper-msg--assistant">
+        <span class="who">{{ t('helper.assistant') }}</span>
+        <p class="pre">{{ item.text }}</p>
+        {% if item.n is defined %}
+        <button type="button" class="btn btn--small helper-speak" data-speak="{{ item.n }}">{{ t('helper.listen') }}</button>
+        {% endif %}
+      </article>
+      {% elif item.kind == 'done' %}
+      <div class="helper-msg helper-msg--done" role="status">
+        <span class="who">{{ t('helper.done_label') }}</span>
+        <p>{{ item.text }}</p>
+      </div>
+      {% elif item.kind == 'error' %}
+      <div class="helper-msg helper-msg--error" role="alert">
+        <span class="who">{{ t('helper.error_label') }}</span>
+        <p>{{ item.text }}</p>
+      </div>
+      {% elif item.kind == 'card' %}
+      <section class="helper-card" data-card-id="{{ item.id }}" data-state="{{ item.state }}">
+        <h2>{{ item.title or t('helper.card.title') }}</h2>
+        {% if item.target %}
+        <p class="helper-target">{{ item.target }}</p>
+        {% endif %}
+        {% if item.fields %}
+        <dl class="helper-changes">
+          {% for label, old, new, changed in item.fields %}
+          <div class="helper-change">
+            <dt>{{ label }}</dt>
+            <dd>
+              {% if changed %}
+              <span class="helper-old">{{ t('helper.card.was') }}: {{ old or t('helper.card.empty') }}</span>
+              <span class="helper-new">{{ t('helper.card.now') }}: {{ new or t('helper.card.empty') }}</span>
+              {% else %}
+              <span class="helper-same">{{ new or t('helper.card.empty') }}</span>
+              {% endif %}
+            </dd>
+          </div>
+          {% endfor %}
+        </dl>
+        {% elif item.changes %}
+        <dl class="helper-changes">
+          {% for label, old, new in item.changes %}
+          <div class="helper-change">
+            <dt>{{ label }}</dt>
+            <dd>
+              <span class="helper-old">{{ t('helper.card.was') }}: {{ old or t('helper.card.empty') }}</span>
+              <span class="helper-new">{{ t('helper.card.now') }}: {{ new or t('helper.card.empty') }}</span>
+            </dd>
+          </div>
+          {% endfor %}
+        </dl>
+        {% endif %}
+        {% if item.state == 'open' %}
+        <div class="helper-card-actions">
+          <button type="button" class="btn btn--primary" data-card-answer="yes" data-card-id="{{ item.id }}" {% if acting %}disabled{% endif %}>{{ item.button or t('helper.card.yes') }}</button>
+          <button type="button" class="btn" data-card-answer="no" data-card-id="{{ item.id }}" {% if acting %}disabled{% endif %}>{{ t('helper.card.no') }}</button>
+        </div>
+        {% else %}
+        <p class="quiet helper-card-state">
+          {% if item.state == 'done' %}{{ t('helper.card.saved', what=item.title) if item.title else t('helper.card.done') }}
+          {% elif item.state == 'no' %}{{ t('helper.card.cancelled') }}
+          {% elif item.state == 'changed' %}{{ t('helper.card.changed') }}
+          {% else %}{{ t('helper.card.gone') }}{% endif %}
+        </p>
+        {% endif %}
+      </section>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="helper-live-panel" id="helper-live-panel" hidden>
+    <div class="helper-live-bar">
+      <span class="helper-live-state" id="helper-live-state" role="status" aria-live="polite"></span>
+      <span class="helper-live-timer" id="helper-live-timer"></span>
+      <button type="button" class="btn btn--danger btn--small" id="helper-live-stop">{{ t('helper.stop') }}</button>
+    </div>
+    <div class="helper-live-transcript" id="helper-live-transcript"></div>
+  </div>
+
+  <form class="helper-form" id="helper-form" method="post" action="{{ url_for('helper.say') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="vh" for="helper-input">{{ t('helper.label.input') }}</label>
+    <textarea
+      id="helper-input"
+      name="text"
+      rows="2"
+      maxlength="2000"
+      placeholder="{{ t('helper.placeholder') }}"
+      {% if acting %}disabled{% endif %}
+    ></textarea>
+    <p class="quiet helper-photo-name" id="helper-photo-name" hidden></p>
+    <div class="helper-controls">
+      {% if photo_allowed %}
+      <label class="btn btn--small helper-file-btn" for="helper-photo">
+        <span>{{ t('helper.photo') }}</span>
+        <input id="helper-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="vh" {% if acting %}disabled{% endif %}>
+      </label>
+      <button type="button" class="btn btn--small" id="helper-photo-clear" hidden>{{ t('helper.photo_clear') }}</button>
+      {% endif %}
+      <button type="button" class="btn btn--small" id="helper-talk" {% if acting or voice_left <= 0 %}disabled{% endif %}>{{ t('helper.talk') }}</button>
+      <button type="submit" class="btn btn--primary" id="helper-send" {% if acting %}disabled{% endif %}>{{ t('helper.send') }}</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+<script src="{{ url_for('static', filename='helper.js') }}" defer></script>
+<script src="{{ url_for('static', filename='helper-live.js') }}" defer></script>

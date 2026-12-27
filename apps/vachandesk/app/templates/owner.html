@@ -8,9 +8,13 @@
   <nav class="menu" aria-label="{{ t('nav.label') }}">
     <a href="{{ url_for('home.index') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ m.icon('house') }}<span>{{ t('nav.home') }}</span></a>
     <a href="{{ url_for('clients.index') }}"{% if here in ('clients', 'projects') %} aria-current="page"{% endif %}>{{ m.icon('users') }}<span>{{ t('nav.clients') }}</span></a>
+    <a href="{{ url_for('helper.page') }}"{% if here == 'helper' %} aria-current="page"{% endif %}>{{ m.icon('message-circle') }}<span>{{ t('helper.nav') }}</span></a>
     <a href="{{ url_for('settings.index') }}"{% if here == 'settings' %} aria-current="page"{% endif %}>{{ m.icon('settings') }}<span>{{ t('nav.settings') }}</span></a>
+    {% if is_admin() %}
+    <a href="{{ url_for('admin.index') }}"{% if here == 'admin' %} aria-current="page"{% endif %}>{{ m.icon('lock') }}<span>{{ t('admin.nav') }}</span></a>
+    {% endif %}
     {% if request.endpoint not in ('extras.new', 'extras.noted', 'extras.edit', 'clients.new', 'clients.edit',
-                                   'clients.project_new', 'projects.edit', 'settings.password', 'settings.delete') %}
+                                   'clients.project_new', 'projects.edit', 'settings.delete') %}
     {# On the send screen and the statement it would sit over the page's own action. #}
     <a class="new-extra{% if request.endpoint in ('extras.share', 'projects.statement') %} new-extra--wide{% endif %}" href="{% block new_extra %}{{ url_for('extras.new') }}{% endblock %}">{{ m.icon('plus') }}<span>{{ t('nav.new_extra') }}</span></a>
     {% endif %}

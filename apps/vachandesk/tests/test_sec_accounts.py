@@ -1,13 +1,6 @@
-"""Kara M3 and M6: password races and lock-out. Each race is forced, not hoped for."""
-import re
-import threading
-
-from werkzeug.security import check_password_hash as real_check
-
-from app import auth
-from conftest import Owner, csrf_in
-
-OLD, NEW = "correct horse", "brand new pass"
+"""Account security with Google sign-in: sessions, address limits, identity and deletion."""
+from app import auth, db
+from conftest import Owner, csrf_in, make_id_token, nonce_in
 
 
 def browser(app, ip=None):
@@ -17,138 +10,137 @@ def browser(app, ip=None):
     return web
 
 
-def anon(web, path):
-    return csrf_in(web.get(path).get_data(as_text=True))
-
-
-def login(app, password=OLD, web=None, ip=None, name="kite"):
+def google_login(app, sub="sub-kite", email=None, name="Owner", credential=None, web=None, ip=None):
     web = web or browser(app, ip)
-    return web, web.post("/login", data={"csrf": anon(web, "/login"), "login_name": name,
-                                         "password": password})
+    html = web.get("/login").get_data(as_text=True)
+    csrf, nonce = csrf_in(html), nonce_in(html)
+    if credential is None:
+        credential = make_id_token(
+            sub=sub,
+            email=email or f"{sub}@example.com",
+            name=name,
+            nonce=nonce,
+        )
+    response = web.post("/login", data={"csrf": csrf, "nonce": nonce, "credential": credential})
+    return web, response
 
 
-def recover(app, code, password=NEW, ip=None):
-    web = browser(app, ip)
-    return web, web.post("/recover", data={"csrf": anon(web, "/recover"), "login_name": "kite",
-                                           "code": code, "password": password})
+def fill_login_limit(app, ip):
+    for _ in range(60):
+        _web, response = google_login(app, credential="bad", ip=ip)
+        assert response.status_code == 400
+    assert google_login(app, credential="bad", ip=ip)[1].status_code == 429
 
 
-def signed_in(web):
-    return web.get("/settings").status_code == 200
+def test_sessions_ended_elsewhere_stop_working_immediately(app, owner):
+    second, resp = google_login(app, sub=owner.sub, email=owner.email, name=owner.name)
+    assert resp.status_code == 303
+    assert owner.get("/settings").status_code == 200
+    assert second.get("/settings").status_code == 200
 
+    with app.app_context():
+        auth.end_all(owner.id, database=db.mongo(app.config))
 
-def interleave(monkeypatch, action):
-    """Run `action` once, in another thread, just after a password has been checked and before
-    the request that checked it carries on."""
-    ran = []
-
-    def check(stored, password):
-        result = real_check(stored, password)
-        if not ran:
-            ran.append(1)
-            thread = threading.Thread(target=action)
-            thread.start()
-            thread.join(20)
-        return result
-
-    monkeypatch.setattr(auth, "check_password_hash", check)
-
-
-def test_sign_in_with_the_old_password_loses_to_a_recovery(app, owner, monkeypatch):
-    interleave(monkeypatch, lambda: recover(app, owner.recovery))
-    web, response = login(app)
-    assert response.status_code == 400 and not signed_in(web)
-    assert login(app, NEW)[1].status_code == 303
-
-
-def test_sign_in_with_the_old_password_loses_to_a_password_change(app, owner, monkeypatch):
-    interleave(monkeypatch, lambda: owner.post("/settings/password",
-                                               {"current": OLD, "password": NEW}))
-    web, response = login(app)
-    assert response.status_code == 400 and not signed_in(web)
-
-
-def test_a_password_change_in_flight_cannot_undo_a_recovery(app, owner, monkeypatch):
-    thief = login(app)[0]
-    token = anon(thief, "/setup")
-    interleave(monkeypatch, lambda: recover(app, owner.recovery))
-    response = thief.post("/settings/password",
-                          data={"csrf": token, "current": OLD, "password": "thief pass 1"})
-    assert response.status_code == 400
-    assert login(app, NEW)[1].status_code == 303
-    assert login(app, "thief pass 1")[1].status_code == 400
-
-
-def test_a_new_recovery_code_in_flight_cannot_undo_a_recovery(app, owner, monkeypatch):
-    thief = login(app)[0]
-    token = anon(thief, "/setup")
-    fresh = []
-    interleave(monkeypatch, lambda: fresh.append(recover(app, owner.recovery)[1]))
-    response = thief.post("/settings/recovery-code", data={"csrf": token, "password": OLD})
-    assert response.status_code == 400 and 'id="recovery-code"' not in response.get_data(as_text=True)
-    mine = re.search(r'id="recovery-code">([^<]+)<', fresh[0].get_data(as_text=True)).group(1)
-    assert recover(app, mine, "another pass")[1].status_code == 200
-
-
-def test_reset_owner_stops_the_old_password_and_code(app, owner):
-    result = app.test_cli_runner().invoke(args=["reset-owner", "kite"])
-    code = result.output.split(": ")[1].strip()
-    assert login(app)[1].status_code == 400
-    assert recover(app, owner.recovery)[1].status_code == 400
     assert owner.get("/settings").status_code == 303
-    assert recover(app, code)[1].status_code == 200
-    assert login(app, NEW)[1].status_code == 303
+    assert second.get("/settings").status_code == 303
 
 
-def lock_name(app):
-    for n in range(50):
-        assert login(app, "wrong wrong", ip=f"10.0.{n}.1")[1].status_code == 400
-    assert login(app, ip="10.9.9.9")[1].status_code == 429
+def test_blocking_ends_every_session_and_refuses_new_sign_in(app, owner):
+    assert owner.get("/settings").status_code == 200
+    with app.app_context():
+        auth.set_blocked(owner.email, True)
+    assert owner.get("/settings").status_code == 303
+    _web, refused = google_login(app, sub=owner.sub, email=owner.email, name=owner.name)
+    assert refused.status_code == 403
+
+    with app.app_context():
+        auth.set_blocked(owner.email, False)
+    web, ok = google_login(app, sub=owner.sub, email=owner.email, name=owner.name)
+    assert ok.status_code == 303 and web.get("/settings").status_code == 200
 
 
-def test_refused_tries_do_not_count_against_the_name(app, owner):
-    codes = [login(app, "wrong wrong", ip="10.1.1.1")[1].status_code for _ in range(60)]
-    assert codes.count(429) == 52
-    assert owner.one("SELECT COUNT(*) FROM attempts") == 3 * 8 + 1  # the one is the sign-up
-    assert login(app, ip="10.2.2.2")[1].status_code == 303
+def test_taken_identity_cannot_create_a_second_workspace(app, owner):
+    assert db.create_workspace(
+        {"google_sub": owner.sub, "email": "other@example.com", "owner_name": "Other", "created_at": 1},
+        database=db.mongo(app.config),
+    ) is None
+    _web, response = google_login(app, sub=owner.sub, email=owner.email, name=owner.name)
+    assert response.status_code == 303
+    assert owner.one("SELECT COUNT(*) FROM workspaces") == 1
+    assert db.by_sub(owner.sub, database=db.mongo(app.config))["id"] == owner.id
 
 
-def test_a_device_that_signed_in_before_keeps_its_own_allowance(app, owner):
-    mine = login(app, ip="10.5.5.5")[0]
-    mine.post("/logout", data={"csrf": anon(mine, "/setup")})
-    lock_name(app)
-    assert login(app, web=mine)[1].status_code == 303
-    mine.post("/logout", data={"csrf": anon(mine, "/setup")})
-    codes = [login(app, "wrong wrong", web=mine)[1].status_code for _ in range(9)]
-    assert codes == [400] * 8 + [429]
+def test_delete_refuses_someone_elses_google_token(app, owner):
+    other = Owner(app, login="other", business="Other Works")
+    nonce, _own_cred = owner.fresh_google()
+    theirs = make_id_token(sub=other.sub, email=other.email, name=other.name, nonce=nonce)
+    response = owner.post("/settings/delete", {
+        "business_name": owner.business,
+        "nonce": nonce,
+        "credential": theirs,
+    })
+    assert response.status_code == 400
+    assert owner.one("SELECT COUNT(*) FROM workspaces WHERE id=?", owner.id) == 1
+    assert owner.get("/settings").status_code == 200
 
 
-def test_a_device_allowance_is_for_one_business_and_ends_with_recovery(app, owner):
-    other = Owner(app, "other", "Other")
-    lock_name(app)
-    assert login(app, web=other.web)[1].status_code == 429  # its cookie is for "other"
-    recover(app, owner.recovery, ip="10.7.7.7")
-    assert login(app, NEW, web=owner.web)[1].status_code == 429
+def test_delete_refuses_a_reused_or_foreign_nonce_token(app, owner):
+    nonce, cred = owner.fresh_google()
+    # Wrong business name still burns the nonce so the same Google token cannot be replayed.
+    first = owner.post("/settings/delete", {
+        "business_name": "wrong name",
+        "nonce": nonce,
+        "credential": cred,
+    })
+    assert first.status_code == 400
+    replayed = owner.post("/settings/delete", {
+        "business_name": owner.business,
+        "nonce": nonce,
+        "credential": cred,
+    })
+    assert replayed.status_code == 400
+    assert owner.one("SELECT COUNT(*) FROM workspaces WHERE id=?", owner.id) == 1
 
-
-def test_recovery_has_its_own_limit(app, owner):
-    lock_name(app)
-    assert recover(app, owner.recovery, ip="10.8.8.8")[1].status_code == 200
-
-
-def test_recovery_guesses_are_still_limited(app, owner):
-    codes = [recover(app, "x", ip="10.3.3.3")[1].status_code for _ in range(9)]
-    assert codes == [400] * 8 + [429]
+    # A nonce and token minted for another browser session cannot confirm this owner's delete.
+    other = Owner(app, login="other", business="Other Works")
+    foreign_nonce, _ = other.fresh_google()
+    forged = make_id_token(sub=owner.sub, email=owner.email, name=owner.name, nonce=foreign_nonce)
+    cross = owner.post("/settings/delete", {
+        "business_name": owner.business,
+        "nonce": foreign_nonce,
+        "credential": forged,
+    })
+    assert cross.status_code == 400
+    assert owner.one("SELECT COUNT(*) FROM workspaces WHERE id=?", owner.id) == 1
 
 
 def test_signed_in_confirmations_ignore_failures_from_elsewhere(app, owner):
-    lock_name(app)
-    response = owner.post("/settings/recovery-code", {"password": OLD})
-    assert response.status_code == 200
+    fill_login_limit(app, ip="10.1.1.1")
+    nonce, cred = owner.fresh_google()
+    response = owner.post("/settings/delete", {
+        "business_name": owner.business,
+        "nonce": nonce,
+        "credential": cred,
+    })
+    assert response.status_code == 303 and response.location == "/goodbye"
 
 
 def test_ipv6_is_limited_by_its_64(app, owner):
-    codes = [login(app, "wrong wrong", ip=f"2001:db8:0:1::{n:x}")[1].status_code
-             for n in range(1, 10)]
-    assert codes == [400] * 8 + [429]
-    assert login(app, "wrong wrong", ip="2001:db8:0:2::1")[1].status_code == 400
+    codes = [google_login(app, credential="bad", ip=f"2001:db8:0:1::{n:x}")[1].status_code
+             for n in range(1, 62)]
+    assert codes == [400] * 60 + [429]
+    assert google_login(app, credential="bad", ip="2001:db8:0:2::1")[1].status_code == 400
+
+
+def test_blocking_matches_google_sub_even_when_email_differs(app, owner):
+    assert owner.get("/settings").status_code == 200
+    mdb = db.mongo(app.config)
+    mdb["blocked"].insert_one({"_id": "old-address@example.com", "sub": owner.sub, "at": 1})
+
+    with app.app_context():
+        assert auth._is_blocked("different@example.com", sub=owner.sub, database=mdb) is True
+        assert auth._is_blocked("different@example.com", sub="sub-other", database=mdb) is False
+
+    assert owner.get("/settings").status_code == 303
+    _web, refused = google_login(app, sub=owner.sub, email="new-address@example.com", name=owner.name)
+    assert refused.status_code == 403

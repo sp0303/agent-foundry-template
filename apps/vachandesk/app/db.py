@@ -180,7 +180,7 @@ def _dump(conn, workspace_id, rev, schema_version, tables=None):
         "_id": workspace_id,
         "rev": rev,
         "schema": schema_version,
-        "login_name": ws_rows[0]["login_name"],
+        "google_sub": ws_rows[0]["google_sub"],
         "tables": dumped,
         "seq": seq,
     }
@@ -314,7 +314,6 @@ def _save_or_delete(database, mem, token, old_rev):
     ws_row = conn.execute("SELECT id FROM workspaces WHERE id=?", (wid,)).fetchone()
     if ws_row is None:
         database["sessions"].delete_many({"workspace_id": wid})
-        database["devices"].delete_many({"workspace_id": wid})
         result = database["workspaces"].delete_one(
             {"_id": wid, "rev": old_rev, "lease.token": token}
         )
@@ -430,9 +429,9 @@ def _next_workspace_id(database):
 
 
 def create_workspace(values, database=None):
-    """Create a workspace document. Returns its id, or None if login_name is taken."""
+    """Create a workspace document. Returns its id, or None if google_sub exists."""
     database = database if database is not None else mongo()
-    if database["workspaces"].find_one({"login_name": values["login_name"]}, {"_id": 1}):
+    if database["workspaces"].find_one({"google_sub": values["google_sub"]}, {"_id": 1}):
         return None
     wid = _next_workspace_id(database)
     blob, triggers, tables = _template()
@@ -464,11 +463,11 @@ def create_workspace(values, database=None):
     return wid
 
 
-def by_login(login_name, database=None):
-    """Return {id, password_hash, recovery_hash} for login_name, or None."""
+def by_sub(google_sub, database=None):
+    """Return {id, google_sub, email, owner_name, channel} for google_sub, or None."""
     database = database if database is not None else mongo()
     doc = database["workspaces"].find_one(
-        {"login_name": login_name},
+        {"google_sub": google_sub},
         {"_id": 1, "tables.workspaces": 1},
     )
     if not doc:
@@ -479,8 +478,10 @@ def by_login(login_name, database=None):
     ws = rows[0]
     return {
         "id": ws["id"],
-        "password_hash": ws["password_hash"],
-        "recovery_hash": ws["recovery_hash"],
+        "google_sub": ws["google_sub"],
+        "email": ws.get("email"),
+        "owner_name": ws.get("owner_name"),
+        "channel": ws.get("channel"),
     }
 
 
@@ -524,12 +525,27 @@ def healthy():
         return False
 
 
+def _drop_old_login_index(database):
+    indexes = database["workspaces"].index_information()
+    for name, info in indexes.items():
+        keys = info.get("key") or []
+        if keys == [("login_name", 1)]:
+            database["workspaces"].drop_index(name)
+
+
 def ensure_indexes(database):
-    database["workspaces"].create_index("login_name", unique=True)
+    _drop_old_login_index(database)
+    database["workspaces"].create_index("google_sub", unique=True)
     database["workspaces"].create_index("tables.items.link_hash")
     database["workspaces"].create_index("tables.fresh_links.link_hash")
     database["sessions"].create_index("workspace_id")
-    database["devices"].create_index("workspace_id")
+    database["sessions"].create_index("email")
+    database["used_nonces"].create_index("at", expireAfterSeconds=3600)
+    database["blocked"].create_index("sub", sparse=True)
+    database["chats"].create_index("updated_at")
+    database["helper_cards"].create_index("created_at")
+    database["helper_photos"].create_index("created_at")
+    database["ai_grants"].create_index("started_at")
 
 
 def _upgrade_doc(doc, target_version):
@@ -538,12 +554,39 @@ def _upgrade_doc(doc, target_version):
         raise RuntimeError(f"workspace {doc.get('_id')} has invalid schema version {old_ver}")
     blob, triggers, tables = _build_template(max_version=old_ver)
     pending = [(n, f) for n, f in migrations() if old_ver < n <= target_version]
+    prepared = doc
+    saved_ws_extra = []
+    if old_ver < 4:
+        ws_cols = set(tables.get("workspaces") or [])
+        orig_ws = (doc.get("tables") or {}).get("workspaces") or []
+        if "login_name" in ws_cols and any("login_name" not in r for r in orig_ws):
+            new_ws = []
+            for row in orig_ws:
+                copy_row = dict(row)
+                extra = {}
+                if "login_name" not in copy_row and "google_sub" in copy_row:
+                    copy_row["login_name"] = copy_row["google_sub"]
+                for col in ("password_hash", "recovery_hash"):
+                    if col in ws_cols and col not in copy_row:
+                        copy_row[col] = ""
+                for col in ("email", "owner_name"):
+                    if col not in ws_cols and col in copy_row:
+                        extra[col] = copy_row[col]
+                saved_ws_extra.append((copy_row.get("id"), extra))
+                new_ws.append(copy_row)
+            prepared = {**doc, "tables": {**(doc.get("tables") or {}), "workspaces": new_ws}}
     conn = sqlite3.connect(":memory:", isolation_level=None)
     try:
         conn.row_factory = sqlite3.Row
-        _fill_conn(conn, doc, blob, triggers, tables)
+        _fill_conn(conn, prepared, blob, triggers, tables)
         for _num, file in pending:
             conn.executescript(file.read_text(encoding="utf-8"))
+        if saved_ws_extra:
+            after_cols = set(_table_columns(conn).get("workspaces") or [])
+            for wid, extra in saved_ws_extra:
+                for col, val in extra.items():
+                    if col in after_cols:
+                        conn.execute(f'UPDATE workspaces SET "{col}"=? WHERE id=?', (val, wid))
         return _dump(conn, doc["_id"], doc["rev"] + 1, target_version)
     finally:
         conn.close()
@@ -559,7 +602,7 @@ def migrate(cfg):
     newer = database["workspaces"].find_one({"schema": {"$gt": latest}}, {"_id": 1})
     if newer is not None:
         raise SystemExit("database is newer than this version of the app")
-    ensure_indexes(database)
+    _drop_old_login_index(database)
     database["meta"].update_one(
         {"_id": "workspace_id"},
         {"$setOnInsert": {"value": 0}},
@@ -591,6 +634,7 @@ def migrate(cfg):
                 )
                 if result.matched_count != 1:
                     raise Busy(f"workspace {wid} changed during migration")
+    ensure_indexes(database)
     database["meta"].replace_one(
         {"_id": "schema"},
         {"_id": "schema", "version": latest},

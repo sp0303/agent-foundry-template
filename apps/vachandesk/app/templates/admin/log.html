@@ -1,0 +1,96 @@
+{% extends "owner.html" %}
+{% block width %}page{% endblock %}
+{% block title %}{{ t('admin.log_title') }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  {{ m.back(url_for('admin.index'), t('admin.back_index')) }}
+
+  <div class="admin-head">
+    <h1>{{ t('admin.log_title') }}</h1>
+  </div>
+
+  <form class="admin-search" method="get" action="{{ url_for('admin.log') }}">
+    <div class="field">
+      <label for="f-owner">{{ t('admin.log_filter_label') }}</label>
+      <input id="f-owner" name="owner" type="text" inputmode="numeric" value="{{ filter_owner }}">
+    </div>
+    <div class="admin-search-actions">
+      <button class="btn btn--primary">{{ t('admin.log_filter_button') }}</button>
+      {% if filter_owner %}
+      <a class="btn" href="{{ url_for('admin.log') }}">{{ t('admin.log_filter_clear') }}</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if entries %}
+  <ul class="rows">
+    {% for entry in entries %}
+    <li class="row">
+      <div class="row-title">
+        {% if entry.owner_id is not none %}
+        <a href="{{ url_for('admin.owner', owner_id=entry.owner_id) }}">{{ t('admin.owner_id', id=entry.owner_id) }}</a>
+        {% else %}
+        {{ t('admin.none') }}
+        {% endif %}
+        · {{ entry.route }}
+      </div>
+      <div class="quiet">
+        {{ moment(entry.at) if entry.at else t('admin.never') }}
+        · {{ entry.email or t('admin.no_email') }}
+      </div>
+      <div>
+        {% if entry.status == 'started' %}
+        <span class="admin-badge admin-badge--warn">{{ t('admin.log_status_started') }}</span>
+        {% else %}
+        <span class="admin-badge admin-badge--active">{{ t('admin.log_status_done') }}</span>
+        {% endif %}
+      </div>
+      {% if entry.changes %}
+      <details class="more">
+        <summary>{{ t('admin.log_show_change') if entry.changes|length == 1 else t('admin.log_show_changes', count=entry.changes|length) }}{{ m.icon('chevron-down', 'turn') }}</summary>
+        <div class="admin-diff">
+          {% for ch in entry.changes %}
+          <div class="admin-diff-item">
+            {% if entry.scrubbed or ('before' not in ch and 'after' not in ch) %}
+            <div class="row-title">
+              {{ ch.table }}
+              <span class="quiet">({{ t('admin.log_row_scrubbed') }})</span>
+            </div>
+            {% else %}
+            <div class="row-title">
+              {{ ch.table }} #{{ ch.id }}
+              {% if ch.before is none %}
+              <span class="quiet">({{ t('admin.log_row_added') }})</span>
+              {% elif ch.after is none %}
+              <span class="quiet">({{ t('admin.log_row_removed') }})</span>
+              {% else %}
+              <span class="quiet">({{ t('admin.log_row_changed') }})</span>
+              {% endif %}
+            </div>
+            <div class="admin-diff-cols">
+              <div>
+                <div class="admin-diff-label">{{ t('admin.log_before') }}</div>
+                <pre>{{ ch.before|tojson(indent=2) if ch.before is not none else t('admin.none') }}</pre>
+              </div>
+              <div>
+                <div class="admin-diff-label">{{ t('admin.log_after') }}</div>
+                <pre>{{ ch.after|tojson(indent=2) if ch.after is not none else t('admin.none') }}</pre>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </details>
+      {% else %}
+      <p class="quiet">{{ t('admin.log_no_diff') }}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">{{ t('admin.log_empty') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

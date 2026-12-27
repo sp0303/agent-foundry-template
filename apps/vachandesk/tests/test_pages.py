@@ -12,12 +12,12 @@ from flask import url_for
 from app import messages
 from app.auth import ANON_COOKIE
 from app.projects import timeline
-from conftest import Owner, approve_extra, csrf_in, text_of, visit
+from conftest import Owner, approve_extra, csrf_in, make_id_token, nonce_in, text_of, visit
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
 PUBLIC = {"/healthz", "/static/<path:filename>", "/welcome", "/privacy", "/signup", "/login",
-          "/recover", "/goodbye", "/c/<token>", "/c/<token>/approve", "/c/<token>/decline",
+          "/goodbye", "/c/<token>", "/c/<token>/approve", "/c/<token>/decline",
           "/c/<token>/question"}
 
 
@@ -35,7 +35,10 @@ def test_login_redirect_for_every_private_route(app):
         for method in rule.methods - {"HEAD", "OPTIONS"}:
             response = web.open(path, method=method)
             sent_to_login = response.status_code == 303 and "/login" in response.location
-            if rule.rule in PUBLIC:
+            if rule.rule == "/signup":
+                assert response.status_code == 303 and response.location == "/login", (
+                    rule.rule, response.status_code, response.location)
+            elif rule.rule in PUBLIC:
                 assert not sent_to_login, rule.rule
             elif path == "/" and method == "GET":
                 assert response.location == "/welcome"
@@ -77,8 +80,8 @@ def pages_of(owner):
                  f"/projects/{project}/statement", "/extras/new", "/extras/noted/new",
                  f"/items/{done}", f"/items/{waiting}", f"/items/{draft}", f"/items/{note}",
                  f"/items/{draft}/edit", f"/items/{waiting}/share", "/settings",
-                 "/settings/password", "/settings/delete", "/privacy"]
-    public = ["/welcome", "/signup", "/login", "/recover", "/goodbye", "/privacy",
+                 "/settings/delete", "/privacy"]
+    public = ["/welcome", "/login", "/goodbye", "/privacy",
               owner.link(waiting), owner.link(done), "/c/" + "a" * 26]
     return signed_in, public
 
@@ -91,7 +94,7 @@ def test_no_inline_script_or_style_anywhere(app, owner):
             assert "<style" not in html and not re.search(r"\sstyle\s*=", html), path
             assert not re.search(r"<[^>]*\son[a-z]+\s*=", html), path
             assert not re.search(r"<script(?![^>]*\ssrc=)", html), path
-            assert not re.search(r'(src|href)="https?://(?!wa\.me|localhost:8000)', html), path
+            assert not re.search(r'(src|href)="https?://(?!wa\.me|localhost:8000|accounts\.google\.com/gsi/client)', html), path
 
 
 def test_security_headers(owner, make_app):
@@ -284,20 +287,21 @@ def test_url_prefix(make_app, stripped):
     assert response.location == "/desk/login?next=/settings"
     assert "Path=/desk" in web.get(pre + "/login").headers["Set-Cookie"]
     web.delete_cookie("ws_anon", path="/desk")
-    html = web.get(pre + "/signup").get_data(as_text=True)
+    html = web.get(pre + "/login").get_data(as_text=True)
     assert "/desk/static/app.css" in html and 'href="/static' not in html
     assert web.get(pre + "/static/app.js").status_code == 200
     token = csrf_in(html)
+    nonce = nonce_in(html)
 
     def as_browser(name):
         """The browser asked for /desk/..., whatever the proxy passed on: send its cookie."""
         web.set_cookie(name, web.get_cookie(name, path="/desk").value, path="/")
 
     as_browser("ws_anon")
-    response = web.post(pre + "/signup", data={"csrf": token, "login_name": "kite",
-                                               "password": "correct horse"},
+    cred = make_id_token(sub="sub-kite", email="kite@example.com", nonce=nonce)
+    response = web.post(pre + "/login", data={"csrf": token, "nonce": nonce, "credential": cred},
                         base_url="http://localhost:8000")
-    assert response.status_code == 200
+    assert response.status_code == 303
     as_browser("ws_session")
     page = web.get(pre + "/setup").get_data(as_text=True)
     done = web.post(pre + "/setup", data={"csrf": csrf_in(page), "business_name": "K",
@@ -316,11 +320,12 @@ def test_url_prefix(make_app, stripped):
 def test_proxy_hops(make_app):
     app = make_app(PROXY_HOPS="1")
     web = app.test_client()
-    token = csrf_in(web.get("/login").get_data(as_text=True))
+    html = web.get("/login").get_data(as_text=True)
+    token = csrf_in(html)
     seen = []
     app.after_request_funcs.setdefault(None, []).append(
         lambda r: (seen.append(__import__("flask").request.remote_addr), r)[1])
-    web.post("/login", data={"csrf": token, "login_name": "x", "password": "y"},
+    web.post("/login", data={"csrf": token, "nonce": nonce_in(html), "credential": "bad"},
              headers={"X-Forwarded-For": "1.2.3.4, 5.6.7.8"})
     assert seen[-1] == "5.6.7.8"
 
@@ -390,7 +395,7 @@ def test_name_only_in_brand():
 
 
 def test_every_text_key_in_templates_exists():
-    from app.text.en import TEXT
+    from app.text import TEXT
     used = set()
     for file in list((APP / "templates").glob("*.html")) + list(APP.glob("*.py")):
         used |= set(re.findall(r"""\bt\(\s*['"]([a-z0-9_.]+)['"]\s*[,)]""", file.read_text()))

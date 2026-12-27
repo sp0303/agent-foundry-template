@@ -1,0 +1,83 @@
+{% extends "owner.html" %}
+{% block width %}page{% endblock %}
+{% block title %}{{ t('admin.title') }} · {{ app_name }}{% endblock %}
+{% block page %}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<div class="admin-page">
+  <div class="admin-head">
+    <h1>{{ t('admin.title') }}</h1>
+    <nav class="admin-nav" aria-label="{{ t('admin.title') }}">
+      <a href="{{ url_for('admin.ai') }}">{{ m.icon('clock') }}{{ t('admin.links_ai') }}</a>
+      <a href="{{ url_for('admin.log') }}">{{ m.icon('file-text') }}{{ t('admin.links_log') }}</a>
+    </nav>
+  </div>
+
+  <div class="facts">
+    <p><b>{{ owners_count }}</b><span>{{ t('admin.counts_owners') }}</span></p>
+    <p><b>{{ members_count }}</b><span>{{ t('admin.counts_members') }}</span></p>
+  </div>
+
+  <form class="admin-search" method="get" action="{{ url_for('admin.index') }}">
+    <div class="field">
+      <label for="f-q">{{ t('admin.search_label') }}</label>
+      <input id="f-q" name="q" type="search" value="{{ query }}" placeholder="{{ t('admin.search_placeholder') }}">
+    </div>
+    <div class="admin-search-actions">
+      <button class="btn btn--primary">{{ t('admin.search_button') }}</button>
+      {% if query %}
+      <a class="btn" href="{{ url_for('admin.index') }}">{{ t('admin.search_clear') }}</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <section class="admin-section" aria-labelledby="admin-people-head">
+    <h2 id="admin-people-head">{{ t('admin.col_person') }}</h2>
+    {% if people %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ t('admin.col_owner') }}</th>
+            <th>{{ t('admin.col_person') }}</th>
+            <th>{{ t('admin.col_created') }}</th>
+            <th>{{ t('admin.col_last_seen') }}</th>
+            <th class="num">{{ t('admin.col_calls') }}</th>
+            <th class="num">{{ t('admin.col_cost') }}</th>
+            <th>{{ t('admin.col_status') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in people %}
+          <tr>
+            <td data-th="{{ t('admin.col_owner') }}">
+              <a href="{{ url_for('admin.owner', owner_id=p.id) }}">{{ p.display_name }} (#{{ p.id }})</a>
+            </td>
+            <td data-th="{{ t('admin.col_person') }}">
+              <div>{{ p.email or t('admin.no_email') }}</div>
+              {% if p.owner_name %}<div class="quiet">{{ p.owner_name }}</div>{% endif %}
+            </td>
+            <td data-th="{{ t('admin.col_created') }}">{{ day_of(p.created_at) if p.created_at else t('admin.never') }}</td>
+            <td data-th="{{ t('admin.col_last_seen') }}">{{ moment(p.last_seen_at) if p.last_seen_at else t('admin.never') }}</td>
+            <td class="num" data-th="{{ t('admin.col_calls') }}">{{ p.calls }}</td>
+            <td class="num" data-th="{{ t('admin.col_cost') }}">
+              <div>{{ fmt_usd(p.micro_usd) }} / {{ fmt_inr(p.micro_usd, rate) }}</div>
+              {% if p.unknown_cost %}<div class="quiet">{{ t('admin.col_unknown') }}: {{ p.unknown_cost }}</div>{% endif %}
+            </td>
+            <td data-th="{{ t('admin.col_status') }}">
+              {% if p.blocked %}
+              <span class="admin-badge admin-badge--blocked">{{ t('admin.blocked') }}</span>
+              {% else %}
+              <span class="admin-badge admin-badge--active">{{ t('admin.active') }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">{{ t('admin.no_people') }}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
