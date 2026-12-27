@@ -211,3 +211,53 @@ def test_keep_doses_wraps_only_doses_and_escapes():
     assert out == ('&lt;b&gt; <span class="nowrap">0-1-0</span> to <span class="nowrap">0-1-1</span> on '
                    '<span class="nowrap">2026-12-26</span>')
     assert keep_doses("1½ tablets, 500 mg, 5-10 days") == "1½ tablets, 500 mg, 5-10 days"
+    assert keep_doses("½-0-½-0 and 1½-0-1") == (
+        '<span class="nowrap">½-0-½-0</span> and <span class="nowrap">1½-0-1</span>'
+    )
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("0.25", "¼"),
+    ("0.5", "½"),
+    ("0.75", "¾"),
+    ("1", "1"),
+    ("1.5", "1½"),
+    ("2.25", "2¼"),
+    ("10", "10"),
+    ("0.3", "0.3"),
+    ("0", "0"),
+    (None, ""),
+    ("", ""),
+    ("0.0", "0"),
+    ("0.50", "½"),
+    ("1.0", "1"),
+    ("12.5", "12½"),
+    ("0.125", "0.125"),
+    ("0.249", "0.249"),
+    ("1.255", "1.255"),
+    (".5", "½"),
+    ("If needed", "If needed"),
+])
+def test_fraction_display(raw, expected):
+    from smriticare.fmt import fraction
+    assert fraction(raw) == expected
+
+
+@pytest.mark.parametrize("values, expected", [
+    ({"pattern": None, "units_milli": None}, "Dose not recorded"),
+    ({}, "Dose not recorded"),
+    ({"pattern": "0.5-0-1.5", "units_milli": 2000}, "½-0-1½"),
+    ({"pattern": "0.25-0.75-2.25", "units_milli": 3250}, "¼-¾-2¼"),
+    ({"pattern": "0.3-0-10", "units_milli": 10300}, "0.3-0-10"),
+    ({"pattern": None, "units_milli": 500}, "½ a day"),
+    ({"pattern": None, "units_milli": 300}, "0.3 a day"),
+    ({"pattern": "If needed", "units_milli": None}, "If needed"),
+    ({"pattern": "If needed", "units_milli": 500}, "If needed (½ a day)"),
+])
+def test_dose_display_and_missing_dose(values, expected):
+    from smriticare.fmt import dose_display
+    assert dose_display(values) == expected
+    assert dose_display({"pattern": None, "units_milli": None}) not in ("0", "", "No dose")
+    # Decimals stay untouched for forms, saved values and WhatsApp text.
+    assert dose({"pattern": "0.5-0-1.5", "units_milli": 2000}) == "0.5-0-1.5"
+    assert milli(500) == "0.5"

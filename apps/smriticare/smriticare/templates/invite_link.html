@@ -8,7 +8,7 @@
   <p>{{ t('family.invite_text') }}</p>
   <p>{{ t('family.invite_save') }}</p>
   <p class="link-box" id="link">{{ link }}</p>
-  <button class="btn btn-main js-only" type="button" data-copy="link" data-copied="{{ t('copy.done_short') }}" data-selected="{{ t('copy.selected') }}">{{ t('family.copy_link') }}</button>
+  <button class="btn btn-main js-only" type="button" data-copy="link" data-copied="{{ t('copy.done_short') }}" data-selected="{{ t('copy.selected') }}">{{ m.icon('copy') }}<span>{{ t('family.copy_link') }}</span></button>
   <p class="status" role="status" id="link-status"></p>
 </div>
 {% endblock %}

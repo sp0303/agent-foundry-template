@@ -10,12 +10,12 @@
 {% endif %}
 <div class="slip">
   <p class="sub">{{ person['name'] }}</p>
-  <h1>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</h1>
+  <h1>{{ medicine['name'] }}{% if medicine['strength'] %} {{ medicine['strength'] }}{% endif %}</h1>
   {% if medicine['status'] == 'stopped' %}<p><span class="tag">{{ t('change.stopped') }}</span></p>{% endif %}
   {% if medicine['status'] == 'void' %}<p><span class="tag tag-alert">{{ t('medicine.void_tag') }}</span></p>{% endif %}
-  <p>{{ m.strip(medicine) }}</p>
+  <p>{{ m.strip(medicine, big=true) }}</p>
   <dl>
-    {% if medicine['units_milli'] %}<dt>{{ t('medicine.units') }}</dt><dd>{{ medicine['units_milli']|milli }}</dd>{% endif %}
+    {% if medicine['units_milli'] %}<dt>{{ t('medicine.units') }}</dt><dd>{{ medicine['units_milli']|milli|fraction }}</dd>{% endif %}
     {% if medicine['purpose'] %}<dt>{{ t('medicine.purpose') }}</dt><dd>{{ medicine['purpose'] }}</dd>{% endif %}
     {% if medicine['prescriber'] %}<dt>{{ t('medicine.prescriber') }}</dt><dd>{{ medicine['prescriber'] }}</dd>{% endif %}
     <dt>{{ t('medicine.start_date') }}</dt><dd>{{ medicine['start_date']|day or t('common.not_recorded') }}</dd>
@@ -29,11 +29,11 @@
 
 {% if medicine['status'] == 'current' %}
 <div class="list">
-  {{ m.row(url_for('medicines.change_page', medicine_id=medicine['id']), t('medicine.action.change')) }}
-  {{ m.row(url_for('medicines.stop_page', medicine_id=medicine['id']), t('medicine.action.stop')) }}
-  {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct')) }}
+  {{ m.row(url_for('medicines.change_page', medicine_id=medicine['id']), t('medicine.action.change'), tile='pencil') }}
+  {{ m.row(url_for('medicines.stop_page', medicine_id=medicine['id']), t('medicine.action.stop'), tile='circle-stop') }}
+  {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct'), tile='refresh-cw') }}
 </div>
-<form method="post" action="{{ url_for('medicines.stock_post', medicine_id=medicine['id']) }}" class="slip" id="count">
+<form method="post" action="{{ url_for('medicines.stock_post', medicine_id=medicine['id']) }}" class="slip block" id="count">
   {{ m.csrf() }}{{ m.version(base) }}
   <h2>{{ t('medicine.count_again') }}</h2>
   {{ m.field('stock', t('medicine.stock'), values, errors, required=true, mode='decimal', maxlength=9) }}
@@ -42,8 +42,8 @@
 </form>
 {% elif medicine['status'] == 'stopped' %}
 <div class="list">
-  {{ m.row(url_for('medicines.new', person_id=person['id'], **{'from': medicine['id']}), t('medicine.start_again')) }}
-  {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct')) }}
+  {{ m.row(url_for('medicines.new', person_id=person['id'], **{'from': medicine['id']}), t('medicine.start_again'), tile='refresh-cw') }}
+  {{ m.row(url_for('medicines.correct_page', medicine_id=medicine['id']), t('medicine.action.correct'), tile='pencil') }}
 </div>
 {{ m.post_button(url_for('medicines.undo_stop_post', medicine_id=medicine['id']), t('medicine.undo_stop'), 'btn-quiet') }}
 {% endif %}
@@ -52,8 +52,8 @@
   <h2 id="history">{{ t('medicine.history') }}</h2>
   <ul class="items">
     {% for row in history %}
-    <li><p><b>{{ row['verb'] }}</b> {{ row['what']|keep_doses }}{% if row['date'] %}, {{ row['date'] }}{% endif %}</p>
-      <p class="sub">{% if row['note'] %}{{ row['note'] }}. {% endif %}{{ t('medicine.recorded_by', name=row['by']) }}{% if row['photo'] %}, {{ t('medicine.from_photo') }}{% endif %}</p></li>
+    <li><p><b>{{ row['verb'] }}</b>{% if row['what'] %} {{ row['what']|keep_doses }}{% endif %}{% if row['date'] %}, {{ row['date'] }}{% endif %}</p>
+      <p class="sub">{% if row['note'] %}{% set note = row['note']|trim %}{{ note }}{% if note and note[-1] not in '.!?' %}.{% endif %} {% endif %}{{ t('medicine.recorded_by', name=row['by']) }}{% if row['photo'] %}, {{ t('medicine.from_photo') }}{% endif %}</p></li>
     {% endfor %}
   </ul>
 </section>

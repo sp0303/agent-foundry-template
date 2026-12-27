@@ -16,9 +16,10 @@
     {{ m.csrf() }}{% if not visit %}<input type="hidden" name="form_key" value="{{ form_key }}">{% else %}{{ m.version(base) }}{% endif %}
     {{ m.same_doctor(same, errors) }}
     {% if doctors %}
-    <div class="field">
+    <div class="field{% if errors.get('doctor') %} has-error{% endif %}">
       <label for="f-doctor">{{ t('visit.doctor') }}</label>
-      <select id="f-doctor" name="doctor" data-doctor>
+      {{ m.hints('doctor', errors, none) }}
+      <select id="f-doctor" name="doctor" data-doctor{{ m.described('doctor', errors, none) }}>
         <option value="new">{{ t('visit.someone_new') }}</option>
         {% for d in doctors %}<option value="{{ d['id'] }}" data-specialty="{{ d['specialty'] or '' }}" data-place="{{ d['place'] or '' }}"{% if values.get('doctor') == d['id']|string %} selected{% endif %}>{{ d['label'] }}</option>{% endfor %}
       </select>

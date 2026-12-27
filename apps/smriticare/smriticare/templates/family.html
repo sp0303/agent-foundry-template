@@ -6,17 +6,20 @@
 {{ m.errors_summary(errors) }}
 <section class="slip" aria-labelledby="members">
   <h2 id="members">{{ t('family.members') }}</h2>
-  <ul class="items">
+  <ul class="todo">
     {% for member in members %}
     <li>
-      <p><b>{{ member['display_name'] }}</b></p>
-      <p class="sub">{{ t('family.role.' ~ member['role']) }}, {{ member['login_name'] }}</p>
-      {% if owner and member['role'] != 'owner' %}
-      <div class="actions">
-        {{ m.post_button(url_for('family.reset_password', user_id=member['id']), t('family.reset'), 'btn-second small') }}
-        <a class="btn btn-second small" href="{{ url_for('family.remove', user_id=member['id']) }}">{{ t('family.remove') }}</a>
+      <span class="initial" aria-hidden="true">{{ member['display_name'][:1] }}</span>
+      <div class="row-body">
+        <span class="row-title">{{ member['display_name'] }}</span>
+        <span class="row-line">{{ t('family.role.' ~ member['role']) }}, {{ member['login_name'] }}</span>
+        {% if owner and member['role'] != 'owner' %}
+        <div class="actions">
+          {{ m.post_button(url_for('family.reset_password', user_id=member['id']), t('family.reset'), 'btn-second small') }}
+          <a class="btn btn-second small" href="{{ url_for('family.remove', user_id=member['id']) }}">{{ t('family.remove') }}</a>
+        </div>
+        {% endif %}
       </div>
-      {% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -24,7 +27,7 @@
 </section>
 
 {% if owner %}
-<section class="slip" aria-labelledby="invite">
+<section class="slip block" aria-labelledby="invite">
   <h2 id="invite">{{ t('family.invite') }}</h2>
   <p>{{ t('family.invite_text') }}</p>
   {{ m.post_button(url_for('family.invite'), t('family.invite_button'), 'btn-main') }}
@@ -40,13 +43,13 @@
 {% endif %}
 
 <nav class="list" aria-label="{{ t('family.more') }}">
-  {{ m.row(url_for('follow_ups.index'), t('nav.follow_ups')) }}
-  {{ m.row(url_for('doctors.index'), t('doctor.title')) }}
-  {{ m.row(url_for('family.export'), t('family.download'), t('family.download_hint')) }}
+  {{ m.row(url_for('follow_ups.index'), t('nav.follow_ups'), tile='clipboard-list') }}
+  {{ m.row(url_for('doctors.index'), t('doctor.title'), tile='stethoscope') }}
+  {{ m.row(url_for('family.export'), t('family.download'), t('family.download_hint'), tile='download') }}
   {% set state = ai_state() %}
-  {% if state %}{{ m.row(url_for('slip.consent'), t('ai.row'), state) }}{% endif %}
-  {{ m.row(url_for('auth.account'), t('account.title')) }}
-  {{ m.row(url_for('public.privacy'), t('nav.privacy')) }}
+  {% if state %}{{ m.row(url_for('slip.consent'), t('ai.row'), state, tile='camera') }}{% endif %}
+  {{ m.row(url_for('auth.account'), t('account.title'), tile='settings') }}
+  {{ m.row(url_for('public.privacy'), t('nav.privacy'), tile='shield') }}
 </nav>
 
 <section class="slip">

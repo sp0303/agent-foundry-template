@@ -5,6 +5,7 @@
 {% block back %}{{ m.back(url_for('home.home'), t('nav.home')) }}{% endblock %}
 {% block content %}
 <div class="slip">
+  <div class="progress" aria-hidden="true"><span class="is-done"></span><span class="is-done"></span><span class="is-done"></span><span class="is-done"></span></div>
   <p class="sub">{{ t('start.step', n=4) }}</p>
   <h1>{{ t('start.question') }}</h1>
   {{ m.errors_summary(errors) }}

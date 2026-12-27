@@ -7,7 +7,10 @@
 <div class="list">
   {% for item in people %}
   {% set line = t('person.line', taking=item['taking'], buy=item['buy']) if item['buy'] else t('person.line_plain', taking=item['taking']) %}
-  {{ m.row(url_for('people.show', person_id=item['person']['id']), item['person']['name'], line) }}
+  <a class="row" href="{{ url_for('people.show', person_id=item['person']['id']) }}">
+    <span class="initial" aria-hidden="true">{{ item['person']['name'][:1] }}</span>
+    <span class="row-body"><span class="row-title">{{ item['person']['name'] }}</span><span class="row-line">{{ line }}</span></span>
+  </a>
   {% endfor %}
 </div>
 {% else %}
@@ -16,6 +19,6 @@
 {% if full %}
 <p class="notice">{{ t('person.error.plan', n=limit) }}</p>
 {% else %}
-<a class="btn btn-main" href="{{ url_for('people.new') }}">{{ t('people.add') }}</a>
+<a class="btn btn-main" href="{{ url_for('people.new') }}">{{ m.icon('plus') }}<span>{{ t('people.add') }}</span></a>
 {% endif %}
 {% endblock %}

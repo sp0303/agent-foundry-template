@@ -4,13 +4,35 @@
 {% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
 {% block content %}
 <h1>{{ t('visit.title', name=person['name']) }}</h1>
-<a class="btn btn-main" href="{{ url_for('visits.new', person_id=person['id']) }}">{{ t('visit.add') }}</a>
+<a class="btn btn-main" href="{{ url_for('visits.new', person_id=person['id']) }}">{{ m.icon('plus') }}<span>{{ t('visit.add') }}</span></a>
 {% if not visits %}<div class="slip"><p>{{ t('visit.empty') }}</p></div>{% else %}
+{% set coming = visits|rejectattr('status', 'equalto', 'completed')|reverse|list %}
+{% set done = visits|selectattr('status', 'equalto', 'completed')|list %}
+{% if coming %}
+<h2>{{ t('visit.coming') }}</h2>
 <div class="list">
-  {% for visit in visits %}
-  {% set state = t('visit.status.completed') if visit['status'] == 'completed' else (t('visit.status.planned') if visit['visit_date'] >= today else t('visit.status.past')) %}
-  {{ m.row(url_for('visits.show', visit_id=visit['id']), visit['visit_date']|day(true), visit['doctor'] ~ ', ' ~ state) }}
+  {% for visit in coming %}
+  {% set dparts = (visit['visit_date']|day(true)).split() %}
+  {% set waiting = visit['visit_date'] < today %}
+  <a class="row{{ ' row-soon' if waiting }}" href="{{ url_for('visits.show', visit_id=visit['id']) }}">
+    {{ m.cal(dparts[2], dparts[1], dparts[0], dparts[3], small=true) }}
+    <span class="row-body">
+      <span class="row-title">{{ visit['doctor'] }}</span>
+      <span class="row-line">{{ visit['visit_date']|day(true) }}{% if visit['visit_time'] %}, {{ visit['visit_time']|time_of_day }}{% endif %}</span>
+      {% if waiting %}{{ m.tag(t('visit.status.past'), 'soon') }}{% endif %}
+    </span>
+  </a>
   {% endfor %}
 </div>
+{% endif %}
+{% if done %}
+<h2>{{ t('visit.done') }}</h2>
+<div class="list">
+  {% for visit in done %}
+  {% set dparts = (visit['visit_date']|day(true)).split() %}
+  {{ m.row(url_for('visits.show', visit_id=visit['id']), visit['doctor'], visit['visit_date']|day(true) ~ ', ' ~ t('visit.status.completed'), lead=m.cal(dparts[2], dparts[1], dparts[0], dparts[3], small=true)) }}
+  {% endfor %}
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}

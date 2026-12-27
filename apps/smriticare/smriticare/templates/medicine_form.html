@@ -20,8 +20,10 @@
       {{ m.field('stock', t('medicine.stock'), values, errors, mode='decimal', maxlength=9) }}
       {{ m.field('stock_date', t('medicine.stock_date'), values, errors, type='date', value=values.get('stock_date', today)) }}
     </fieldset>
-    <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
-    <button class="btn btn-second" type="submit" name="again" value="1">{{ t('medicine.save_another') }}</button>
+    <div class="actions">
+      <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
+      <button class="btn btn-second" type="submit" name="again" value="1">{{ t('medicine.save_another') }}</button>
+    </div>
   </form>
 </div>
 {% endblock %}

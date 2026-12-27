@@ -459,9 +459,16 @@ def test_the_for_column_is_left_out_when_every_row_is_empty(owner, now):
     owner.add_medicine(person, "Amlo")
     visit = owner.add_visit(person, now.day(1))
     path = f"/visits/{visit}/brief"
-    assert "For, and who prescribed it" not in owner.page(path)
+    header = '<th scope="col" class="by">Prescribed by</th>'
+    assert header not in owner.page(path)
     owner.add_medicine(person, "Telma", purpose="Pressure")
-    assert "For, and who prescribed it" in owner.page(path)
+    page = owner.page(path)
+    assert "Pressure" in page
+    assert header not in page
+    owner.add_medicine(person, "Metformin", prescriber="Dr Menon")
+    page = owner.page(path)
+    assert header in page
+    assert "Dr Menon" in page
 
 
 # --- a dose typed on a row not marked "Changed" is never dropped -------------------

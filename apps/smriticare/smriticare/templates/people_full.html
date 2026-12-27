@@ -3,5 +3,9 @@
 {% block title %}{{ t('people.add') }}{% endblock %}
 {% block back %}{{ m.back(url_for('people.index'), t('nav.files')) }}{% endblock %}
 {% block content %}
-<div class="slip"><h1>{{ t('people.add') }}</h1><p class="notice notice-problem" role="alert">{{ t('person.error.plan', n=limit) }}</p></div>
+<div class="slip">
+  <h1>{{ t('people.add') }}</h1>
+  <p class="notice notice-problem" role="alert">{{ t('person.error.plan', n=limit) }}</p>
+  <p><a class="btn btn-main" href="{{ url_for('people.index') }}">{{ t('nav.files') }}</a></p>
+</div>
 {% endblock %}

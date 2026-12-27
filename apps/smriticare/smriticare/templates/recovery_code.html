@@ -8,8 +8,8 @@
   <p>{{ t('recovery.save_now') }}</p>
   <p class="code" id="code">{{ code }}</p>
   <div class="actions">
-    <button class="btn btn-second js-only" type="button" data-copy="code" data-copied="{{ t('copy.done_short') }}" data-selected="{{ t('copy.selected') }}">{{ t('recovery.copy') }}</button>
-    <button class="btn btn-second js-only" type="button" data-print>{{ t('recovery.print') }}</button>
+    <button class="btn btn-second js-only" type="button" data-copy="code" data-copied="{{ t('copy.done_short') }}" data-selected="{{ t('copy.selected') }}">{{ m.icon('copy') }}<span>{{ t('recovery.copy') }}</span></button>
+    <button class="btn btn-second js-only" type="button" data-print>{{ m.icon('printer') }}<span>{{ t('recovery.print') }}</span></button>
   </div>
   <p class="status" role="status" id="code-status"></p>
   <form method="get" action="{{ next_url }}" class="noprint">

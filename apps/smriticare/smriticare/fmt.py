@@ -39,6 +39,32 @@ def milli(value: int | None) -> str:
 
 
 STATED_UNITS = re.compile(r"[0-9]+(\.[0-9]+)?(-[0-9]+(\.[0-9]+)?){2,3}")  # '1-0-1' says how many
+FRACTIONS = {"25": "\u00bc", "5": "\u00bd", "75": "\u00be"}
+DECIMAL_NUMBER = re.compile(r"([0-9]*)(?:\.([0-9]+))?")
+
+
+def fraction(value: str | int | float | None) -> str:
+    """For reading only: 0.25 -> '¼', 1.5 -> '1½', 2.25 -> '2¼'. Other decimals stay as written.
+    Zero stays '0'; a missing value stays '' (never '0')."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    match = DECIMAL_NUMBER.fullmatch(text)
+    if not match or not (match[1] or match[2]):
+        return text
+    whole_raw, part_raw = match[1], match[2]
+    whole = whole_raw.lstrip("0") or "0" if whole_raw else "0"
+    if not part_raw:
+        return whole
+    part = part_raw.rstrip("0")
+    if not part:
+        return whole
+    glyph = FRACTIONS.get(part)
+    if not glyph:
+        return text
+    return glyph if whole == "0" else f"{whole}{glyph}"
 
 
 def dose(values) -> str | None:
@@ -54,6 +80,22 @@ def dose(values) -> str | None:
     return None
 
 
+def dose_display(values) -> str:
+    """For reading on screen: fractions for numbers, 'Dose not recorded' when nothing is saved."""
+    keys = values.keys()
+    pattern = values["pattern"] if "pattern" in keys else None
+    units = values["units_milli"] if "units_milli" in keys else None
+    if pattern:
+        shown = ("-".join(fraction(part) for part in pattern.split("-"))
+                 if STATED_UNITS.fullmatch(pattern) else pattern)
+        if units and not STATED_UNITS.fullmatch(pattern):
+            return t("dose.with_units", pattern=shown, units=fraction(milli(units)))
+        return shown
+    if units:
+        return t("dose.per_day", units=fraction(milli(units)))
+    return t("dose.none_recorded")
+
+
 def join_names(items: list) -> str:
     if len(items) < 2:
         return "".join(items)
@@ -66,7 +108,8 @@ def file_size(size: int) -> str:
     return t("size.mb", n=f"{size / 1024 / 1024:.1f}")
 
 
-DOSE_PATTERN = re.compile(r"(?<![\w.])[0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?){2,3}(?![\w.]*[0-9])")
+_DOSE_PART = r"(?:[0-9]+(?:\.[0-9]+|[\u00bc\u00bd\u00be])?|[\u00bc\u00bd\u00be])"
+DOSE_PATTERN = re.compile(rf"(?<![\w.]){_DOSE_PART}(?:-{_DOSE_PART}){{2,3}}(?![\w.]*[0-9])")
 
 
 def keep_doses(text) -> Markup:

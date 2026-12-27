@@ -6,6 +6,12 @@
 {{ m.errors_summary(errors) }}
 {{ m.conflict(conflict) }}
 {% include "visit_head.html" %}
+<div class="actions">
+  <a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=visit['id']) }}">{{ m.icon('file-text') }}<span>{{ t('brief.open') }}</span></a>
+  {% if visit['visit_date'] <= today %}
+  <a class="btn btn-second" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('home.after') }}</a>
+  {% endif %}
+</div>
 <section class="slip" aria-labelledby="going">
   <h2 id="going">{{ t('visit.going') }}</h2>
   <h3>{{ t('brief.questions') }}</h3>
@@ -25,10 +31,6 @@
   {% else %}<p class="sub">{{ t('report.empty') }}</p>{% endif %}
   <p><a href="{{ url_for('reports.new', person_id=person['id']) }}">{{ t('report.add') }}</a></p>
 </section>
-<a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=visit['id']) }}">{{ t('brief.open') }}</a>
-{% if visit['visit_date'] <= today %}
-<a class="btn btn-second" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('home.after') }}</a>
-{% endif %}
 <details>
   <summary class="quiet">{{ t('visit.cancel') }}</summary>
   <div class="slip">

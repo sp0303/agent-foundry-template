@@ -11,7 +11,7 @@
 {% block content %}
 <h1>{{ t('slip.title') }}</h1>
 <p class="sub">{{ person['name'] }}{% if doctor %}, {{ doctor['name'] }}, {{ visit['visit_date']|day }}{% endif %}</p>
-<p>{{ t('slip.caution') }}</p>
+<p class="notice notice-soon"><b>{{ t('slip.caution') }}</b></p>
 {% if not visit %}<h2>{{ t('slip.only_now') }}</h2>{% endif %}
 {{ m.errors_summary(errors) }}
 <div class="confirm">
@@ -40,22 +40,30 @@
 
     {% if row['case'] == 'same' and not row['ticked'] %}
     {% for name, value in v.items() %}{% if value %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-    <p id="f-{{ p }}tick"><b>{{ row['same']['name'] }}</b> {{ row['same']['strength'] or '' }}</p>
+    <h2 id="f-{{ p }}tick">{{ row['same']['name'] }}{% if row['same']['strength'] %} <span class="nowrap">{{ row['same']['strength'] }}</span>{% endif %}</h2>
     {{ m.strip(row['same']) }}
-    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ errors[p ~ 'tick'] }}</p>{% endif %}
+    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ m.icon('circle-alert') }}<span>{{ errors[p ~ 'tick'] }}</span></p>{% endif %}
     <p>{{ t('slip.already') }}</p>
     <p><a class="quiet" href="{{ url_for('medicines.show', medicine_id=row['same']['id']) }}" target="_blank" rel="noopener">{{ t('slip.change_there') }}</a></p>
 
     {% else %}
+    {% if row['case'] in ('new', 'stopped') and v[p ~ 'name'] %}<h2>{{ v[p ~ 'name'] }}{% if v[p ~ 'strength'] %} <span class="nowrap">{{ v[p ~ 'strength'] }}</span>{% endif %}</h2>{% endif %}
     {% if row['case'] == 'stopped' %}<p class="notice notice-soon">{{ t('slip.stopped', date=row['stopped_on']|day) }}</p>{% endif %}
+    {% if row['case'] in ('new', 'stopped') and row['check'].get('dose') and not row['read']['pattern'] and not row['read']['units_milli'] %}<p>{{ m.tag(t('slip.dose_not_read'), 'soon') }}</p>{% endif %}
     {% if row['case'] == 'new' and visit %}<p class="sub">{{ t('slip.starts', date=visit['visit_date']|day) }}</p>{% endif %}
     {% if row['case'] == 'differs' %}
-    <h3>{{ t('slip.differs.' ~ row['differs']) }}</h3>
-    <p class="sub">{{ t('slip.your_list') }}</p>
-    {% for c in row['candidates'] %}<p><b>{{ c['name'] }}</b> {{ c['strength'] or '' }}</p>{{ m.strip(c) }}{% endfor %}
-    <p class="sub">{{ t('slip.from_slip') }}</p>
-    <p><b>{{ v[p ~ 'name'] }}</b> {{ v[p ~ 'strength'] }}</p>
-    {{ m.strip(row['read']) }}
+    <h2>{{ t('slip.differs.' ~ row['differs']) }}</h2>
+    <div class="compare">
+      <div>
+        <p class="sub">{{ t('slip.your_list') }}</p>
+        {% for c in row['candidates'] %}<p><b>{{ c['name'] }}</b>{% if c['strength'] %} <span class="nowrap">{{ c['strength'] }}</span>{% endif %}</p>{{ m.strip(c) }}{% endfor %}
+      </div>
+      <div>
+        <p class="sub">{{ t('slip.from_slip') }}</p>
+        <p><b>{{ v[p ~ 'name'] }}</b>{% if v[p ~ 'strength'] %} <span class="nowrap">{{ v[p ~ 'strength'] }}</span>{% endif %}</p>
+        {% if row['check'].get('dose') and not row['read']['pattern'] and not row['read']['units_milli'] %}<p>{{ m.tag(t('slip.dose_not_read'), 'soon') }}</p>{% else %}{{ m.strip(row['read']) }}{% endif %}
+      </div>
+    </div>
     {% endif %}
 
     {{ m.dose_fields(p, v, errors, units=false, named=true, open=true, check=row['check']) }}
@@ -68,7 +76,7 @@
     <fieldset class="field{% if errors.get(p ~ 'choice') %} has-error{% endif %}" id="f-{{ p }}choice">
       <legend>{{ t('slip.which') }}</legend>
       {{ m.hints(p ~ 'choice', errors, none) }}
-      {% for c in row['candidates'] %}{{ radio(p ~ 'choice', c['id']|string, t('slip.change_this', name=c['name'], words=c['words']), v) }}{% endfor %}
+      {% for c in row['candidates'] %}{{ radio(p ~ 'choice', c['id']|string, t('slip.change_this', name=c['name'], words=c['words'])|keep_doses, v) }}{% endfor %}
       {{ radio(p ~ 'choice', 'new', t('slip.new_too'), v) }}
     </fieldset>
     {% endif %}
@@ -85,11 +93,11 @@
       {{ radio(p ~ 'why', 'correct', t('slip.why.correct'), v) }}
     </fieldset>
     {% endif %}
-    {% elif errors.get(p ~ 'date') %}<p class="field-error">{{ errors[p ~ 'date'] }}</p>
+    {% elif errors.get(p ~ 'date') %}<p class="field-error">{{ m.icon('circle-alert') }}<span>{{ errors[p ~ 'date'] }}</span></p>
     {% endif %}
 
     <p class="see-photo"><a class="quiet" href="#photo">{{ t('slip.see_photo') }}</a></p>
-    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ errors[p ~ 'tick'] }}</p>{% endif %}
+    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ m.icon('circle-alert') }}<span>{{ errors[p ~ 'tick'] }}</span></p>{% endif %}
     {% if not v[p ~ 'name'] %}<p class="hint">{{ t('slip.name_first') }}</p>{% endif %}
     <label class="tick confirm-tick"><input id="f-{{ p }}tick" type="checkbox" name="{{ p }}tick" value="1"{% if row['ticked'] %} checked{% endif %} data-needs="f-{{ p }}name" aria-describedby="d-{{ p }}"> <span>{{ t('slip.tick') }}</span></label>
     <span class="visually-hidden" id="d-{{ p }}">{{ v[p ~ 'name'] or t('medicine.number', n=row['n']) }}</span>
@@ -100,10 +108,10 @@
   {% if extras %}
   <h2>{{ t('slip.follow_up_title') }}</h2>
   {% for p, line, task in extras %}
-  <div class="slip">
+  <div class="slip block">
     {% if asked.get(p) %}<input type="hidden" name="{{ p }}asked" value="{{ asked[p] }}">{% endif %}
     {% if p == 'fu-' %}<input type="hidden" name="fu-as" value="{{ follow_kind }}">{% endif %}
-    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ errors[p ~ 'tick'] }}</p>{% endif %}
+    {% if errors.get(p ~ 'tick') %}<p class="field-error">{{ m.icon('circle-alert') }}<span>{{ errors[p ~ 'tick'] }}</span></p>{% endif %}
     {% if p == 'fu-' and follow_kind == 'visit' %}
     <label class="tick"><input id="f-{{ p }}tick" type="checkbox" name="{{ p }}tick" value="1"{% if values.get(p ~ 'tick') %} checked{% endif %}> <span>{{ t('slip.next_visit', date=follow_up['date']|day) }}</span></label>
     {% else %}

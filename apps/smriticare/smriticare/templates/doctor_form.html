@@ -7,7 +7,7 @@
 {{ m.errors_summary(errors) }}
 {{ m.conflict(conflict) }}
 {% if offer %}
-<form method="post" class="slip">
+<form method="post" class="slip block">
   {{ m.csrf() }}<input type="hidden" name="merge" value="{{ offer['id'] }}">
   <p>{{ t('doctor.offer', name=offer['name']) }}</p>
   <button class="btn btn-main" type="submit">{{ t('doctor.merge') }}</button>

@@ -1,41 +1,84 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
+{% set wrap_class = 'wrap wrap-wide' %}
 {% block title %}{{ t('nav.medicines') }}{% endblock %}
 {% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
-{% macro medicine_row(medicine, soon=false) %}
-<a class="row" href="{{ url_for('medicines.show', medicine_id=medicine['id']) }}">
-  <span class="row-title">{{ medicine['name'] }} {{ medicine['strength'] or '' }}</span>
-  {{ m.strip(medicine) }}
-  {% if medicine['purpose'] %}<span class="row-line">{{ medicine['purpose'] }}</span>{% endif %}
-  {% if medicine['run_out'] %}<span class="row-line">{% if soon %}<span class="tag tag-soon">{{ t('medicine.buy_soon') }}</span> {% endif %}{{ t('medicine.runs_out', date=medicine['run_out']|day) }}</span>{% endif %}
-</a>
-{% endmacro %}
 {% block content %}
 <h1>{{ t('medicine.title', name=person['name']) }}</h1>
-<a class="btn btn-main" href="{{ url_for('medicines.new', person_id=person['id']) }}">{{ t('medicine.add') }}</a>
-{% set offer = slip_offer(person['id']) if not (buy_soon or current or stopped or void) %}
-{% if offer %}<a class="btn btn-second" href="{{ offer }}">{{ t('slip.offer') }}</a>{% endif %}
-{% if not (buy_soon or current or stopped or void) %}
-<div class="slip"><p>{{ t('medicine.empty') }}</p></div>
-{% endif %}
-{% if buy_soon %}
-<h2>{{ t('medicine.buy_soon') }}</h2>
-<div class="list">{% for item in buy_soon %}{{ medicine_row(item, true) }}{% endfor %}</div>
-{% endif %}
-{% if current %}
-<h2>{{ t('medicine.taking') }}</h2>
-<div class="list">{% for item in current %}{{ medicine_row(item) }}{% endfor %}</div>
-{% endif %}
-{% if stopped %}
-<details class="slip">
-  <summary>{{ t('medicine.stopped_group', n=stopped|length) }}</summary>
-  <div class="list">{% for item in stopped %}{{ medicine_row(item) }}{% endfor %}</div>
-</details>
-{% endif %}
-{% if void %}
-<details class="slip">
-  <summary>{{ t('medicine.void_group', n=void|length) }}</summary>
-  <div class="list">{% for item in void %}{{ m.row(url_for('medicines.show', medicine_id=item['id']), item['name'], item['strength']) }}{% endfor %}</div>
-</details>
+{% if not (taking or stopped or void) %}
+<div class="slip">
+  <p>{{ t('medicine.empty') }}</p>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('medicines.new', person_id=person['id']) }}">{{ m.icon('plus') }}<span>{{ t('medicine.add') }}</span></a>
+    {% set offer = slip_offer(person['id']) %}
+    {% if offer %}<a class="btn btn-second" href="{{ offer }}">{{ t('slip.offer') }}</a>{% endif %}
+  </div>
+</div>
+{% else %}
+<a class="btn btn-main" href="{{ url_for('medicines.new', person_id=person['id']) }}">{{ m.icon('plus') }}<span>{{ t('medicine.add') }}</span></a>
+<div class="cols">
+  <div class="col-main">
+    {% if taking %}
+    <section class="slip" aria-labelledby="taking">
+      <div class="key">
+        <h2 id="taking">{{ t('medicine.taking_count', n=taking|length) }}</h2>
+        <span class="key-cells" aria-hidden="true">{{ m.icon('sunrise') }}{{ m.icon('sun') }}{{ m.icon('moon') }}</span>
+      </div>
+      <div class="list">
+        {% for item in taking %}
+        <a class="row med-row" href="{{ url_for('medicines.show', medicine_id=item['id']) }}">
+          <span class="row-body">
+            <span class="row-title">{{ item['name'] }}{% if item['strength'] %} <span class="strength-text">{{ item['strength'] }}</span>{% endif %}</span>
+            {% if item['purpose'] %}<span class="row-line">{{ item['purpose'] }}</span>{% endif %}
+            {% if item.get('tag') %}{{ m.tag(t('change.' ~ item['tag'])) }}{% endif %}
+            {% if item.get('buy_soon') %}{{ m.tag(t('medicine.buy_soon'), 'soon') }}<span class="row-line">{{ t('medicine.runs_out_estimate', date=item['run_out']|day) }}</span>{% elif item.get('run_out') %}<span class="row-line">{{ t('medicine.runs_out', date=item['run_out']|day) }}</span>{% endif %}
+          </span>
+          {{ m.strip(item) }}
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% if stopped %}
+    <details class="slip">
+      <summary>{{ t('medicine.stopped_group', n=stopped|length) }}</summary>
+      <div class="list">
+        {% for item in stopped %}
+        {% set line = t('medicine.stopped_on', date=item['stopped_date']|day) if item.get('stopped_date') else item['purpose'] %}
+        {{ m.row(url_for('medicines.show', medicine_id=item['id']), item['name'], line, strength=item['strength']) }}
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+    {% if void %}
+    <details class="slip">
+      <summary>{{ t('medicine.void_group', n=void|length) }}</summary>
+      <div class="list">{% for item in void %}{{ m.row(url_for('medicines.show', medicine_id=item['id']), item['name'], strength=item['strength']) }}{% endfor %}</div>
+    </details>
+    {% endif %}
+  </div>
+  {% if since_visit and (since_warning or strength_changes or other_changes) %}
+  <div class="col-side">
+    <section class="slip" aria-labelledby="changed">
+      <h2 id="changed">{{ t('medicine.changed_since', date=since_visit['visit_date']|day) }}</h2>
+      {% if since_warning %}<p class="caution">{{ since_warning }}</p>{% endif %}
+      {% for ch in strength_changes %}
+      <h3>{{ ch['name'] }} {{ m.tag(ch['verb']) }}</h3>
+      {{ m.was_now(ch['was'], ch['now']) }}
+      {% if ch['dose_changed'] %}<p class="sub">{{ t('medicine.dose_changed_line', old=ch['old_dose'], new=ch['new_dose'])|keep_doses }}</p>{% endif %}
+      <p>{{ ch['date'] }}{% if ch['reason'] %}. {{ ch['reason'] }}{% endif %}</p>
+      {% if ch['prescriber'] %}<p class="sub">{{ ch['prescriber'] }}</p>{% endif %}
+      {% endfor %}
+      {% if other_changes %}
+      <ul class="changes">
+        {% for ch in other_changes %}
+        <li><b class="tag">{{ ch['verb'] }}</b> <span class="what">{{ ch['what']|keep_doses }}</span> <span class="sub">{{ ch['line'] }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+</div>
 {% endif %}
 {% endblock %}

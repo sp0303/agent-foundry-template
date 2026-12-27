@@ -11,7 +11,7 @@
   {{ m.field('display_name', t('auth.your_name'), values, errors, required=true) }}
   <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
 </form>
-<div class="list">{{ m.row(url_for('auth.password'), t('account.change_password')) }}</div>
+<div class="list">{{ m.row(url_for('auth.password'), t('account.change_password'), tile='key-round') }}</div>
 {% if g.user['role'] == 'owner' %}
 <form method="post" action="{{ url_for('auth.recovery_code') }}" class="slip">
   {{ m.csrf() }}

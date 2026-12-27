@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% set hide_nav = true %}
+{% set body_class = 'brief-page' %}
 {% set person = brief['person'] %}
 {% set visit = brief['visit'] %}
 {% set who = who_line(brief) %}
@@ -16,9 +17,9 @@
 <div class="actions noprint">
   {% if sample %}
   <a class="btn btn-main" href="{{ url_for('auth.signup', code=code) }}">{{ t('welcome.start') }}</a>
-  <button class="btn btn-second js-only" type="button" data-print>{{ t('brief.print_short') }}</button>
+  <button class="btn btn-second js-only" type="button" data-print>{{ m.icon('printer') }}<span>{{ t('brief.print_short') }}</span></button>
   {% else %}
-  <button class="btn btn-main js-only" type="button" data-print>{{ t('brief.print') }}</button>
+  <button class="btn btn-main js-only" type="button" data-print>{{ m.icon('printer') }}<span>{{ t('brief.print') }}</span></button>
   <a class="btn btn-second" href="#share">{{ t('copy.heading') }}</a>
   {% endif %}
 </div>
@@ -27,7 +28,9 @@
 {% endif %}
 
 <article class="sheet" aria-labelledby="person">
+  <div class="sheet-top" aria-hidden="true"></div>
   {% if sample %}<p class="example">{{ t('welcome.example') }}</p>{% endif %}
+  <p class="sub">{{ t('brief.notes_label') }}</p>
   <header class="who">
     <h1 id="person">{{ person['name'] }}</h1>
     {% if who %}<p class="facts">{{ who }}</p>{% endif %}
@@ -46,8 +49,7 @@
       {% if brief['changes'] %}
       <ul class="changes">
         {% for change in brief['changes'] %}
-        <li><b>{{ change['verb'] }}</b> {{ change['what']|keep_doses }}
-          <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
+        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|keep_doses }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
         {% endfor %}
       </ul>
       {% elif brief['basis'] != 'none' %}
@@ -66,15 +68,16 @@
     {% if brief['medicines'] %}
     <h2 id="h-med">{{ t('brief.taking.one' if brief['medicines']|length == 1 else 'brief.taking.other', n=brief['medicines']|length) }}</h2>
     <p class="sub" id="dose-key">{{ t('brief.dose_key') }}</p>
-    {% set has_for = brief['medicines']|selectattr('purpose')|list or brief['medicines']|selectattr('prescriber')|list %}
+    {% set has_by = brief['medicines']|selectattr('prescriber')|list %}
     <table class="stacks" aria-labelledby="h-med" aria-describedby="dose-key">
-      <thead><tr><th scope="col">{{ t('brief.col.medicine') }}</th><th scope="col">{{ t('brief.col.dose') }}</th>{% if has_for %}<th scope="col">{{ t('brief.col.for') }}</th>{% endif %}</tr></thead>
+      <thead><tr><th scope="col">{{ t('brief.col.medicine') }}</th><th scope="col">{{ t('brief.col.dose') }}</th>{% if has_by %}<th scope="col" class="by">{{ t('medicine.prescriber') }}</th>{% endif %}</tr></thead>
       <tbody>
         {% for med in brief['medicines'] %}
+        {% set is_words = not dose_cells(med['pattern']) %}
         <tr>
-          <th scope="row"><span class="name">{{ med['name'] }}</span> {{ med['strength'] or '' }}{% if med['tag'] %} <span class="tag">{{ t('change.' ~ med['tag']) }}</span>{% endif %}</th>
-          <td class="dose">{{ (med|dose or t('dose.not_recorded'))|keep_doses }}</td>
-          {% if has_for %}<td>{{ med['purpose'] or '' }}{% if med['prescriber'] %} <span class="sub by">{{ med['prescriber'] }}</span>{% endif %}</td>{% endif %}
+          <th scope="row"><span class="name">{{ med['name'] }}</span>{% if med['strength'] %} <span class="nowrap">{{ med['strength'] }}</span>{% endif %}{% if med['tag'] %} {{ m.tag(t('change.' ~ med['tag'])) }}{% endif %}{% if med['purpose'] %}<span class="for">{{ med['purpose'] }}</span>{% endif %}</th>
+          <td class="dose{{ ' words' if is_words }}">{{ (med|dose_display)|keep_doses }}</td>
+          {% if has_by %}<td class="by">{{ med['prescriber'] or '' }}</td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>

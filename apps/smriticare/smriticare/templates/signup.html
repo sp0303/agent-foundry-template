@@ -19,10 +19,12 @@
     {% else %}
     <input type="hidden" name="code" value="{{ values.get('code', '') }}">
     {% endif %}
-    <h2>{{ t('consent.title') }}</h2>
-    {% include "consent_text.html" %}
-    {{ m.tick('consent', t('consent.agree'), values, errors) }}
-    <p><a href="{{ url_for('public.privacy') }}">{{ t('consent.read_full') }}</a></p>
+    <div class="slip block">
+      <h2>{{ t('consent.title') }}</h2>
+      {% include "consent_text.html" %}
+      {{ m.tick('consent', t('consent.agree'), values, errors) }}
+      <p><a class="quiet" href="{{ url_for('public.privacy') }}">{{ t('consent.read_full') }}</a></p>
+    </div>
     <button class="btn btn-main" type="submit">{{ t('signup.create') }}</button>
   </form>
 </div>

@@ -30,17 +30,22 @@
   <h1>{{ t('wrap.title') }}</h1>
   {% endif %}
   {% if summary['photos'] %}
-  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a>{{ m.slip_link(photo) }}</li>{% endfor %}</ul>
+  {% for photo in summary['photos'] %}
+  {{ m.row(url_for('reports.file', report_id=photo['id']), photo['title'], tile='image') }}
+  {{ m.slip_link(photo) }}
+  {% endfor %}
   {% endif %}
   <form method="post" action="{{ action }}/photo" enctype="multipart/form-data" data-sending="{{ t('wrap.sending') }}" data-failed="{{ t('wrap.photo_failed') }}">
     {{ m.csrf() }}<input type="hidden" name="form_key" value="{{ form_key }}">
     <div class="picker{% if errors.get('file') %} has-error{% endif %}" data-picker>
       {{ m.hints('file', errors, none) }}
       <label class="pick pick-camera{% if summary['photos'] %} again{% endif %}">
+        {{ m.icon('camera') }}
         <span>{{ t('wrap.another_photo') if summary['photos'] else t('wrap.take_photo') }}</span>
         <input id="f-photo" type="file" name="photo" accept="image/jpeg,image/png" capture="environment">
       </label>
       <label class="pick pick-file">
+        {{ m.icon('image') }}
         <span>{{ t('wrap.choose_file') }}</span>
         <input id="f-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf">
       </label>
@@ -56,8 +61,13 @@
 {% if done %}<h2>{{ t('wrap.details_when') }}</h2>{% endif %}
 
 <details class="slip part" id="said"{% if open_part == 'said' %} open{% endif %}>
-  <summary><span class="row-title">{{ t('wrap.said') }}</span>
-    <span class="row-line">{{ summary['said']|truncate(80) if summary['said'] else t('wrap.not_added') }}</span></summary>
+  <summary>
+    <span class="tile">{{ m.icon('message-square') }}</span>
+    <span class="row-body">
+      <span class="row-title">{{ t('wrap.said') }}</span>
+      <span class="row-line">{{ summary['said']|truncate(80) if summary['said'] else t('wrap.not_added') }}</span>
+    </span>
+  </summary>
   {% if said_conflict is not none %}
   <p class="notice notice-problem" role="alert">{{ t('conflict.title', name=said_by) }} {{ t('wrap.error.said_changed') }}</p>
   <h3>{{ t('wrap.saved_text') }}</h3><p class="pre quote">{{ said_conflict }}</p>
@@ -71,8 +81,13 @@
 </details>
 
 <details class="slip part" id="medicines"{% if open_part == 'medicines' %} open{% endif %}>
-  <summary><span class="row-title">{{ t('wrap.medicines') }}</span>
-    <span class="row-line">{% if summary['changes'] %}{{ t('wrap.changes_count', n=summary['changes']|length) }}{% elif summary['reviewed'] %}{{ t('wrap.no_changes') }}{% else %}{{ t('wrap.not_added') }}{% endif %}</span></summary>
+  <summary>
+    <span class="tile">{{ m.icon('pill') }}</span>
+    <span class="row-body">
+      <span class="row-title">{{ t('wrap.medicines') }}</span>
+      <span class="row-line">{% if summary['changes'] %}{{ t('wrap.changes_count', n=summary['changes']|length) }}{% elif summary['reviewed'] %}{{ t('wrap.no_changes') }}{% else %}{{ t('wrap.not_added') }}{% endif %}</span>
+    </span>
+  </summary>
   {% if not summary['reviewed'] %}<p class="notice notice-soon">{{ t('wrap.medicines_until') }}</p>{% endif %}
   {% if summary['changes'] %}<ul class="changes">{% for c in summary['changes'] %}<li><b>{{ c['verb'] }}</b> {{ c['what']|keep_doses }}</li>{% endfor %}</ul>{% endif %}
   {% set asking = errors.get('changed_any') or current|selectattr('ask')|list %}
@@ -88,7 +103,7 @@
       {% for med in current %}
       {% set p = 'med-' ~ med['id'] ~ '-' %}
       <fieldset class="repeat med-choice{% if med['ask'] %} asked{% endif %}">
-        <legend>{{ med['name'] }} {{ med['strength'] or '' }} <span class="sub">{{ med|dose or '' }}</span></legend>
+        <legend>{{ med['name'] }} {{ med['strength'] or '' }} {{ m.strip(med) }}</legend>
         <input type="hidden" name="{{ p }}seen" value="{{ values.get(p ~ 'seen', med['seen']) if errors.get('form') is none else med['seen'] }}">
         <input type="hidden" name="{{ p }}base" value="{{ values.get(p ~ 'base', med['base']) }}">
         {% if med['asked'] %}<input type="hidden" name="{{ p }}asked" value="{{ med['asked'] }}">{% endif %}
@@ -132,8 +147,13 @@
 </details>
 
 <details class="slip part" id="answers"{% if open_part == 'answers' %} open{% endif %}>
-  <summary><span class="row-title">{{ t('wrap.answers') }}</span>
-    <span class="row-line">{{ t('wrap.answers_count', n=summary['answers']|length) if summary['answers'] else t('wrap.not_added') }}</span></summary>
+  <summary>
+    <span class="tile">{{ m.icon('circle-question-mark') }}</span>
+    <span class="row-body">
+      <span class="row-title">{{ t('wrap.answers') }}</span>
+      <span class="row-line">{{ t('wrap.answers_count', n=summary['answers']|length) if summary['answers'] else t('wrap.not_added') }}</span>
+    </span>
+  </summary>
   {% for q in summary['answers'] %}<p><b>{{ q['text'] }}</b><br><span class="pre">{{ q['answer'] }}</span></p>{% endfor %}
   {% if questions or taken %}
   <form method="post" action="{{ action }}/answers">
@@ -153,8 +173,13 @@
 </details>
 
 <details class="slip part" id="follow-ups"{% if open_part == 'follow-ups' %} open{% endif %}>
-  <summary><span class="row-title">{{ t('wrap.next_steps') }}</span>
-    <span class="row-line">{{ t('wrap.follow_count', n=summary['follow_ups']|length) if summary['follow_ups'] else t('wrap.not_added') }}</span></summary>
+  <summary>
+    <span class="tile">{{ m.icon('clipboard-list') }}</span>
+    <span class="row-body">
+      <span class="row-title">{{ t('wrap.next_steps') }}</span>
+      <span class="row-line">{{ t('wrap.follow_count', n=summary['follow_ups']|length) if summary['follow_ups'] else t('wrap.not_added') }}</span>
+    </span>
+  </summary>
   <ul class="items">
     {% for f in summary['follow_ups'] %}
     <li><p><b>{{ f['owner_name'] }}</b>: {{ f['task'] }}, {{ t('follow_up.by', date=f['due_date']|day) }}</p>

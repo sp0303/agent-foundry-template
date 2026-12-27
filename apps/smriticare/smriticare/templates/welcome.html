@@ -1,52 +1,63 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% set hide_nav = true %}
+{% set wrap_class = 'wrap wrap-wide' %}
 {% block title %}{{ t('welcome.title') }}{% endblock %}
 {% block content %}
-<div class="slip hero">
-  <h1 class="display">{{ t('welcome.headline') }}</h1>
-  <p>{{ t('welcome.lead') }}</p>
-  <div class="actions">
-    <a class="btn btn-main" href="{{ url_for('auth.signup', code=code) }}">{{ t('welcome.start_code') if closed else t('welcome.start') }}</a>
-    <a class="btn btn-second" href="{{ url_for('public.sample', code=code) }}">{{ t('welcome.sample') }}</a>
+<div class="hero">
+  <div class="slip">
+    <h1 class="display">{{ t('welcome.headline') }}</h1>
+    <p>{{ t('welcome.lead') }}</p>
+    <div class="actions">
+      <a class="btn btn-main" href="{{ url_for('auth.signup', code=code) }}">{{ t('welcome.start_code') if closed else t('welcome.start') }}</a>
+      <a class="btn btn-second" href="{{ url_for('public.sample', code=code) }}">{{ t('welcome.sample') }}</a>
+    </div>
+    {% if closed %}<p class="hint">{{ t('welcome.closed') }}</p>{% endif %}
+    <p><a class="quiet" href="{{ url_for('auth.login') }}">{{ t('auth.log_in') }}</a></p>
   </div>
-  {% if closed %}<p class="hint">{{ t('welcome.closed') }}</p>{% endif %}
-  <p><a class="quiet" href="{{ url_for('auth.login') }}">{{ t('auth.log_in') }}</a></p>
+  <div class="hero-art">
+    <article class="sheet" aria-labelledby="after">
+      <div class="sheet-top" aria-hidden="true"></div>
+      <p class="example">{{ t('welcome.example') }}</p>
+      <section>
+        <h2 id="after">{{ t('welcome.after_title') }}</h2>
+        <ul class="changes">
+          <li><b>{{ t('change.changed') }}</b> {{ t('welcome.after_change') }}</li>
+        </ul>
+        {{ m.was_now(t('welcome.sample_was'), t('welcome.sample_now')) }}
+        <p>{{ t('welcome.after_follow') }}</p>
+      </section>
+    </article>
+  </div>
 </div>
-
-<section class="slip" aria-labelledby="after">
-  <p class="example">{{ t('welcome.example') }}</p>
-  <h2 id="after">{{ t('welcome.after_title') }}</h2>
-  <ul class="changes">
-    <li><b>{{ t('change.changed') }}</b> {{ t('welcome.after_change') }}</li>
-  </ul>
-  <p>{{ t('welcome.after_follow') }}</p>
-</section>
 <p class="caption">{{ t('welcome.after_caption') }}</p>
 
-<section class="slip torn" aria-labelledby="next">
+<article class="sheet" aria-labelledby="next">
+  <div class="sheet-top" aria-hidden="true"></div>
   <p class="example">{{ t('welcome.example') }}</p>
-  <h2 id="next">{{ t('brief.changed') }}</h2>
-  <ul class="changes">
-    <li><b>{{ t('change.stopped') }}</b> {{ t('welcome.next_stopped') }}</li>
-    <li><b>{{ t('change.started') }}</b> {{ t('welcome.next_started') }}</li>
-  </ul>
-</section>
+  <section class="changed">
+    <h2 id="next">{{ t('brief.changed') }}</h2>
+    <ul class="changes">
+      <li><b>{{ t('change.stopped') }}</b> {{ t('welcome.next_stopped') }}</li>
+      <li><b>{{ t('change.started') }}</b> {{ t('welcome.next_started') }}</li>
+    </ul>
+  </section>
+</article>
 <div class="tear" aria-hidden="true"></div>
 <p class="caption">{{ t('welcome.next_caption') }}</p>
 
 <section class="slip">
   <h2>{{ t('welcome.not_title') }}</h2>
-  <ul>
-    <li>{{ t('welcome.not_advice') }}</li>
-    <li>{{ t('welcome.not_alarms') }}</li>
-    <li>{{ t('welcome.not_offline') }}</li>
+  <ul class="facts-list">
+    <li>{{ m.icon('circle-alert') }}<span>{{ t('welcome.not_advice') }}</span></li>
+    <li>{{ m.icon('clock') }}<span>{{ t('welcome.not_alarms') }}</span></li>
+    <li>{{ m.icon('printer') }}<span>{{ t('welcome.not_offline') }}</span></li>
   </ul>
 </section>
 <section class="slip">
   <h2>{{ t('welcome.data_title') }}</h2>
   <p>{{ t('welcome.data') }}</p>
-  <p><a href="{{ url_for('public.privacy') }}">{{ t('nav.privacy') }}</a></p>
+  <p><a class="quiet" href="{{ url_for('public.privacy') }}">{{ t('nav.privacy') }}</a></p>
 </section>
 <p class="caption">{{ t('welcome.free') }}</p>
 {% endblock %}

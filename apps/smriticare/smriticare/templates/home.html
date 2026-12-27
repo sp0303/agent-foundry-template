@@ -1,117 +1,329 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}{{ t('nav.home') }}{% endblock %}
+{% set wrap_class = 'wrap wrap-wide' %}
+{% block title %}{% if chosen %}{{ chosen['name'] }}{% else %}{{ t('nav.home') }}{% endif %}{% endblock %}
+
+{% macro day_chart(meds, caption) %}
+<table class="day">
+  <caption class="visually-hidden">{{ caption }}</caption>
+  <thead><tr>
+    <th scope="col"><span class="visually-hidden">{{ t('brief.col.medicine') }}</span></th>
+    <th scope="col" class="band am">{{ m.icon('sunrise') }}<span>{{ t('dose.morning') }}</span></th>
+    <th scope="col" class="band noon">{{ m.icon('sun') }}<span>{{ t('dose.afternoon') }}</span></th>
+    <th scope="col" class="band night">{{ m.icon('moon') }}<span>{{ t('dose.night') }}</span></th>
+  </tr></thead>
+  <tbody>
+  {% for med in meds %}
+  <tr>
+    <th scope="row" class="day-med"><a href="{{ url_for('medicines.show', medicine_id=med['id']) }}"><span class="day-name">{{ med['name'] }}</span>{% if med['strength'] %} <span class="day-str">{{ med['strength'] }}</span>{% endif %}{% if med['purpose'] %}<span class="day-purpose">{{ med['purpose'] }}</span>{% endif %}</a>{% if med['tag'] %}{{ m.tag(t('change.' ~ med['tag'])) }}{% endif %}</th>
+    {% for part in med['cells_shown'] %}
+    <td class="band {{ ['am', 'noon', 'night'][loop.index0] }}">{% if part == '0' %}<span class="dot"></span><span class="visually-hidden">{{ t('dose.no_dose_spoken') }}</span>{% else %}<span class="count-dose{{ ' half' if part == '½' }}">{{ part }}</span>{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro other_doses(meds) %}
+<ul class="other-doses">
+  {% for med in meds %}
+  <li><a href="{{ url_for('medicines.show', medicine_id=med['id']) }}"><span class="day-name">{{ med['name'] }}</span>{% if med['strength'] %} <span class="day-str">{{ med['strength'] }}</span>{% endif %}</a>{% if med['tag'] %}{{ m.tag(t('change.' ~ med['tag'])) }}{% endif %}
+    {% if med['dose_missing'] %}{{ m.tag(t('dose.none_recorded'), 'soon') }}{% else %}<span class="other-when">{{ med['dose_display']|keep_doses }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro visit_when(days) -%}
+{%- if days == 0 %}{{ t('home.today') }}{% elif days == 1 %}{{ t('home.tomorrow') }}{% else %}{{ t('home.in_days', n=days) }}{% endif -%}
+{%- endmacro %}
+
 {% block content %}
-<h1>{{ t('nav.home') }}</h1>
-{% if not persons %}
-<div class="slip">
-  <p>{{ t('home.no_people') }}</p>
+{% if not chosen %}
+<h1>{{ t('home.welcome', name=g.user['display_name']) }}</h1>
+<section class="panel" aria-labelledby="next">
+  <div>
+    <h2 id="next">{{ t('start.question_title') }}</h2>
+    <p>{{ t('start.lead') }}</p>
+  </div>
   <div class="actions">
     <a class="btn btn-main" href="{{ url_for('start.person') }}">{{ t('start.soon') }}</a>
-    <a class="btn btn-second" href="{{ url_for('people.new') }}">{{ t('people.add') }}</a>
+    <a class="btn btn-quiet" href="{{ url_for('people.new') }}">{{ t('people.add') }}</a>
   </div>
-</div>
+</section>
+<ul class="facts-list">
+  <li><span class="tile">{{ m.icon('file-text') }}</span><span>{{ t('home.fact_brief') }}</span></li>
+  <li><span class="tile">{{ m.icon('pill') }}</span><span>{{ t('home.fact_changes') }}</span></li>
+  <li><span class="tile">{{ m.icon('users') }}</span><span>{{ t('home.fact_family') }}</span></li>
+</ul>
 {% else %}
-{% if finish %}
-<div class="slip">
+
+{% if persons|length in (2, 3) %}
+<nav class="people" aria-label="{{ t('home.whose') }}">
+  <a class="person" aria-current="page">{{ chosen_name }}</a>
+  {% for entry in other_people %}
+  <a class="person" href="{{ url_for('home.home', person=entry['person']['id']) }}"><span>{{ entry['label'] }}</span>{% if entry['overdue_count'] %} <span class="count count-alert">{{ t('home.overdue_count', n=entry['overdue_count']) }}</span>{% elif entry['todo_count'] %} <span class="count">{{ t('home.todo_count', n=entry['todo_count']) }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<h1>{{ chosen['name'] }}</h1>
+
+{% if persons|length >= 4 %}
+<details class="people-more">
+  <summary>{{ t('home.change_person') }}{% if others_overdue_total %} <span class="count count-alert">{{ t('home.overdue_count', n=others_overdue_total) }}</span>{% endif %}</summary>
+  <div class="list">
+    {% for entry in other_people %}
+    {% set line = t('home.overdue_count', n=entry['overdue_count']) if entry['overdue_count'] else (t('home.todo_count', n=entry['todo_count']) if entry['todo_count'] else (t('home.visit_line', date=entry['soon_visits'][0]['visit_date']|day(true, false)) if entry['soon_visit_count'] else t('home.nothing'))) %}
+    {{ m.row(url_for('home.home', person=entry['person']['id']), entry['label'], line) }}
+    {% endfor %}
+  </div>
+</details>
+{% endif %}
+
+{% if panel_kind == 'today' %}
+<section class="panel" aria-labelledby="next">
+  {{ m.cal(panel_visit['cal']['month'], panel_visit['cal']['day'], panel_visit['cal']['dow'], panel_visit['cal']['year']) }}
+  <div>
+    <h2 id="next"><span class="panel-kicker">{{ t('home.next_visit') }}</span> {{ t('home.today') }}{% if panel_visit['visit_time'] %}, <span class="nowrap">{{ panel_visit['visit_time']|time_of_day }}</span>{% endif %}</h2>
+    <p class="panel-doc">{{ panel_visit['doctor'] }}{% if panel_visit['specialty'] %}, {{ panel_visit['specialty'] }}{% endif %}</p>
+    {% if panel_visit['place'] %}<p>{{ panel_visit['place'] }}</p>{% endif %}
+    {% if panel_visit['reason'] %}<p>{{ panel_visit['reason'] }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=panel_visit['id']) }}">{{ m.icon('file-text') }}<span>{{ t('brief.open') }}</span></a>
+    <a class="btn btn-quiet" href="{{ url_for('wrapup.index', visit_id=panel_visit['id']) }}">{{ t('home.after') }}</a>
+  </div>
+</section>
+{% elif panel_kind == 'after' %}
+<section class="panel" aria-labelledby="next">
+  {{ m.cal(panel_visit['cal']['month'], panel_visit['cal']['day'], panel_visit['cal']['dow'], panel_visit['cal']['year']) }}
+  <div>
+    <h2 id="next"><span class="panel-kicker">{{ t('home.after') }}</span> {{ panel_visit['visit_date']|day(true) }}</h2>
+    <p class="panel-doc">{{ panel_visit['doctor'] }}{% if panel_visit['specialty'] %}, {{ panel_visit['specialty'] }}{% endif %}</p>
+    {% if panel_visit['place'] %}<p>{{ panel_visit['place'] }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('wrapup.index', visit_id=panel_visit['id']) }}">{{ t('home.after') }}</a>
+    <a class="btn btn-quiet" href="{{ url_for('visits.show', visit_id=panel_visit['id']) }}">{{ t('home.open_visit') }}</a>
+  </div>
+</section>
+{% if calm_next %}
+<section class="panel panel-calm">
+  {{ m.cal(calm_next['cal']['month'], calm_next['cal']['day'], calm_next['cal']['dow'], calm_next['cal']['year']) }}
+  <div>
+    <h2><span class="panel-kicker">{{ t('home.next_visit') }}</span> {{ calm_next['visit_date']|day(true) }}{% if calm_next['visit_time'] %}, <span class="nowrap">{{ calm_next['visit_time']|time_of_day }}</span>{% endif %}</h2>
+    <p class="panel-doc">{{ calm_next['doctor'] }}{% if calm_next['specialty'] %}, {{ calm_next['specialty'] }}{% endif %}</p>
+    {% if calm_next['place'] %}<p>{{ calm_next['place'] }}</p>{% endif %}
+    {% if calm_next['reason'] %}<p>{{ calm_next['reason'] }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=calm_next['id']) }}">{{ m.icon('file-text') }}<span>{{ t('brief.open') }}</span></a>
+    <a class="btn btn-quiet" href="{{ url_for('visits.show', visit_id=calm_next['id']) }}">{{ t('home.open_visit') }}</a>
+  </div>
+</section>
+{% endif %}
+{% elif panel_kind == 'next' %}
+<section class="panel" aria-labelledby="next">
+  {{ m.cal(panel_visit['cal']['month'], panel_visit['cal']['day'], panel_visit['cal']['dow'], panel_visit['cal']['year']) }}
+  <div>
+    <h2 id="next"><span class="panel-kicker">{{ t('home.next_visit') }}</span> {{ visit_when(panel_days) }}{% if panel_visit['visit_time'] %}, <span class="nowrap">{{ panel_visit['visit_time']|time_of_day }}</span>{% endif %}</h2>
+    <p class="panel-doc">{{ panel_visit['doctor'] }}{% if panel_visit['specialty'] %}, {{ panel_visit['specialty'] }}{% endif %}</p>
+    {% if panel_visit['place'] %}<p>{{ panel_visit['place'] }}</p>{% endif %}
+    {% if panel_visit['reason'] %}<p>{{ panel_visit['reason'] }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=panel_visit['id']) }}">{{ m.icon('file-text') }}<span>{{ t('brief.open') }}</span></a>
+    <a class="btn btn-quiet" href="{{ url_for('visits.show', visit_id=panel_visit['id']) }}">{{ t('home.open_visit') }}</a>
+  </div>
+</section>
+{% elif panel_kind == 'finish' %}
+<section class="panel" aria-labelledby="next">
+  <div>
+    <h2 id="next">{{ t('home.finish_text') }}</h2>
+  </div>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ finish }}">{{ t('home.finish') }}</a>
+  </div>
+</section>
+{% else %}
+<section class="panel panel-calm" aria-labelledby="next">
+  <div>
+    <h2 id="next">{{ t('home.no_visit') }}</h2>
+    {% if last_visit %}<p>{{ t('home.last_visit', date=last_visit['visit_date']|day, doctor=last_visit['doctor']) }}</p>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn btn-main" href="{{ url_for('visits.new', person_id=chosen['id']) }}">{{ m.icon('calendar-plus') }}<span>{{ t('visit.add') }}</span></a>
+  </div>
+</section>
+{% endif %}
+
+{% if finish and panel_kind != 'finish' %}
+<div class="slip notice notice-soon">
   <p>{{ t('home.finish_text') }}</p>
-  <a class="btn btn-main" href="{{ finish }}">{{ t('home.finish') }}</a>
+  <a class="btn btn-second small" href="{{ finish }}">{{ t('home.finish') }}</a>
 </div>
 {% endif %}
 
-{% for visit in after %}
-<section class="slip">
-  <p class="tag tag-soon">{{ t('home.after') }}</p>
-  <h2>{{ visit['visit_date']|day(true) }}</h2>
-  <p>{{ visit['person'] }}, {{ visit['doctor'] }}</p>
-  <div class="actions">
-    <a class="btn btn-main" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('home.after') }}</a>
-    <a class="btn btn-second" href="{{ url_for('visits.show', visit_id=visit['id']) }}">{{ t('home.open_visit') }}</a>
-  </div>
-</section>
-{% endfor %}
+{% set has_other_notes = other_people|selectattr('waiting_count')|list or other_people|selectattr('soon_visit_count')|list %}
+{% set has_overdue = chosen_overdue or others_overdue_total %}
+{% set has_todo = todo_waiting or chosen_due_soon or person_buy or person_details %}
+{% set has_since = since_visit and (since_changes or since_warning) %}
+{% set has_side = has_todo or has_since or person_later %}
 
-{% if next %}
-<section class="slip torn" aria-labelledby="next">
-  <p class="sub">{{ t('home.next_visit') }}</p>
-  <h2 id="next">{{ next['visit_date']|day(true) }}{% if next['visit_time'] %}, {{ next['visit_time']|time_of_day }}{% endif %}</h2>
-  <p><b>{{ next['person'] }}</b><br>{{ next['doctor'] }}{% if next['place'] %}, {{ next['place'] }}{% endif %}</p>
-  <div class="actions">
-    <a class="btn btn-main" href="{{ url_for('visits.brief', visit_id=next['id']) }}">{{ t('brief.open') }}</a>
-    {% if next['visit_date'] == today %}
-    <a class="btn btn-second" href="{{ url_for('wrapup.index', visit_id=next['id']) }}">{{ t('home.after') }}</a>
-    {% else %}
-    <a class="btn btn-second" href="{{ url_for('visits.show', visit_id=next['id']) }}">{{ t('home.open_visit') }}</a>
+<div class="cols">
+  <div class="col-main">
+    {% if has_overdue or has_other_notes %}
+    <section aria-label="{{ t('follow_up.overdue') if has_overdue else t('home.other_updates') }}">
+      {% if chosen_overdue %}
+      <ul class="todo">
+        {% for item in chosen_overdue %}
+        <li class="is-late">
+          <span class="tile">{{ m.icon('circle-alert') }}</span>
+          <span class="row-body">
+            <b class="row-title">{{ item['task'] }}</b>
+            <span class="row-line"><span class="late">{{ t('follow_up.overdue_since', date=item['due_date']|day(year=false)) }}.</span> {{ item['owner_name'] }}</span>
+          </span>
+          <form class="inline" method="post" action="{{ url_for('follow_ups.done', follow_up_id=item['id']) }}">{{ m.csrf() }}
+            <input type="hidden" name="back" value="home">
+            <button class="btn btn-second small" type="submit">{{ t('follow_up.done') }}<span class="visually-hidden">: {{ item['task'] }}</span></button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% for entry in other_people %}
+      {% if entry['overdue_count'] == 1 %}
+      {% set item = entry['overdue_follow_ups'][0] %}
+      <a class="row row-alert" href="{{ url_for('home.home', person=entry['person']['id']) }}">
+        <span class="tile">{{ m.icon('circle-alert') }}</span>
+        <span class="row-body">
+          <span class="row-title">{{ t('home.other_overdue_one', name=entry['label'], task=item['task']) }}</span>
+          <span class="row-line"><span class="late">{{ t('follow_up.overdue_since', date=item['due_date']|day(year=false)) }}.</span> {{ item['owner_name'] }}</span>
+        </span>
+      </a>
+      {% elif entry['overdue_count'] > 1 %}
+      {% set item = entry['overdue_follow_ups'][0] %}
+      {{ m.row(url_for('home.home', person=entry['person']['id']), t('home.other_overdue_many', name=entry['label'], n=entry['overdue_count']), t('home.oldest_since_item', date=entry['oldest_overdue']|day(year=false), task=item['task'], who=item['owner_name']), tile='circle-alert', tone='alert') }}
+      {% endif %}
+      {% endfor %}
+      {% for entry in other_people %}
+      {% if entry['waiting_count'] %}
+      {% set wvisit = entry['waiting_visits'][-1] %}
+      {% set wline = t('home.other_waiting_one', date=wvisit['visit_date']|day(year=false)) if entry['waiting_count'] == 1 else t('home.other_waiting_many', n=entry['waiting_count'], date=wvisit['visit_date']|day(year=false)) %}
+      {{ m.row(url_for('home.home', person=entry['person']['id']), t('home.other_waiting', name=entry['label'], doctor=wvisit['doctor']), wline, tile='calendar-check', tone='soon') }}
+      {% endif %}
+      {% if entry['soon_visit_count'] %}
+      {% set svisit = entry['soon_visits'][0] %}
+      {% set stitle = t('home.other_visit_today', name=entry['label']) if svisit['visit_date'] == today else t('home.other_visit_tomorrow', name=entry['label']) %}
+      {% set sline = t('home.other_visit_time', time=svisit['visit_time']|time_of_day, doctor=svisit['doctor']) if svisit['visit_time'] else svisit['doctor'] %}
+      {{ m.row(url_for('home.home', person=entry['person']['id']), stitle, sline, tile='calendar') }}
+      {% endif %}
+      {% endfor %}
+      {% if chosen_overdue and not has_todo %}
+      <p><a class="quiet" href="{{ url_for('follow_ups.index') }}">{{ t('follow_up.all') }}</a></p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="slip" aria-labelledby="meds">
+      <h2 id="meds">{{ t('home.medicines_now') }}</h2>
+      {% if not home_medicines %}
+      <p class="sub">{{ t('medicine.empty') }}</p>
+      <a class="btn btn-main" href="{{ url_for('medicines.new', person_id=chosen['id']) }}">{{ t('medicine.add') }}</a>
+      {% else %}
+      <p class="sub">{{ t('home.medicines_count', n=home_medicines|length) }}</p>
+      {% if shown_daily %}{{ day_chart(shown_daily, t('home.chart_caption', name=chosen_name)) }}{% endif %}
+      {% if shown_other %}
+      <h3>{{ t('home.other_timing') }}</h3>
+      {{ other_doses(shown_other) }}
+      {% endif %}
+      {% if home_hidden %}
+      <details class="more-meds">
+        <summary class="btn btn-second"><span class="when-closed">{{ t('home.show_more_one') if home_hidden|length == 1 else t('home.show_more', n=home_hidden|length) }}</span><span class="when-open">{{ t('home.show_fewer') }}</span></summary>
+        {% if hidden_daily %}{{ day_chart(hidden_daily, t('home.chart_more_caption', name=chosen_name)) }}{% endif %}
+        {% if hidden_other %}
+        <h3>{{ t('home.other_timing') }}</h3>
+        {{ other_doses(hidden_other) }}
+        {% endif %}
+      </details>
+      {% endif %}
+      {% if shown_daily or hidden_daily %}
+      <p class="chart-note">{{ t('home.chart_note') }}</p>
+      {% endif %}
+      {{ m.row(url_for('medicines.index', person_id=chosen['id']), t('home.all_medicines'), tile='pill') }}
+      {% endif %}
+    </section>
+  </div>
+
+  {% if has_side %}
+  <div class="col-side">
+    {% if has_todo %}
+    <section class="slip" aria-labelledby="todo">
+      <h2 id="todo">{{ t('home.todo') }}</h2>
+      {% if chosen_due_soon %}
+      <ul class="todo">
+        {% for item in chosen_due_soon %}
+        <li>
+          <span class="tile">{{ m.icon('activity') }}</span>
+          <span class="row-body">
+            <b class="row-title">{{ item['task'] }}</b>
+            <span class="row-line">{% if item['due_date'] == today %}{{ t('follow_up.due_today') }}{% else %}{{ t('follow_up.by', date=item['due_date']|day(year=false)) }}{% endif %}. {{ item['owner_name'] }}</span>
+          </span>
+          <form class="inline" method="post" action="{{ url_for('follow_ups.done', follow_up_id=item['id']) }}">{{ m.csrf() }}
+            <input type="hidden" name="back" value="home">
+            <button class="btn btn-second small" type="submit">{{ t('follow_up.done') }}<span class="visually-hidden">: {{ item['task'] }}</span></button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% for visit in todo_waiting %}
+      {{ m.row(url_for('wrapup.index', visit_id=visit['id']), t('home.after') ~ ': ' ~ visit['doctor'], visit['visit_date']|day(year=false), tile='calendar-check', tone='soon') }}
+      {% endfor %}
+      {% for medicine in person_buy %}
+      {% set buy_name = medicine['name'] ~ (' ' ~ medicine['strength'] if medicine['strength'] else '') %}
+      {{ m.row(url_for('medicines.show', medicine_id=medicine['id']) ~ '#count', t('home.buy_item', name=buy_name), t('home.buy_line', date=medicine['run_out']|day(year=false)), tile='shopping-bag', tone='soon') }}
+      {% endfor %}
+      {% for visit in person_details %}
+      {% set detail_title = t('home.photo_saved', doctor=visit['doctor'], date=visit['visit_date']|day(year=false)) if visit['photos'] else t('home.details_missing', doctor=visit['doctor'], date=visit['visit_date']|day(year=false)) %}
+      {{ m.row(url_for('wrapup.index', visit_id=visit['id']), detail_title, t('home.add_details'), tile='clipboard-list', tone='soon') }}
+      {% endfor %}
+      {% if person_follow_ups %}
+      <p><a class="quiet" href="{{ url_for('follow_ups.index') }}">{{ t('follow_up.all') }}</a></p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if has_since %}
+    <section class="slip" aria-labelledby="changes">
+      <h2 id="changes">{{ t('home.since_last') }}</h2>
+      <p class="sub">{{ since_visit['visit_date']|day }}, {{ since_visit['doctor'] }}</p>
+      {% if since_warning %}<p class="caution">{{ since_warning }}</p>{% endif %}
+      {% if since_changes %}
+      <ul class="changes">
+        {% for change in since_changes %}
+        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|keep_doses }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if person_later %}
+    <section class="slip" aria-labelledby="later">
+      <h2 id="later">{{ t('home.later') }}</h2>
+      <div class="list">
+        {% for visit in person_later %}
+        {% set ltitle = visit['visit_date']|day(true) ~ (', ' ~ visit['visit_time']|time_of_day if visit['visit_time'] else '') %}
+        {% set lline = visit['doctor'] ~ (', ' ~ visit['specialty'] if visit['specialty'] else '') %}
+        {{ m.row(url_for('visits.show', visit_id=visit['id']), ltitle, lline, tile='calendar') }}
+        {% endfor %}
+      </div>
+    </section>
     {% endif %}
   </div>
-</section>
-<div class="tear" aria-hidden="true"></div>
-{% endif %}
-
-{% if follow_ups %}
-<section class="slip" aria-labelledby="fu">
-  <h2 id="fu">{{ t('nav.follow_ups') }}</h2>
-  <ul class="items">
-    {% for item in follow_ups %}
-    <li>
-      <p>
-        {% if item['due_date'] < today %}<span class="tag tag-alert">{{ t('follow_up.overdue_since', date=item['due_date']|day(year=false)) }}</span>
-        {% elif item['due_date'] == today %}<span class="tag tag-soon">{{ t('follow_up.due_today') }}</span>
-        {% else %}<span class="sub">{{ t('follow_up.due', date=item['due_date']|day) }}</span>{% endif %}
-      </p>
-      <p><b>{{ item['task'] }}</b></p>
-      <p class="sub">{{ item['owner_name'] }}, {{ t('follow_up.for', person=item['person']) }}</p>
-      {{ m.post_button(url_for('follow_ups.done', follow_up_id=item['id']), t('follow_up.done'), 'btn-second small', {'back': 'home'}) }}
-    </li>
-    {% endfor %}
-  </ul>
-  <p><a href="{{ url_for('follow_ups.index') }}">{{ t('follow_up.all') }}</a></p>
-</section>
-{% endif %}
-
-{% if buy %}
-<section class="slip" aria-labelledby="buy">
-  <h2 id="buy">{{ t('medicine.buy_soon') }}</h2>
-  <ul class="items">
-    {% for medicine in buy %}
-    <li>
-      <p><span class="tag tag-soon">{{ t('medicine.buy_soon') }}</span> {{ t('home.runs_out', name=medicine['name'], date=medicine['run_out']|day(year=false)) }}</p>
-      <p class="sub">{{ medicine['person'] }}</p>
-      <a class="btn btn-second small" href="{{ url_for('medicines.show', medicine_id=medicine['id']) }}#count">{{ t('medicine.count_again') }}</a>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-{% for visit in details %}
-<section class="slip">
-  <p>{{ t('home.photo_saved', doctor=visit['doctor'], date=visit['visit_date']|day(year=false)) if visit['photos'] else t('home.details_missing', doctor=visit['doctor'], date=visit['visit_date']|day(year=false)) }}</p>
-  <p class="sub">{{ visit['person'] }}</p>
-  <a class="btn btn-second small" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('home.add_details') }}</a>
-</section>
-{% endfor %}
-
-{% if later %}
-<section class="slip" aria-labelledby="later">
-  <h2 id="later">{{ t('home.later') }}</h2>
-  <div class="list">
-    {% for visit in later %}
-    {{ m.row(url_for('visits.show', visit_id=visit['id']), visit['visit_date']|day(true), visit['person'] ~ ', ' ~ visit['doctor']) }}
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{% if not (after or next or follow_ups or buy or details or later) %}
-<div class="slip">
-  <p>{{ t('home.nothing') }}</p>
-  {% if persons|length == 1 %}
-  <a class="btn btn-main" href="{{ url_for('visits.new', person_id=persons[0]['id']) }}">{{ t('visit.add') }}</a>
-  {% else %}
-  <a class="btn btn-main" href="{{ url_for('people.index') }}">{{ t('visit.add') }}</a>
   {% endif %}
 </div>
-{% endif %}
 {% endif %}
 {% endblock %}

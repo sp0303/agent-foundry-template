@@ -9,10 +9,11 @@ from datetime import date, timedelta
 from flask import Blueprint, abort, g, request
 
 from . import clock, versions
-from .brief import describe, person_history, timeline
+from .brief import (_order, _warning, build_brief, completed_visits, describe, kept,
+                    person_history, timeline, title_of, unanswered)
 from .forms import LONG, Form, FormError, Stale, clean, form_key, new_form_key, parse_milli, row_id
 from .doctors import name_key
-from .fmt import day, milli
+from .fmt import day, dose_display, fraction, milli
 from .text import t
 from .web import go, page, person_of, saved
 
@@ -335,18 +336,146 @@ def with_run_out(medicine, today: date | None = None) -> dict:
     return row
 
 
+def _stopped_dates(events: list) -> dict[int, str]:
+    live: dict[int, list[str]] = {}
+    for event in events:
+        mid = event["medicine_id"]
+        if event["kind"] == "stopped" and event["event_date"]:
+            live.setdefault(mid, []).append(event["event_date"])
+        elif event["kind"] == "stop_undone" and live.get(mid):
+            live[mid].pop()
+    return {mid: dates[-1] for mid, dates in live.items() if dates}
+
+
+def _history_what(entry: dict) -> str:
+    kind, name, frm, to = entry["kind"], entry["name"], entry["frm"] or {}, entry["to"] or {}
+    if kind == "started":
+        label = title_of(name, to.get("strength"))
+        if to.get("pattern") or to.get("units_milli"):
+            return f"{label}, {dose_display(to)}"
+        return label
+    if kind == "stopped":
+        return title_of(name, frm.get("strength"))
+    unknown = t("dose.unknown")
+    strength_changed = frm.get("strength") != to.get("strength")
+    old_has_dose = bool(frm.get("pattern") or frm.get("units_milli"))
+    new_has_dose = bool(to.get("pattern") or to.get("units_milli"))
+    old_dose = dose_display(frm)
+    new_dose = dose_display(to)
+    dose_changed = (old_has_dose != new_has_dose) or (old_dose != new_dose)
+    old_strength, new_strength = frm.get("strength") or unknown, to.get("strength") or unknown
+    if strength_changed and dose_changed:
+        return t("change.both", name=name, old=f"{old_strength}, {old_dose}",
+                 new=f"{new_strength}, {new_dose}")
+    if strength_changed:
+        return t("change.both", name=name, old=old_strength, new=new_strength)
+    label = title_of(name, to.get("strength"))
+    if not dose_changed:
+        old_units, new_units = frm.get("units_milli"), to.get("units_milli")
+        old_dose = t("dose.per_day", units=fraction(milli(old_units))) if old_units else unknown
+        new_dose = t("dose.per_day", units=fraction(milli(new_units))) if new_units else unknown
+    return t("change.dose", name=label, old=old_dose, new=new_dose)
+
+
+def _change_subline(when: str, note: str | None) -> str:
+    return f"{when}. {note}" if note else f"{when}."
+
+
+def _since_changes(store, person_id: int, medicines: list, events: list) -> dict:
+    """The same changes the next brief would list (or since the last completed visit if none
+    is planned), splitting strength changes into was/now cards."""
+    empty = {"since_visit": None, "since_basis": "none", "since_warning": None,
+             "med_tags": {}, "strength_changes": [], "other_changes": []}
+    planned = store.query(
+        "SELECT v.* FROM visits v "
+        "WHERE v.family_id=:fid AND v.person_id=:p AND v.status='planned' AND v.visit_date>=:today "
+        "ORDER BY v.visit_date, COALESCE(v.visit_time, '00:00'), v.id LIMIT 1",
+        {"p": person_id, "today": clock.today().isoformat()})
+    completed = completed_visits(store, person_id)
+    med_tags: dict = {}
+    if planned:
+        next_brief = build_brief(store, planned[0])
+        since = next_brief["since"]
+        basis = next_brief["basis"]
+        warning = next_brief["warning"]
+        med_tags = {m["id"]: m["tag"] for m in next_brief["medicines"] if m["tag"]}
+    elif completed:
+        since = dict(max(completed, key=_order))
+        basis = "same_doctor"
+        warning = _warning(unanswered(completed, since))
+    else:
+        return empty
+    if since is None:
+        return {**empty, "since_basis": basis, "since_warning": warning}
+    entries = kept(timeline(medicines, events), since, basis)
+    prescribers = {e["id"]: e["prescriber"] for e in events}
+    if not planned:
+        for entry in entries:
+            if entry["kind"] == "started":
+                med_tags[entry["medicine_id"]] = "started"
+            elif entry["kind"] == "changed":
+                med_tags.setdefault(entry["medicine_id"], "changed")
+    strength_changes, other_changes = [], []
+    for entry in entries:
+        described = describe(entry)
+        frm, to = entry["frm"] or {}, entry["to"] or {}
+        if entry["kind"] == "changed" and frm.get("strength") != to.get("strength"):
+            old_has_dose = bool(frm.get("pattern") or frm.get("units_milli"))
+            new_has_dose = bool(to.get("pattern") or to.get("units_milli"))
+            old_dose = dose_display(frm)
+            new_dose = dose_display(to)
+            dose_changed = (old_has_dose != new_has_dose) or (old_dose != new_dose)
+            strength_changes.append({
+                "name": entry["name"],
+                "verb": described["verb"],
+                "was": frm.get("strength") or t("dose.unknown"),
+                "now": to.get("strength") or t("dose.unknown"),
+                "dose_changed": dose_changed,
+                "old_dose": old_dose if dose_changed else None,
+                "new_dose": new_dose if dose_changed else None,
+                "date": described["date"],
+                "reason": entry["reason"],
+                "prescriber": prescribers.get(entry["seq"]),
+            })
+        else:
+            other_changes.append({
+                "verb": described["verb"],
+                "what": _history_what(entry),
+                "line": _change_subline(described["date"], described["note"]),
+            })
+    return {
+        "since_visit": since,
+        "since_basis": basis,
+        "since_warning": warning,
+        "med_tags": med_tags,
+        "strength_changes": strength_changes,
+        "other_changes": other_changes,
+    }
+
+
 @bp.get("/people/<int:person_id>/medicines")
 def index(person_id):
     person = g.store.get("persons", person_id)
-    rows = [with_run_out(m) for m in g.store.query(
-        "SELECT * FROM medicines WHERE family_id=:fid AND person_id=:p ORDER BY name COLLATE NOCASE, id",
-        {"p": person_id})]
+    raw_medicines, events = person_history(g.store, person_id)
+    changes = _since_changes(g.store, person_id, raw_medicines, events)
+    stopped_dates = _stopped_dates(events)
+    rows = []
+    for m in sorted(raw_medicines, key=lambda r: (r["name"].casefold(), r["id"])):
+        item = with_run_out(m)
+        item["tag"] = changes["med_tags"].get(m["id"])
+        if m["status"] == "stopped":
+            item["stopped_date"] = stopped_dates.get(m["id"])
+        rows.append(item)
     current = [m for m in rows if m["status"] == "current"]
+    buy_soon = sorted((m for m in current if m.get("buy_soon")), key=lambda m: m["run_out"])
+    taking = buy_soon + [m for m in current if not m.get("buy_soon")]
     return page("medicines.html", person=person,
-                buy_soon=sorted((m for m in current if m.get("buy_soon")), key=lambda m: m["run_out"]),
+                buy_soon=buy_soon,
                 current=[m for m in current if not m.get("buy_soon")],
+                taking=taking,
                 stopped=[m for m in rows if m["status"] == "stopped"],
-                void=[m for m in rows if m["status"] == "void"])
+                void=[m for m in rows if m["status"] == "void"],
+                **changes)
 
 
 @bp.route("/people/<int:person_id>/medicines/new", methods=["GET", "POST"])
@@ -393,9 +522,11 @@ def _history_rows(medicine) -> list:
         kind = event["kind"]
         entry = {"kind": kind, "name": event["name"], "purpose": event["purpose"], "reason": event["reason"],
                  "date": event["event_date"], "frm": current, "to": values}
-        words = describe(entry) if kind in ("started", "changed", "stopped") else {
-            "verb": t(f"change.{kind}"), "what": "", "date": describe({**entry, "kind": "stopped"})["date"],
-            "note": None}
+        if kind in ("started", "changed", "stopped"):
+            words = {**describe(entry), "what": _history_what(entry)}
+        else:
+            words = {"verb": t(f"change.{kind}"), "what": "",
+                     "date": describe({**entry, "kind": "stopped"})["date"], "note": None}
         rows.append({**words, "by": event["recorded_by"], "kind": kind, "photo": event["source"] == "photo"})
         current = values
     return rows[::-1]

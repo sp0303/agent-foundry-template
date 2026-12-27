@@ -1,4 +1,6 @@
 """Medicines, their history and run-out dates (A5 and PRD item 2)."""
+import re
+
 import pytest
 
 from conftest import text
@@ -9,13 +11,16 @@ def test_twenty_tablets_at_two_a_day(owner, now):
     medicine = owner.add_medicine(person, morning="1", night="1", stock="20")
     page = owner.page(f"/medicines/{medicine}")
     assert "Runs out 14 Jan 2027. Enough up to 13 Jan. This is an estimate from the stock on 4 Jan" in page
-    assert "Metformin runs out" not in owner.page("/")  # ten days away
+    assert "Buy soon: Metformin" not in owner.page("/")  # ten days away
     now.advance(days=2)
-    assert "Metformin runs out" not in owner.page("/")  # eight days away
+    assert "Buy soon: Metformin" not in owner.page("/")  # eight days away
     now.advance(days=1)
-    assert owner.page("/").count("Metformin runs out 14 Jan.") == 1  # seven days
+    home = owner.page("/")
+    assert home.count("Buy soon: Metformin") == 1  # seven days
+    assert home.count("Runs out 14 Jan. This is an estimate.") == 1  # seven days
     now.advance(days=20)
-    assert "Metformin runs out 14 Jan." in owner.page("/")  # already past
+    home = owner.page("/")
+    assert "Buy soon: Metformin" in home and "Runs out 14 Jan. This is an estimate." in home  # already past
 
 
 def test_half_tablets_and_no_stock_left(owner, now):
@@ -150,3 +155,78 @@ def test_action_pages(owner, action):
     medicine = owner.add_medicine(person, strength="500 mg", morning="1", night="1")
     page = owner.page(f"/medicines/{medicine}/{action}")
     assert 'name="seen"' in page and "500 mg" in page
+
+
+def test_changed_since_shows_old_and_new_strength(owner, now):
+    person = owner.add_person()
+    amlo = owner.add_medicine(person, "Amlodipine", strength="2.5 mg", morning="1", start_date=now.day(-30))
+    glime = owner.add_medicine(person, "Glimepiride", strength="1 mg", morning="1", start_date=now.day(-30))
+    visit = owner.add_visit(person, now.day(-10), doctor="Dr Menon")
+    owner.wrap(visit, "medicines", {"changed_any": "no"})
+    owner.change(amlo, now.day(-2), strength="5 mg", morning="1", reason="BP high", changed_by="Dr Rao")
+    owner.stop(glime, now.day(-1), "Sugar low")
+    owner.add_medicine(person, "Vitamin B12", strength="1500 mcg", morning="0.5", start_date=now.day(-1))
+
+    page = owner.page(f"/people/{person}/medicines")
+    assert "Changed since 25 Dec 2026" in page
+    section = re.search(r'<section class="slip" aria-labelledby="changed">(.*?)</section>', page, re.S)[1]
+    assert 'class="was-now"' in section
+    assert "2.5 mg" in section and "5 mg" in section
+    assert "BP high" in section and "Dr Rao" in section
+    changes = re.search(r'<ul class="changes">(.*?)</ul>', section, re.S)[1]
+    assert "Stopped" in changes and "Glimepiride 1 mg" in changes and "Sugar low" in changes
+    assert "Started" in changes and "Vitamin B12 1500 mcg" in changes
+    assert "\u00bd-0-0" in changes and "0.5-0-0" not in changes
+    assert "Stopped 3 Jan 2027" in page
+
+
+def test_changed_since_with_strength_and_dose_change(owner, now):
+    person = owner.add_person()
+    med = owner.add_medicine(person, "Amlodipine", strength="2.5 mg", morning="0.5", start_date=now.day(-30))
+    visit = owner.add_visit(person, now.day(-10), doctor="Dr Menon")
+    owner.wrap(visit, "medicines", {"changed_any": "no"})
+    owner.change(med, now.day(-2), strength="5 mg", morning="1", reason="BP high")
+
+    page = owner.page(f"/people/{person}/medicines")
+    section = re.search(r'<section class="slip" aria-labelledby="changed">(.*?)</section>', page, re.S)[1]
+    assert "2.5 mg" in section and "5 mg" in section
+    assert "\u00bd-0-0" in section and "1-0-0" in section
+
+
+def test_changed_since_missing_dose_says_not_recorded(owner, now):
+    person = owner.add_person()
+    med = owner.add_medicine(person, "Amlodipine", strength="2.5 mg", start_date=now.day(-30))
+    visit = owner.add_visit(person, now.day(-10), doctor="Dr Menon")
+    owner.wrap(visit, "medicines", {"changed_any": "no"})
+    owner.change(med, now.day(-2), strength="5 mg", morning="1")
+
+    page = owner.page(f"/people/{person}/medicines")
+    section = re.search(r'<section class="slip" aria-labelledby="changed">(.*?)</section>', page, re.S)[1]
+    assert "2.5 mg" in section and "5 mg" in section
+    assert "Dose not recorded" in section and "1-0-0" in section
+    assert "no dose" not in section.lower()
+
+
+def test_medicines_single_list_buy_soon_first_and_missing_dose(owner, now):
+    person = owner.add_person()
+    owner.add_medicine(person, "Alpha", strength="50 mg")
+    owner.add_medicine(person, "Zeta", strength="10 mg", morning="1", stock="3")
+
+    page = owner.page(f"/people/{person}/medicines")
+    assert "Taking now, 2" in page
+    assert page.index("Zeta") < page.index("Alpha")
+    assert "Buy soon" in page and "an estimate" in page
+    alpha_row = re.search(r'<a class="row med-row"[^>]*>(?:(?!</a>).)*Alpha.*?</a>', page, re.S)[0]
+    assert "Dose not recorded" in alpha_row
+    assert "no dose" not in alpha_row.lower()
+
+
+def test_action_page_shows_big_strip_and_missing_dose(owner):
+    person = owner.add_person()
+    dosed = owner.add_medicine(person, "Metformin", strength="500 mg", morning="0.5", night="1")
+    page = owner.page(f"/medicines/{dosed}/change")
+    assert "strip-big" in page and "\u00bd" in page and "No dose" in page
+
+    missing = owner.add_medicine(person, "Tramadol", strength="50 mg")
+    page = owner.page(f"/medicines/{missing}/change")
+    assert "Dose not recorded" in page and "No dose" not in page

@@ -17,8 +17,8 @@
     <button class="btn btn-main" type="submit">{{ t('common.save') }}</button>
   </form>
 </div>
-<details>
+<details class="slip">
   <summary class="quiet">{{ t('follow_up.delete') }}</summary>
-  <div class="slip">{{ m.post_button(url_for('follow_ups.delete', follow_up_id=follow_up['id']), t('follow_up.delete'), 'btn-danger') }}</div>
+  {{ m.post_button(url_for('follow_ups.delete', follow_up_id=follow_up['id']), t('follow_up.delete'), 'btn-danger') }}
 </details>
 {% endblock %}

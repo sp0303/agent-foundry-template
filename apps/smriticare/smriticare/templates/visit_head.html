@@ -1,11 +1,21 @@
+{% import "macros.html" as m %}
+{% set dparts = (visit['visit_date']|day(true)).split() %}
 <div class="slip">
-  <p class="sub">{{ person['name'] }}</p>
-  <h1>{{ visit['visit_date']|day(true) }}{% if visit['visit_time'] %}, {{ visit['visit_time']|time_of_day }}{% endif %}</h1>
-  <p><b>{{ doctor['name'] }}</b>{% if visit['specialty'] %}, {{ visit['specialty'] }}{% endif %}{% if visit['place'] %}, {{ visit['place'] }}{% endif %}</p>
-  {% if visit['status'] == 'planned' %}
-  {% if visit['reason'] %}<p class="pre"><b>{{ t('visit.reason') }}:</b> {{ visit['reason'] }}</p>{% endif %}
-  {% if visit['tell_doctor'] %}<h2>{{ t('visit.tell') }}</h2><p class="pre">{{ visit['tell_doctor'] }}</p>{% endif %}
-  {% else %}<p><span class="tag tag-ok">{{ t('visit.status.completed') }}</span></p>{% endif %}
+  <div class="visit-head">
+    {{ m.cal(dparts[2], dparts[1], dparts[0], dparts[3]) }}
+    <div>
+      <p class="sub">{{ person['name'] }}</p>
+      <h1>{{ visit['visit_date']|day(true) }}{% if visit['visit_time'] %}, {{ visit['visit_time']|time_of_day }}{% endif %}</h1>
+      <p><b>{{ doctor['name'] }}</b>{% if visit['specialty'] %}, {{ visit['specialty'] }}{% endif %}{% if visit['place'] %}, {{ visit['place'] }}{% endif %}</p>
+      {% if visit['status'] == 'planned' %}
+      {% if visit['reason'] %}<p class="pre"><b>{{ t('visit.reason') }}:</b> {{ visit['reason'] }}</p>{% endif %}
+      {% else %}<p><span class="tag tag-ok">{{ t('visit.status.completed')|capitalize }}</span></p>{% endif %}
+    </div>
+  </div>
+  {% if visit['status'] == 'planned' and visit['tell_doctor'] %}
+  <h2>{{ t('visit.tell') }}</h2>
+  <p class="pre">{{ visit['tell_doctor'] }}</p>
+  {% endif %}
   <p><a href="{{ url_for('visits.calendar_file', visit_id=visit['id']) }}">{{ t('calendar.add') }}</a></p>
   <p class="hint">{{ t('calendar.hint') }}</p>
   <p><a class="quiet" href="{{ url_for('visits.edit', visit_id=visit['id']) }}">{{ t('visit.edit') }}</a></p>

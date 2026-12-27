@@ -8,16 +8,20 @@
 <section class="slip" aria-labelledby="photos">
   <h2 id="photos">{{ t('wrap.photos') }}</h2>
   {% if summary['photos'] %}
-  <ul class="items">{% for photo in summary['photos'] %}<li><a href="{{ url_for('reports.file', report_id=photo['id']) }}">{{ photo['title'] }}</a>{{ m.slip_link(photo) }}</li>{% endfor %}</ul>
+  {% for photo in summary['photos'] %}
+  {{ m.row(url_for('reports.file', report_id=photo['id']), photo['title'], tile='image') }}
+  {{ m.slip_link(photo) }}
+  {% endfor %}
   {% else %}<p class="sub">{{ t('wrap.no_photo') }}</p>{% endif %}
 </section>
-<a class="btn btn-main" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ t('wrap.add_details') }}</a>
+<a class="btn btn-main" href="{{ url_for('wrapup.index', visit_id=visit['id']) }}">{{ m.icon('pencil') }}<span>{{ t('wrap.add_details') }}</span></a>
 {{ m.copy_box('summary-text', text) }}
 <section class="slip" aria-labelledby="before">
   <h2 id="before">{{ t('visit.before') }}</h2>
   {% if visit['reason'] %}<p class="pre"><b>{{ t('visit.reason') }}:</b> {{ visit['reason'] }}</p>{% endif %}
   {% if visit['tell_doctor'] %}<p class="pre"><b>{{ t('visit.tell') }}:</b> {{ visit['tell_doctor'] }}</p>{% endif %}
-  {% if chosen %}<h3>{{ t('brief.reports') }}</h3><ul>{% for report in chosen %}<li><a href="{{ url_for('reports.file', report_id=report['id']) }}">{{ report['title'] }}</a></li>{% endfor %}</ul>{% endif %}
+  {% if chosen %}<h3>{{ t('brief.reports') }}</h3>
+  <div class="list">{% for report in chosen %}{{ m.row(url_for('reports.file', report_id=report['id']), report['title'], tile='file-text') }}{% endfor %}</div>{% endif %}
   {% if not (visit['reason'] or visit['tell_doctor'] or chosen) %}<p class="sub">{{ t('visit.nothing_before') }}</p>{% endif %}
 </section>
 <details>

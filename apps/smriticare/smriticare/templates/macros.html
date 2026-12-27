@@ -1,7 +1,11 @@
 {# `page` marks a form sent from a page, so a record removed meanwhile is explained (errors). #}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="page" value="1">{% endmacro %}
 
-{% macro back(href, label) %}<a class="back" href="{{ href }}">{{ label }}</a>{% endmacro %}
+{% macro mark() %}<svg class="mark" width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path class="mark-am" d="M10 .86a15 15 0 0 0 0 28.28z"/><path class="mark-noon" d="M10 .86a15 15 0 0 1 10 0v28.28a15 15 0 0 1-10 0z"/><path class="mark-night" d="M20 .86a15 15 0 0 1 0 28.28z"/></svg>{% endmacro %}
+
+{% macro icon(name, extra='') %}<svg class="i{{ ' ' ~ extra if extra }}" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') ~ '#i-' ~ name }}"/></svg>{% endmacro %}
+
+{% macro back(href, label) %}<a class="back" href="{{ href }}">{{ icon('chevron-left') }}<span>{{ label }}</span></a>{% endmacro %}
 
 {% macro errors_summary(errors) %}
 {% if errors %}
@@ -24,7 +28,7 @@
 
 {% macro hints(name, errors, hint) %}
 {% if hint %}<p class="hint" id="h-{{ name }}">{{ hint }}</p>{% endif %}
-{% if errors.get(name) %}<p class="field-error" id="e-{{ name }}">{{ errors[name] }}</p>{% endif %}
+{% if errors.get(name) %}<p class="field-error" id="e-{{ name }}">{{ icon('circle-alert') }}<span>{{ errors[name] }}</span></p>{% endif %}
 {% endmacro %}
 
 {% macro field(name, label, values, errors, type='text', hint=none, optional=false, required=false, maxlength=120, value=none, autocomplete=none, list=none, mode=none) %}
@@ -53,13 +57,15 @@
 </div>
 {% endmacro %}
 
-{% macro stepper(name, label, values, errors) %}
-<div class="step{% if errors.get(name) %} has-error{% endif %}">
-  <label for="f-{{ name }}">{{ label }}</label>
+{% macro stepper(name, label, values, errors, slot=none, glyph=none) %}
+{% set slot = slot or ('morning' if name.endswith('morning') else ('afternoon' if name.endswith('afternoon') else ('night' if name.endswith('night') else ''))) %}
+{% set glyph = glyph or {'morning': 'sunrise', 'afternoon': 'sun', 'night': 'moon'}.get(slot) %}
+<div class="step{% if slot %} step-{{ slot }}{% endif %}{% if errors.get(name) %} has-error{% endif %}">
+  <label for="f-{{ name }}">{% if glyph %}{{ icon(glyph) }}{% endif %}<span>{{ label }}</span></label>
   <div class="step-row">
-    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-{{ name }}" aria-label="{{ t('medicine.less', slot=label) }}">&minus;</button>
+    <button type="button" class="step-btn js-only" data-step="-0.5" data-for="f-{{ name }}" aria-label="{{ t('medicine.less', slot=label) }}">{{ icon('minus') }}</button>
     <input id="f-{{ name }}" name="{{ name }}" type="text" inputmode="decimal" maxlength="6" value="{{ values.get(name, '') }}" data-slot>
-    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-{{ name }}" aria-label="{{ t('medicine.more', slot=label) }}">+</button>
+    <button type="button" class="step-btn js-only" data-step="0.5" data-for="f-{{ name }}" aria-label="{{ t('medicine.more', slot=label) }}">{{ icon('plus') }}</button>
   </div>
   {{ hints(name, errors, none) }}
 </div>
@@ -81,11 +87,11 @@
 </div>
 {% if check.get('dose') %}<p class="hint">{{ check['dose'] }}</p>{% endif %}
 <fieldset>
-  <legend class="visually-hidden">{{ t('medicine.when') }} {{ t('common.optional') }}</legend>
+  <legend class="steps-title">{{ t('medicine.when') }} <span class="opt">{{ t('common.optional') }}</span></legend>
   <div class="steps">
-    {{ stepper(prefix ~ 'morning', t('dose.morning'), values, errors) }}
-    {{ stepper(prefix ~ 'afternoon', t('dose.afternoon'), values, errors) }}
-    {{ stepper(prefix ~ 'night', t('dose.night'), values, errors) }}
+    {{ stepper(prefix ~ 'morning', t('dose.morning'), values, errors, 'morning', 'sunrise') }}
+    {{ stepper(prefix ~ 'afternoon', t('dose.afternoon'), values, errors, 'afternoon', 'sun') }}
+    {{ stepper(prefix ~ 'night', t('dose.night'), values, errors, 'night', 'moon') }}
   </div>
 </fieldset>
 <details class="more"{% if more %} open{% endif %}>
@@ -98,21 +104,37 @@
 </div>
 {% endmacro %}
 
-{% macro strip(medicine) %}
+{% macro cal(month, day, dow, year, small=false) %}<span class="cal{{ ' cal-s' if small }}"><span class="cal-month">{{ month }}</span><span class="cal-day">{{ day }}</span><span class="cal-dow">{{ dow }}</span><span class="visually-hidden">{{ year }}</span></span>{% endmacro %}
+
+{% macro tag(word, tone='') %}<span class="tag{{ ' tag-' ~ tone if tone }}">{{ word }}</span>{% endmacro %}
+
+{% macro was_now(was, now) %}
+<p class="was-now"><span class="was"><span class="was-word">{{ t('dose.was') }}</span> <span class="was-value">{{ was }}</span></span><span class="join">{{ icon('arrow-right') }}</span><span class="now"><span class="was-word">{{ t('dose.now') }}</span> <span class="was-value">{{ now }}</span></span></p>
+{% endmacro %}
+
+{% macro strip(medicine, big=false) %}
 {% set cells = dose_cells(medicine['pattern']) %}
 {% if cells %}
-<span class="strip">
-  {% for part in cells %}
-  <span class="cell"><span class="cell-label">{{ t('dose.' ~ ['morning', 'afternoon', 'night'][loop.index0]) }}</span><span class="cell-value">{{ part }}</span></span>
+{% set shown = [cells[0]|fraction, cells[1]|fraction, cells[2]|fraction] %}
+{% set too_wide = (shown[0]|length > 4) or (shown[1]|length > 4) or (shown[2]|length > 4) %}
+{% endif %}
+{% if cells and not too_wide %}
+<span class="strip{{ ' strip-big' if big }}">
+  {% for part in shown %}{% set slot = ['am', 'noon', 'night'][loop.index0] %}
+  <span class="cell cell-{{ slot }}{{ ' is-none' if part == '0' }}"><span class="cell-label">{{ icon(['sunrise', 'sun', 'moon'][loop.index0]) }}<span>{{ t('dose.' ~ ['morning', 'afternoon', 'night'][loop.index0]) }}</span></span><span class="cell-value">{% if part == '0' %}<span class="dot"></span><span class="none-word">{{ t('dose.no_dose') }}</span>{% else %}{{ part }}{% endif %}</span></span>
   {% endfor %}
 </span>
 {% else %}
-<span class="dose">{{ (medicine|dose or t('dose.not_recorded'))|keep_doses }}</span>
+{% if medicine|dose %}<span class="dose">{{ (medicine|dose_display)|keep_doses }}</span>
+{% else %}<span class="tag tag-soon">{{ t('dose.none_recorded') }}</span>{% endif %}
 {% endif %}
 {% endmacro %}
 
-{% macro row(href, title, line=none) %}
-<a class="row" href="{{ href }}"><span class="row-title">{{ title }}</span>{% if line %}<span class="row-line">{{ line }}</span>{% endif %}</a>
+{% macro row(href, title, line=none, tile=none, tone='', lead=none, lang=none, strength=none) %}
+<a class="row{{ ' row-' ~ tone if tone }}" href="{{ href }}">
+  {% if lead %}{{ lead }}{% elif tile %}<span class="tile">{{ icon(tile) }}</span>{% endif %}
+  <span class="row-body"><span class="row-title"{% if lang %} lang="{{ lang }}"{% endif %}>{{ title }}{% if strength %} <span class="strength-text">{{ strength }}</span>{% endif %}</span>{% if line %}<span class="row-line">{{ line }}</span>{% endif %}</span>
+</a>
 {% endmacro %}
 
 {% macro post_button(action, label, style='btn-second', fields={}) %}
@@ -127,7 +149,7 @@
   <h2><label for="{{ id }}">{{ heading or t('copy.heading') }}</label></h2>
   <p class="hint">{{ t('copy.warning') }}</p>
   <textarea id="{{ id }}" readonly spellcheck="false" rows="14">{{ text }}</textarea>
-  <button class="btn btn-main js-only" type="button" data-copy="{{ id }}" data-copied="{{ t('copy.done') }}" data-selected="{{ t('copy.selected') }}">{{ t('copy.button') }}</button>
+  <button class="btn btn-main js-only" type="button" data-copy="{{ id }}" data-copied="{{ t('copy.done') }}" data-selected="{{ t('copy.selected') }}">{{ icon('copy') }}<span>{{ t('copy.button') }}</span></button>
   <p class="status" role="status" id="{{ id }}-status"></p>
 </section>
 {% endmacro %}

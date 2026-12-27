@@ -12,6 +12,6 @@
     {{ m.field('name', t('person.delete_type'), {}, errors, required=true, autocomplete='off') }}
     <button class="btn btn-danger" type="submit">{{ t('person.delete_button') }}</button>
   </form>
-  <p><a href="{{ url_for('people.show', person_id=person['id']) }}">{{ t('common.keep') }}</a></p>
+  <p><a class="quiet" href="{{ url_for('people.show', person_id=person['id']) }}">{{ t('common.keep') }}</a></p>
 </div>
 {% endblock %}

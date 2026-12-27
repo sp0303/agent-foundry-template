@@ -15,10 +15,10 @@
 {% include "slip_photo.html" %}
 <div class="slip">
   {% if running %}
-  <p class="notice" role="status">{{ t('slip.running') }}</p>
+  <p class="notice notice-soon" role="status">{{ t('slip.running') }}</p>
   <a class="btn btn-main" href="{{ url_for('slip.check', report_id=report['id']) }}">{{ t('slip.check_again') }}</a>
   {% elif retry %}
-  {% if not result %}<p>{{ t('slip.warning', company=notice['company'], timeout=timeout) }}</p>{% endif %}
+  {% if not result %}<p class="notice notice-soon">{{ t('slip.warning', company=notice['company'], timeout=timeout) }}</p>{% endif %}
   <form method="post" action="{{ url_for('slip.read', report_id=report['id']) }}" data-reading="{{ t('slip.reading') }}">
     {{ m.csrf() }}
     <button class="btn btn-main" type="submit">{{ t('slip.try_again') if result else t('slip.read_button') }}</button>

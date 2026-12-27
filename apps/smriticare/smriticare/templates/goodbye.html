@@ -4,6 +4,6 @@
 {% block content %}
 <div class="slip">
   <h1>{{ t('goodbye.title') }}</h1>
-  <p><a href="{{ url_for('public.welcome') }}">{{ t('goodbye.back') }}</a></p>
+  <p><a class="quiet" href="{{ url_for('public.welcome') }}">{{ t('goodbye.back') }}</a></p>
 </div>
 {% endblock %}

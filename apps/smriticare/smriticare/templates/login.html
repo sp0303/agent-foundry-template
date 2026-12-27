@@ -14,7 +14,7 @@
     {{ m.field('password', t('auth.password'), values, {}, type='password', required=true, maxlength=128, autocomplete='current-password') }}
     <button class="btn btn-main" type="submit">{{ t('auth.log_in') }}</button>
   </form>
-  <p><a href="{{ url_for('auth.recover') }}">{{ t('auth.forgot') }}</a></p>
-  <p><a href="{{ url_for('public.welcome') }}">{{ t('auth.new_here') }}</a></p>
+  <p><a class="quiet" href="{{ url_for('auth.recover') }}">{{ t('auth.forgot') }}</a></p>
+  <p><a class="quiet" href="{{ url_for('public.welcome') }}">{{ t('auth.new_here') }}</a></p>
 </div>
 {% endblock %}

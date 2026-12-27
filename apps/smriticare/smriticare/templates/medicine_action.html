@@ -8,9 +8,10 @@
   <h1>{{ t('medicine.action.' ~ action) }}</h1>
   {% if stale %}
   <p class="notice notice-problem" role="alert">{{ t('medicine.error.stale_named', name=stale_by, medicine=medicine['name']) if stale_by else t('medicine.error.stale') }}</p>
-  <p>{{ t('medicine.present') }} <b>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</b>, {{ medicine|dose or t('dose.not_recorded') }}{% if medicine['status'] != 'current' %}, {{ t('medicine.status.' ~ medicine['status']) }}{% endif %}</p>
+  <p>{{ t('medicine.present') }} <b>{{ medicine['name'] }} {{ medicine['strength'] or '' }}</b>, {{ medicine|dose_display }}{% if medicine['status'] != 'current' %}, {{ t('medicine.status.' ~ medicine['status']) }}{% endif %}</p>
   {% endif %}
   {{ m.errors_summary(errors) }}
+  <p>{{ m.strip(medicine, big=true) }}</p>
   {% if stale and not open_form %}{{ m.typed(posted) }}{% endif %}
   {% if open_form %}
   <form method="post">

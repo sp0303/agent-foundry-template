@@ -3,20 +3,27 @@
 {% block title %}{{ t('nav.reports') }}{% endblock %}
 {% block back %}{{ m.back(url_for('people.show', person_id=person['id']), t('person.back', name=person['name'])) }}{% endblock %}
 {% block content %}
+{% set kind_icons = {'blood': 'flask-conical', 'scan': 'scan-line', 'heart': 'heart-pulse', 'prescription': 'file-text', 'hospital': 'file-text', 'other': 'file-text'} %}
 <h1>{{ t('report.title', name=person['name']) }}</h1>
-<a class="btn btn-main" href="{{ url_for('reports.new', person_id=person['id']) }}">{{ t('report.add') }}</a>
-{% if not reports %}<div class="slip"><p>{{ t('report.empty') }}</p></div>{% endif %}
+<a class="btn btn-main" href="{{ url_for('reports.new', person_id=person['id']) }}">{{ m.icon('plus') }}<span>{{ t('report.add') }}</span></a>
+{% if not reports %}<div class="slip"><p>{{ t('report.empty') }}</p></div>{% else %}
+<ul class="todo top">
 {% for report in reports %}
-<article class="slip">
-  <h2>{{ report['title'] }}</h2>
-  <p class="sub">{{ report['report_date']|day }}, {{ t('report.kind.' ~ report['kind']) }}, {{ report['size_bytes']|file_size }}</p>
-  {% if report['visit_date'] %}<p class="sub"><a href="{{ url_for('visits.show', visit_id=report['visit_id']) }}">{{ t('report.from_visit', doctor=report['doctor'], date=report['visit_date']|day) }}</a></p>{% endif %}
-  <div class="actions">
-    <a class="btn btn-second small" href="{{ url_for('reports.file', report_id=report['id']) }}">{{ t('report.open') }}</a>
-    <a class="btn btn-second small" href="{{ url_for('reports.file', report_id=report['id'], download=1) }}">{{ t('report.download') }}</a>
+<li>
+  <span class="tile">{{ m.icon(kind_icons.get(report['kind'], 'file-text')) }}</span>
+  <div class="row-body">
+    <span class="row-title">{{ report['title'] }}</span>
+    <span class="row-line">{{ report['report_date']|day }}, {{ t('report.kind.' ~ report['kind']) }}, {{ report['size_bytes']|file_size }}</span>
+    {% if report['visit_date'] %}<span class="row-line"><a href="{{ url_for('visits.show', visit_id=report['visit_id']) }}">{{ t('report.from_visit', doctor=report['doctor'], date=report['visit_date']|day) }}</a></span>{% endif %}
+    <div class="links">
+      <a class="btn btn-second small" href="{{ url_for('reports.file', report_id=report['id']) }}">{{ t('report.open') }}</a>
+      <a class="quiet" href="{{ url_for('reports.file', report_id=report['id'], download=1) }}">{{ t('report.download') }}</a>
+      <a class="quiet" href="{{ url_for('reports.edit', report_id=report['id']) }}">{{ t('report.edit_link') }}</a>
+      {{ m.slip_link(report) }}
+    </div>
   </div>
-  <p><a class="quiet" href="{{ url_for('reports.edit', report_id=report['id']) }}">{{ t('report.edit_link') }}</a></p>
-  {{ m.slip_link(report) }}
-</article>
+</li>
 {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}
