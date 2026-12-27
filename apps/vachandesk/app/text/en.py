@@ -520,6 +520,7 @@ TEXT = {
     "billing.see_note": "See what you noted",
     "billing.set_aside": "You billed {amount} for this, and that answer was set aside",
     "billing.set_aside_earlier": "You already billed {amount} for this, on an answer that was set aside. Don't bill it twice.",
+    "billing.see_set_aside": "See that answer",
     "billing.over": "You billed {amount} more than agreed",
 
     "csv.set_aside": "Answer set aside",

@@ -16,7 +16,7 @@
 {% if refused[0] != item.id %}{{ m.post(url_for('extras.unbilled', item_id=refused[0]), 'action.undo_billed', fields={'billing': undo_refused}) }}{% endif %}
 {% endif %}
 {% for w in warnings %}
-<p class="billing-note">{{ t(w.key, amount=rupees(w.amount)) }}{% if w.id != item.id %} <a href="{{ url_for('extras.view', item_id=w.id) }}">{{ t('noted.see_answer') }}</a>{% endif %}</p>
+<p class="billing-note">{{ t(w.key, amount=rupees(w.amount)) }}{% if w.id != item.id %} <a href="{{ url_for('extras.view', item_id=w.id) }}">{{ t('billing.see_set_aside') }}</a>{% endif %}</p>
 {{ m.post(url_for('extras.unbilled', item_id=w.id), 'action.undo_billed', fields={'billing': w.billing}) }}
 {% endfor %}
 {% if errors.get('send') %}<p class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ t(errors.send) }}</p>{% endif %}
@@ -33,11 +33,11 @@
   <h2 id="record-head">{{ t('item.record') }}</h2>
   {% if record %}
   <p>{{ t('item.said_yes', name=record.approver_name, when=moment(record.approved_at)) }}</p>
+  <blockquote>{{ offer.sentence }}</blockquote>
   {% else %}
   <p>{{ t('item.said_no', when=moment(item.closed_at)) }}</p>
   {% if item.decline_reason %}<p>{{ t('item.reason') }}</p><blockquote class="pre">{{ item.decline_reason }}</blockquote>{% endif %}
   {% endif %}
-  <blockquote>{{ offer.sentence }}</blockquote>
   <p>{{ t('item.set_aside_on', date=day_of(item.set_aside_at)) }}</p>
   <h3 class="small-head">{{ t('item.your_reason') }}</h3>
   <p class="pre">{{ item.set_aside_reason }}</p>
