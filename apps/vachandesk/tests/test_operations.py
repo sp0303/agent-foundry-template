@@ -1,18 +1,24 @@
 """K13 and the operator's commands."""
+import gzip
 import os
-import shutil
-import sqlite3
 import time
+import uuid
 from pathlib import Path
 
 import pytest
+from bson import json_util
 
 from app import cli, create_app, db, links
-from conftest import FAST_HASH, Owner, Visitor, approve_extra, dump, visit
+from conftest import FAST_HASH, TEST_MONGO_URL, Owner, Visitor, approve_extra, dump, visit, whole
 
 
 def reopen(app):
-    fresh = create_app({"DATA_DIR": app.config["DATA_DIR"], "PASSWORD_HASH_METHOD": FAST_HASH})
+    fresh = create_app({
+        "DATA_DIR": app.config["DATA_DIR"],
+        "MONGO_URL": app.config["MONGO_URL"],
+        "MONGO_DB": app.config["MONGO_DB"],
+        "PASSWORD_HASH_METHOD": FAST_HASH,
+    })
     fresh.testing = True
     return fresh
 
@@ -48,28 +54,60 @@ def test_privacy_shows_operator(app):
     assert "op@example.com" in html and "cannot be edited in the app" in html
 
 
-def test_healthz_fails_without_a_database(tmp_path):
-    app = create_app({"DATA_DIR": str(tmp_path / "none")})
-    assert app.test_client().get("/healthz").status_code == 503
+def test_healthz_fails_without_a_database(tmp_path, mongo_client):
+    name = f"vd_t_empty_{uuid.uuid4().hex[:12]}"
+    try:
+        app = create_app({
+            "DATA_DIR": str(tmp_path / "none"),
+            "MONGO_URL": TEST_MONGO_URL,
+            "MONGO_DB": name,
+        })
+        assert app.test_client().get("/healthz").status_code == 503
+    finally:
+        mongo_client.drop_database(name)
 
 
-def test_backup_and_restore(app, owner, tmp_path, fake_clock):
+def test_backup_and_restore(app, owner, tmp_path, fake_clock, mongo_client):
     item = approve_extra(owner, owner.project())
     link = owner.link(item)
     before = dump(app, owner.id)
     result = app.test_cli_runner().invoke(args=["backup"])
+    assert result.exit_code == 0, result.output
     backup = Path(result.output.strip())
-    assert backup.exists() and backup.stat().st_mode & 0o777 == 0o600
+    assert backup.exists() and backup.name.endswith(".jsonl.gz")
+    assert backup.stat().st_mode & 0o777 == 0o600
     token = link.rsplit("/", 1)[1].encode()
-    assert token not in backup.read_bytes()
-    restored = tmp_path / "restored"
-    restored.mkdir()
-    shutil.copy(backup, restored / "data.db")
-    shutil.copy(Path(app.config["DATA_DIR"]) / "link.key", restored / "link.key")
-    second = create_app({"DATA_DIR": str(restored), "PASSWORD_HASH_METHOD": FAST_HASH})
-    cli.initialise(second.config)
-    assert dump(second, owner.id) == before
-    assert "Already confirmed" in Visitor(second, link).text()
+    raw = gzip.decompress(backup.read_bytes())
+    assert token not in raw
+    lines = [json_util.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    assert len(lines) >= 3
+    assert lines[0].get("version") == db.latest_version()
+    for doc in lines[1:-1]:
+        assert "lease" not in doc
+    assert "value" in lines[-1]
+
+    restored_dir = tmp_path / "restored"
+    restored_dir.mkdir()
+    (restored_dir / "link.key").write_bytes((Path(app.config["DATA_DIR"]) / "link.key").read_bytes())
+    second_db = f"vd_t_restored_{uuid.uuid4().hex[:12]}"
+    try:
+        second = create_app({
+            "DATA_DIR": str(restored_dir),
+            "MONGO_URL": TEST_MONGO_URL,
+            "MONGO_DB": second_db,
+            "PASSWORD_HASH_METHOD": FAST_HASH,
+        })
+        restore_res = second.test_cli_runner().invoke(args=["restore", str(backup)])
+        assert restore_res.exit_code == 0, restore_res.output
+        cli.initialise(second.config)
+        assert dump(second, owner.id) == before
+        assert "Already confirmed" in Visitor(second, link).text()
+
+        # Restore into a non-empty database must be refused.
+        refused = second.test_cli_runner().invoke(args=["restore", str(backup)])
+        assert refused.exit_code != 0
+    finally:
+        mongo_client.drop_database(second_db)
 
 
 def test_old_backups_are_removed(app):
@@ -90,9 +128,11 @@ def test_cleanup_drops_dead_sessions_and_attempts(app, owner, fake_clock):
 
 def test_token_is_nowhere_in_the_database(app, owner):
     item = owner.extra(owner.project())
-    token = owner.link(item).rsplit("/", 1)[1].encode()
-    for file in Path(app.config["DATA_DIR"]).rglob("data.db*"):
-        assert token not in file.read_bytes()
+    token = owner.link(item).rsplit("/", 1)[1]
+    mdb = db.mongo(app.config)
+    for col in ("workspaces", "sessions", "devices", "throttle", "meta"):
+        for doc in mdb[col].find({}):
+            assert token not in json_util.dumps(doc)
 
 
 def test_lost_key_keeps_old_links_working(app, owner):
@@ -136,6 +176,10 @@ def test_delete_workspace(app, owner):
                                                "password": owner.password})
     assert response.location == "/goodbye"
     assert all(rows == [] for rows in dump(app, gone).values())
+    mdb = db.mongo(app.config)
+    assert mdb.workspaces.find_one({"_id": gone}) is None
+    assert mdb.sessions.count_documents({"workspace_id": gone}) == 0
+    assert mdb.devices.count_documents({"workspace_id": gone}) == 0
     for link in mine:
         assert app.test_client().get(link).status_code == 404
     assert owner.get("/").location == "/welcome"
@@ -150,8 +194,8 @@ def test_report_week_four(app, fake_clock, day, active):
     fake_clock.forward(days=day)
     one.get("/")
     fake_clock.forward(days=40)
-    rows = cli.report_rows(app.config["DATA_DIR"])
-    assert rows == [("none", 1, 0, 0, 0, 1, active)]
+    output = app.test_cli_runner().invoke(args=["report"]).output
+    assert f"none\t1\t0\t0\t0\t1\t{active}" in output
 
 
 def test_report_counts_two_channels(make_app, fake_clock):
@@ -160,9 +204,8 @@ def test_report_counts_two_channels(make_app, fake_clock):
     a, b = Owner(app, "one", "PRIVATE-NAME"), Owner(app, "two", "PRIVATE-2")
     c = app.test_client()
     signup(app, c, login_name="three", code="BBBB")
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    conn.execute("UPDATE workspaces SET channel='alpha' WHERE login_name IN ('one','two')")
-    conn.close()
+    with whole(app, write=True) as conn:
+        conn.execute("UPDATE workspaces SET channel='alpha' WHERE login_name IN ('one','two')")
     item = approve_extra(a, a.project(), price="4321", title="PRIVATE-EXTRA")
     a.ok(a.post(f"/items/{item}/billed"))
     b.extra(b.project())
@@ -174,14 +217,18 @@ def test_report_counts_two_channels(make_app, fake_clock):
 
 
 def test_migration_copies_an_existing_database_first(app, owner, monkeypatch, tmp_path):
-    extra = tmp_path / "003_more.sql"
-    extra.write_text("BEGIN; CREATE TABLE more(x); PRAGMA user_version = 3; COMMIT;")
     found = db.migrations()
-    monkeypatch.setattr(db, "migrations", lambda: found + [(3, extra)])
+    old_version = found[-1][0]
+    new_version = old_version + 1
+    extra = tmp_path / f"{new_version:03d}_more.sql"
+    extra.write_text(f"BEGIN; CREATE TABLE more(x); PRAGMA user_version = {new_version}; COMMIT;")
+    monkeypatch.setattr(db, "migrations", lambda: found + [(new_version, extra)])
     cli.initialise(app.config)
-    backups = list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.db"))
+    backups = list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.jsonl.gz"))
     assert len(backups) == 1
-    assert sqlite3.connect(backups[0]).execute("PRAGMA user_version").fetchone()[0] == 2
+    first_line = gzip.decompress(backups[0].read_bytes()).decode("utf-8").splitlines()[0]
+    assert json_util.loads(first_line)["version"] == old_version
+    assert db.version(db.mongo(app.config)) == new_version
     monkeypatch.setattr(db, "migrations", lambda: found)
     with pytest.raises(SystemExit):
         cli.initialise(app.config)

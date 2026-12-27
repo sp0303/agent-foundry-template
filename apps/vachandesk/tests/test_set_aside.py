@@ -10,19 +10,16 @@ import pytest
 from app import db
 from app.cli import initialise
 
-from conftest import Owner, approve_extra, dump, race, text_of, visit
+from conftest import Owner, approve_extra, dump, race, text_of, visit, whole
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
 
 def direct(owner, *statements):
     """SQL as a bug, or a person with the file, would run it: around the app."""
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    try:
+    with whole(owner.app, write=True) as conn:
         for sql, *params in statements:
             conn.execute(sql, params)
-    finally:
-        conn.close()
 
 
 def confirmed_scope(owner):
@@ -93,11 +90,8 @@ def answered(owner, title="Landing page", price="4000", name="Ravi Stranger", **
 
 def rows_in(owner, table, item):
     column = "id" if table == "items" else "item_id"
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    try:
+    with whole(owner.app) as conn:
         return [tuple(r) for r in conn.execute(f"SELECT * FROM {table} WHERE {column}=?", (item,))]
-    finally:
-        conn.close()
 
 
 def test_w1_it_leaves_every_figure(owner):
@@ -454,36 +448,36 @@ def test_reads_of_items_go_through_the_view():
     assert raw == []
 
 
-def test_w11_a_filled_first_version_database_is_brought_up(make_app, monkeypatch):
-    found = db.migrations()
-    monkeypatch.setattr(db, "migrations", lambda: found[:1])
+def test_w11_a_filled_first_version_database_is_brought_up(make_app):
     app = make_app()
-    # Stand in for the view while the data is made: at version 1 nothing is set aside.
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    conn.execute("CREATE VIEW items_now AS SELECT *, NULL AS answer, NULL AS set_aside_at, "
-                 "NULL AS set_aside_reason FROM items")
     owner = Owner(app)
     project, item = answered(owner)
     owner.ok(owner.post(f"/items/{item}/billed"))
     owner.noted(project)
     confirmed_scope(owner)
-    conn.execute("DROP VIEW items_now")
     tables = ("workspaces", "clients", "projects", "items", "approvals", "billings")
 
     def everything():
-        return {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1")] for t in tables}
+        with whole(app) as conn:
+            return {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1")] for t in tables}
 
     before = everything()
-    monkeypatch.setattr(db, "migrations", lambda: found)
+    mdb = db.mongo(app.config)
+    mdb.workspaces.update_many({}, {"$set": {"schema": 1}, "$unset": {"tables.set_asides": ""}})
+    mdb.meta.update_one({"_id": "schema"}, {"$set": {"version": 1}})
     initialise(app.config)
-    assert len(list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.db"))) == 1
-    assert db.version(conn) == 2 and everything() == before
+    backups = list(Path(app.config["DATA_DIR"], "backups").glob("before-migration-*.jsonl.gz"))
+    assert len(backups) == 1
+    assert db.version(mdb) == db.latest_version()
+    assert mdb.workspaces.find_one({"_id": owner.id})["schema"] == db.latest_version()
+    assert everything() == before
     assert "₹56,000" in owner.text(f"/projects/{project}")
     owner.ok(set_aside(owner, item))
-    conn.execute("DELETE FROM workspaces WHERE id=?", (owner.id,))
-    for table in (*tables, "set_asides", "dead_links", "fresh_links"):
-        assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
-    conn.close()
+    with whole(app, write=True) as conn:
+        conn.execute("DELETE FROM workspaces WHERE id=?", (owner.id,))
+    with whole(app) as conn:
+        for table in (*tables, "set_asides", "dead_links", "fresh_links"):
+            assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
 
 
 @pytest.mark.parametrize("answer", ["approved", "declined"])

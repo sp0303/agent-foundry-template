@@ -4,7 +4,7 @@ import re
 import pytest
 
 from app import tally
-from conftest import Owner, text_of
+from conftest import Owner, text_of, whole
 
 HUGE = "9" * 5000
 
@@ -38,10 +38,8 @@ def test_delivery_arithmetic_cannot_raise():
 def test_a_stored_extreme_date_does_not_break_the_workspace(owner):
     project = owner.project(delivery_date="2026-07-10")
     owner.noted(project, extra_days="5")
-    from app import db
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    conn.execute("UPDATE projects SET delivery_date='9999-12-31'")
-    conn.close()
+    with whole(owner.app, write=True) as conn:
+        conn.execute("UPDATE projects SET delivery_date='9999-12-31'")
     for path in ("/", "/clients", f"/projects/{project}", f"/projects/{project}/statement",
                  f"/projects/{project}/edit"):
         assert owner.get(path).status_code == 200, path
@@ -99,7 +97,7 @@ def test_project_limit_keeps_what_was_typed(make_app):
     owner.project()
     typed = {"title": "TYPED TITLE", "agreed_price": "777", "included": "TYPED SCOPE",
              "not_included": "TYPED NOT", "delivery_date": "2026-07-01"}
-    response = owner.post("/clients/1/projects/new", typed)
+    response = owner.post(f"/clients/{owner.one('SELECT id FROM clients')}/projects/new", typed)
     html = response.get_data(as_text=True)
     assert response.status_code == 409 and "limit for projects" in text_of(response)
     assert all(value in html for value in typed.values())

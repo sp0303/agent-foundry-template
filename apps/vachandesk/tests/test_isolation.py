@@ -101,7 +101,9 @@ def test_store_refuses_an_unscoped_query(app):
 
 def test_no_raw_connections_outside_the_allowed_modules():
     allowed = {"db.py", "store.py", "auth.py", "links.py", "cli.py"}
-    raw = re.compile(r"\.execute(many|script)?\(|sqlite3|db\.get\(\)\.|db\.connect\(|\.conn\b")
+    raw = re.compile(
+        r"\.execute(many|script)?\(|sqlite3|pymongo|MongoClient|db\.mongo\(|db\.get\(\)\.|db\.connect\(|\.conn\b"
+    )
     offenders = [(f.name, line) for f in APP.rglob("*.py") if f.name not in allowed
                  for line in f.read_text().splitlines() if raw.search(line)]
     assert offenders == []

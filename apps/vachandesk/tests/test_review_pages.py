@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app import db, money
-from conftest import Owner, approve_extra, visit
+from app import money
+from conftest import Owner, approve_extra, visit, whole
 
 PUBLIC_NOTE = "Noted by Kite Studio, not confirmed by link"
 APP = Path(__file__).resolve().parents[1] / "app"
@@ -143,18 +143,17 @@ def test_the_download_has_every_row_and_column(owner):
     owner.noted(project)
     archive = zipfile.ZipFile(io.BytesIO(owner.get("/settings/export").data))
     data = json.loads(archive.read("data.json"))
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    hidden = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}
-    for table in ("workspaces", "clients", "projects", "items", "approvals", "questions",
-                  "billings", "set_asides"):
-        source = "items_now" if table == "items" else table  # items are downloaded from the view
-        columns = [r[1] for r in conn.execute(f"PRAGMA table_info({source})") if r[1] not in hidden]
-        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-        text = archive.read(f"csv/{table}.csv").decode("utf-8-sig")
-        rows = list(csv.reader(io.StringIO(text)))
-        assert rows[0] == columns and len(rows) == count + 1, table
-        assert len(data[table]) == count and all(set(r) == set(columns) for r in data[table]), table
-    conn.close()
+    with whole(owner.app) as conn:
+        hidden = {"password_hash", "recovery_hash", "link_nonce", "link_hash", "form_key"}
+        for table in ("workspaces", "clients", "projects", "items", "approvals", "questions",
+                      "billings", "set_asides"):
+            source = "items_now" if table == "items" else table  # items are downloaded from the view
+            columns = [r[1] for r in conn.execute(f"PRAGMA table_info({source})") if r[1] not in hidden]
+            count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            text = archive.read(f"csv/{table}.csv").decode("utf-8-sig")
+            rows = list(csv.reader(io.StringIO(text)))
+            assert rows[0] == columns and len(rows) == count + 1, table
+            assert len(data[table]) == count and all(set(r) == set(columns) for r in data[table]), table
 
 
 def test_the_unbilled_list_keeps_items_that_add_days(owner):

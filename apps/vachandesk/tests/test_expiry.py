@@ -60,15 +60,13 @@ def test_waiting_for_the_lock_cannot_let_a_late_yes_in(owner, fake_clock):
     client = visit(owner, item)
     fake_clock.set(2026, 6, 30, 23, 59, 59)
     shown = client.shown()
-    blocker = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    blocker.execute("BEGIN IMMEDIATE")
+    mdb = db.mongo(owner.app.config)
     result = []
     thread = threading.Thread(target=lambda: result.append(client.approve("Neha", shown)))
-    thread.start()
-    thread.join(0.15)
-    fake_clock.set(2026, 7, 1, 0, 0, 0)
-    blocker.execute("ROLLBACK")
-    blocker.close()
+    with db.hold(owner.id, mdb):
+        thread.start()
+        thread.join(0.15)
+        fake_clock.set(2026, 7, 1, 0, 0, 0)
     thread.join(10)
     assert result[0].status_code == 409
 

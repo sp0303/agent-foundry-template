@@ -5,8 +5,7 @@ import sqlite3
 
 import pytest
 
-from app import db
-from conftest import Owner, dump, text_of, visit
+from conftest import Owner, dump, text_of, visit, whole
 
 
 @pytest.fixture
@@ -23,13 +22,6 @@ def stored(owner):
     other = Owner(owner.app, login="other", business="Other Works")
     return {"owner": owner, "other": other, "approved": approved, "sent": sent, "note": note,
             "draft": draft, "mine": owner.id, "theirs": other.id}
-
-
-def connections(app):
-    path = db.path(app.config["DATA_DIR"])
-    plain = sqlite3.connect(path, isolation_level=None)  # recursive_triggers stays off
-    plain.execute("PRAGMA foreign_keys=ON")
-    return [db.connect(path), plain]
 
 
 COLUMNS = "login_name,password_hash,recovery_hash,created_at"
@@ -58,22 +50,24 @@ ATTACKS = [
 ]
 
 
+@pytest.mark.parametrize("recursive", [True, False])
 @pytest.mark.parametrize("sql", ATTACKS)
-def test_replace_and_renumber_are_refused(stored, sql):
+def test_replace_and_renumber_are_refused(stored, sql, recursive):
     app = stored["owner"].app
     before = dump(app, stored["mine"]), dump(app, stored["theirs"])
-    for conn in connections(app):
+    with whole(app) as conn:
+        if not recursive:
+            conn.execute("PRAGMA recursive_triggers=OFF")
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(sql.format(**{k: v for k, v in stored.items() if isinstance(v, int)}))
-        conn.close()
-        assert (dump(app, stored["mine"]), dump(app, stored["theirs"])) == before
+    assert (dump(app, stored["mine"]), dump(app, stored["theirs"])) == before
 
 
 def test_the_whole_workspace_can_still_be_deleted(stored):
     app = stored["owner"].app
-    conn = connections(app)[1]
-    conn.execute("DELETE FROM workspaces WHERE id=?", (stored["mine"],))
-    conn.close()
+    with whole(app, write=True) as conn:
+        conn.execute("PRAGMA recursive_triggers=OFF")
+        conn.execute("DELETE FROM workspaces WHERE id=?", (stored["mine"],))
     assert all(rows == [] for rows in dump(app, stored["mine"]).values())
     assert dump(app, stored["theirs"])["workspaces"]
 

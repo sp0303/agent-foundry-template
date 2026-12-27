@@ -175,7 +175,6 @@ def delete():
         if not auth.still_checked(conn, g.session, checked):
             return page({"password": "error.password.wrong"}, {"business_name": typed}, 400)
         g.store.delete_workspace()
-    g.store.checkpoint()
     with contextlib.suppress(FileNotFoundError):
         os.remove(export.lock_path(current_app.config["DATA_DIR"], g.store.workspace_id))
     logging.getLogger("app.requests").info(

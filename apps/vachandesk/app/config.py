@@ -5,8 +5,12 @@ import re
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from .brand import NAME
+
 DEFAULTS = {
     "DATA_DIR": "./data",
+    "MONGO_URL": "mongodb://127.0.0.1:27017",
+    "MONGO_DB": NAME.lower(),
     "PUBLIC_URL": "http://localhost:8000",
     "PROXY_HOPS": "0",
     "BIND": "127.0.0.1:8000",
@@ -89,9 +93,18 @@ def load(overrides=None, environ=None):
     if ":" not in str(raw["BIND"]) and not str(raw["BIND"]).startswith("unix:"):
         _bad("BIND", "must be host:port")
 
+    mongo_url = str(raw["MONGO_URL"]).strip()
+    if not mongo_url.startswith(("mongodb://", "mongodb+srv://")):
+        _bad("MONGO_URL", "must start with mongodb:// or mongodb+srv://")
+    mongo_db = str(raw["MONGO_DB"]).strip()
+    if not mongo_db or len(mongo_db) > 63 or any(c in mongo_db for c in ' /\\."$\0'):
+        _bad("MONGO_DB", "is not a valid database name")
+
     cfg = dict(raw)
     cfg.update(
         DATA_DIR=os.path.abspath(str(raw["DATA_DIR"])),
+        MONGO_URL=mongo_url,
+        MONGO_DB=mongo_db,
         PUBLIC_URL=f"{url.scheme}://{url.netloc}{prefix}",
         URL_PREFIX=prefix,
         HTTPS=url.scheme == "https",

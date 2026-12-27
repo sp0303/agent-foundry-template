@@ -18,13 +18,16 @@ control_socket_disable = True  # it needs a home directory, and nothing here use
 
 def on_starting(server):
     """Refuse to start on a database this code does not match."""
+    from pymongo import MongoClient
+
+    client = None
     try:
-        conn = db.connect(db.path(_cfg["DATA_DIR"]))
-        try:
-            found = db.version(conn)
-        finally:
-            conn.close()
+        client = MongoClient(_cfg["MONGO_URL"], serverSelectionTimeoutMS=5000)
+        found = db.version(client[_cfg["MONGO_DB"]])
     except Exception:
         found = 0
+    finally:
+        if client is not None:
+            client.close()
     if found != db.latest_version():
         raise SystemExit("database version does not match; run `flask --app app init` first")

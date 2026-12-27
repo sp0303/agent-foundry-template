@@ -7,9 +7,9 @@ import threading
 
 import pytest
 
-from app import client, db
+from app import client
 from app.cli import backup_now
-from conftest import Owner, Visitor, approve_extra, text_of, visit
+from conftest import Owner, Visitor, approve_extra, text_of, visit, whole
 
 GONE = "This link no longer works. Ask the business for a new one"
 SECRET = ("One more landing page", "4,000", "Kite Studio", "Sharma")
@@ -142,12 +142,11 @@ def test_wrong_person_needs_a_sent_link_and_the_owner(app, owner):
 def test_a_cut_link_cannot_be_uncut_or_approved_in_the_database(app, owner):
     item = owner.extra(owner.project())
     cut(owner, item)
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    for sql in ("DELETE FROM dead_links", "UPDATE dead_links SET link_hash='x'",
-                "INSERT OR REPLACE INTO dead_links SELECT * FROM dead_links"):
-        with pytest.raises(sqlite3.IntegrityError):
-            conn.execute(sql)
-    conn.close()
+    with whole(app) as conn:
+        for sql in ("DELETE FROM dead_links", "UPDATE dead_links SET link_hash='x'",
+                    "INSERT OR REPLACE INTO dead_links SELECT * FROM dead_links"):
+            with pytest.raises(sqlite3.IntegrityError):
+                conn.execute(sql)
 
 
 def restore(app, make_app, backup):
@@ -155,9 +154,10 @@ def restore(app, make_app, backup):
     old = app.config["DATA_DIR"]
     new = os.path.join(os.path.dirname(old), "restored")
     os.makedirs(new)
-    shutil.copy(backup, os.path.join(new, "data.db"))
     shutil.copy(os.path.join(old, "link.key"), new)
     restored = make_app("restored")
+    restore_res = restored.test_cli_runner().invoke(args=["restore", str(backup)])
+    assert restore_res.exit_code == 0, restore_res.output
     result = restored.test_cli_runner().invoke(args=["after-restore"])
     assert result.exit_code == 0, result.output
     return restored, result.output

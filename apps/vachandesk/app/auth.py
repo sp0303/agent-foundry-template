@@ -4,9 +4,10 @@ import hmac
 import ipaddress
 import re
 import secrets
-import sqlite3
 
 from flask import abort, current_app, g, request
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import clock, db
@@ -31,33 +32,55 @@ def same(a, b):
 
 # ---- sessions --------------------------------------------------------------
 
+def _session_dict(doc):
+    if doc is None:
+        return None
+    return {
+        "token_hash": doc["_id"],
+        "workspace_id": doc["workspace_id"],
+        "csrf_token": doc["csrf_token"],
+        "flash": doc.get("flash"),
+        "created_at": doc["created_at"],
+        "last_seen_at": doc["last_seen_at"],
+    }
+
+
 def read_session():
     """The signed-in session row, or None. Never writes."""
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
-    row = db.get().execute("SELECT * FROM sessions WHERE token_hash=?", (digest(token),)).fetchone()
-    if row is None:
+    doc = db.mongo()["sessions"].find_one({"_id": digest(token)})
+    if doc is None:
         return None
     now = clock.now()
-    if now - row["last_seen_at"] >= IDLE or now - row["created_at"] >= TOTAL:
+    if now - doc["last_seen_at"] >= IDLE or now - doc["created_at"] >= TOTAL:
         return None
-    return dict(row)
+    return _session_dict(doc)
 
 
 def keep_session(session):
     """The only writes a GET makes: last seen (hourly) and the week-4 stamp."""
     now = clock.now()
-    conn = db.get()
     if now - session["last_seen_at"] >= 3600:
-        conn.execute("UPDATE sessions SET last_seen_at=? WHERE token_hash=?",
-                     (now, session["token_hash"]))
-    row = conn.execute("SELECT created_at, week4_active_at FROM workspaces WHERE id=?",
-                       (session["workspace_id"],)).fetchone()
+        db.mongo()["sessions"].update_one(
+            {"_id": session["token_hash"]},
+            {"$set": {"last_seen_at": now}},
+        )
+    row = db.get().execute(
+        "SELECT created_at, week4_active_at FROM workspaces WHERE id=?",
+        (session["workspace_id"],),
+    ).fetchone()
+    if row is None:
+        return
     age = now - row["created_at"]
     if row["week4_active_at"] is None and 21 * 86400 <= age < 28 * 86400:
-        conn.execute("UPDATE workspaces SET week4_active_at=? WHERE id=? AND week4_active_at IS NULL",
-                     (now, session["workspace_id"]))
+        with db.tx(session["workspace_id"]) as tx_conn:
+            tx_conn.execute(
+                "UPDATE workspaces SET week4_active_at=? "
+                "WHERE id=? AND week4_active_at IS NULL",
+                (now, session["workspace_id"]),
+            )
 
 
 def start_session(response, workspace_id, password_hash):
@@ -69,15 +92,24 @@ def start_session(response, workspace_id, password_hash):
     token = secrets.token_urlsafe(32)
     now = clock.now()
     old = request.cookies.get(SESSION_COOKIE)
-    with db.tx() as conn:
-        if _stored_hash(conn, workspace_id) != password_hash:
-            return False
-        if old:
-            conn.execute("DELETE FROM sessions WHERE token_hash=?", (digest(old),))
-        conn.execute("INSERT INTO sessions(token_hash, workspace_id, csrf_token, created_at, last_seen_at) "
-                     "VALUES (?,?,?,?,?)",
-                     (digest(token), workspace_id, secrets.token_urlsafe(32), now, now))
-        device = _remember_device(conn, workspace_id, now)
+    database = db.mongo()
+    try:
+        with db.tx(workspace_id, database=database) as conn:
+            if _stored_hash(conn, workspace_id) != password_hash:
+                return False
+            if old:
+                database["sessions"].delete_one({"_id": digest(old)})
+            database["sessions"].insert_one({
+                "_id": digest(token),
+                "workspace_id": workspace_id,
+                "csrf_token": secrets.token_urlsafe(32),
+                "flash": None,
+                "created_at": now,
+                "last_seen_at": now,
+            })
+            device = _remember_device(database, workspace_id, now)
+    except db.Missing:
+        return False
     set_cookie(response, SESSION_COOKIE, token, max_age=TOTAL)
     if device:
         set_cookie(response, DEVICE_COOKIE, device, max_age=DEVICE_LIFE)
@@ -94,17 +126,22 @@ def _device_hash():
     return digest(token) if token else ""
 
 
-def _remember_device(conn, workspace_id, now):
+def _remember_device(database, workspace_id, now):
     """A new device cookie value, or None when this browser already holds one for the workspace."""
-    if conn.execute("SELECT 1 FROM devices WHERE token_hash=? AND workspace_id=?",
-                    (_device_hash(), workspace_id)).fetchone():
+    existing_hash = _device_hash()
+    devices = database["devices"]
+    if existing_hash and devices.find_one({"_id": existing_hash, "workspace_id": workspace_id}, {"_id": 1}):
         return None
     token = secrets.token_urlsafe(32)
-    conn.execute("INSERT INTO devices(token_hash, workspace_id, created_at) VALUES (?,?,?)",
-                 (digest(token), workspace_id, now))
-    conn.execute("DELETE FROM devices WHERE workspace_id=? AND token_hash NOT IN "
-                 "(SELECT token_hash FROM devices WHERE workspace_id=? "
-                 " ORDER BY created_at DESC, rowid DESC LIMIT 20)", (workspace_id, workspace_id))
+    new_hash = digest(token)
+    devices.insert_one({"_id": new_hash, "workspace_id": workspace_id, "created_at": now})
+    old = list(
+        devices.find({"workspace_id": workspace_id, "_id": {"$ne": new_hash}}, {"_id": 1})
+        .sort([("created_at", -1)])
+        .skip(19)
+    )
+    if old:
+        devices.delete_many({"_id": {"$in": [d["_id"] for d in old]}})
     return token
 
 
@@ -121,20 +158,25 @@ def drop_cookie(response):
 
 
 def end_session(session):
-    db.get().execute("DELETE FROM sessions WHERE token_hash=?", (session["token_hash"],))
+    db.mongo()["sessions"].delete_one({"_id": session["token_hash"]})
 
 
 def flash(message):
     """One pending message, shown on the next page. 'key' or 'key:number'."""
-    db.get().execute("UPDATE sessions SET flash=? WHERE token_hash=?",
-                     (message, g.session["token_hash"]))
+    db.mongo()["sessions"].update_one(
+        {"_id": g.session["token_hash"]},
+        {"$set": {"flash": message}},
+    )
 
 
 def take_flash():
     session = g.get("session")
     if not session or not session["flash"] or request.method != "GET":
         return None
-    db.get().execute("UPDATE sessions SET flash=NULL WHERE token_hash=?", (session["token_hash"],))
+    db.mongo()["sessions"].update_one(
+        {"_id": session["token_hash"]},
+        {"$set": {"flash": None}},
+    )
     key, _, argument = session["flash"].partition(":")
     session["flash"] = None
     return key, argument
@@ -178,35 +220,92 @@ def client_ip():
     return str(ipaddress.ip_network((int(address) >> 64 << 64, 64)))
 
 
+def _hit(col, key, limit, window, now):
+    """Atomically drop expired hits and add one if there is room. Returns hit_id or None."""
+    cutoff = now - window
+    hit_id = secrets.token_hex(8)
+    pipeline = [
+        {
+            "$set": {
+                "_kept": {
+                    "$filter": {
+                        "input": {"$ifNull": ["$hits", []]},
+                        "as": "h",
+                        "cond": {"$gt": ["$$h.at", cutoff]},
+                    }
+                }
+            }
+        },
+        {
+            "$set": {
+                "hits": {
+                    "$cond": [
+                        {"$lt": [{"$size": "$_kept"}, limit]},
+                        {"$concatArrays": ["$_kept", [{"id": hit_id, "at": now}]]},
+                        "$_kept",
+                    ]
+                },
+                "last": {
+                    "$cond": [
+                        {"$lt": [{"$size": "$_kept"}, limit]},
+                        {"$max": [{"$ifNull": ["$last", 0]}, now]},
+                        {"$ifNull": ["$last", 0]},
+                    ]
+                },
+            }
+        },
+        {"$unset": "_kept"},
+    ]
+    for attempt in range(2):
+        try:
+            doc = col.find_one_and_update(
+                {"_id": key},
+                pipeline,
+                upsert=True,
+                return_document=ReturnDocument.AFTER,
+            )
+            break
+        except DuplicateKeyError:
+            if attempt == 1:
+                raise
+    return hit_id if any(h["id"] == hit_id for h in doc.get("hits", [])) else None
+
+
 def throttle(rules):
     """Count this try against each (key, limit, window). 429 when one is full.
 
-    Returns the row ids, so a success can be forgotten.
+    Returns (key, hit_id) pairs so a success can be forgotten.
     """
     now = clock.now()
-    with db.tx() as conn:
-        for key, limit, window in rules:
-            count = conn.execute("SELECT COUNT(*) FROM attempts WHERE key=? AND at>?",
-                                 (key, now - window)).fetchone()[0]
-            if count >= limit:
-                abort(429)
-        return [conn.execute("INSERT INTO attempts(key, at) VALUES (?,?)", (key, now)).lastrowid
-                for key, _limit, _window in rules]
+    col = db.mongo()["throttle"]
+    added = []
+    for key, limit, window in rules:
+        hit_id = _hit(col, key, limit, window, now)
+        if hit_id is None:
+            forget(added)
+            abort(429)
+        added.append((key, hit_id))
+    return added
 
 
 def forget(ids):
-    with db.tx() as conn:
-        conn.executemany("DELETE FROM attempts WHERE rowid=?", [(i,) for i in ids])
+    if not ids:
+        return
+    col = db.mongo()["throttle"]
+    for key, hit_id in ids:
+        col.update_one({"_id": key}, {"$pull": {"hits": {"id": hit_id}}})
 
 
 def login_attempt(name):
     """A browser that has signed in to this business before is counted on its own, so failures
     from elsewhere cannot lock it out."""
-    device = db.get().execute(
-        "SELECT d.token_hash FROM devices d JOIN workspaces w ON w.id=d.workspace_id "
-        "WHERE d.token_hash=? AND w.login_name=?", (_device_hash(), name)).fetchone()
-    if device:
-        return throttle([(_hashed("device", device["token_hash"]), 8, 900)])
+    device_hash = _device_hash()
+    if device_hash:
+        ws = db.by_login(name)
+        if ws and db.mongo()["devices"].find_one(
+            {"_id": device_hash, "workspace_id": ws["id"]}, {"_id": 1}
+        ):
+            return throttle([(_hashed("device", device_hash), 8, 900)])
     ip = client_ip()
     return throttle([(_hashed("name-ip", name, ip), 8, 900), (_hashed("ip", ip), 60, 900),
                      (_hashed("name", name), 50, 3600)])
@@ -277,15 +376,16 @@ def create_workspace(login_name, password, channel):
     """(workspace id, recovery code, password hash), or None when the login name is taken."""
     code = new_recovery_code()
     hashed = hash_password(password)
-    try:
-        with db.tx() as conn:
-            row = conn.execute(
-                "INSERT INTO workspaces(login_name, password_hash, recovery_hash, channel, created_at) "
-                "VALUES (?,?,?,?,?)",
-                (login_name, hashed, recovery_digest(code), channel, clock.now()))
-    except sqlite3.IntegrityError:
+    wid = db.create_workspace({
+        "login_name": login_name,
+        "password_hash": hashed,
+        "recovery_hash": recovery_digest(code),
+        "channel": channel,
+        "created_at": clock.now(),
+    })
+    if wid is None:
         return None
-    return row.lastrowid, code, hashed
+    return wid, code, hashed
 
 
 DISABLED = "!"  # no password or code matches it; only the operator's reset opens the account
@@ -294,8 +394,7 @@ DISABLED = "!"  # no password or code matches it; only the operator's reset open
 def check_login(login_name, password):
     """(workspace id, the hash it matched), or None. Unknown names cost the same as wrong
     passwords, and so does an account the operator has disabled."""
-    row = db.get().execute("SELECT id, password_hash FROM workspaces WHERE login_name=?",
-                           (login_name,)).fetchone()
+    row = db.by_login(login_name)
     stored = row["password_hash"] if row and row["password_hash"] != DISABLED else None
     ok = check_password_hash(stored or _dummy_hash(), password)
     return (row["id"], stored) if stored and ok else None
@@ -313,52 +412,70 @@ def recover(login_name, code, password):
     """(workspace id, new code, new hash) after ending all sessions, or None."""
     fresh = new_recovery_code()
     hashed = hash_password(password)
-    with db.tx() as conn:
-        row = conn.execute("SELECT id, recovery_hash FROM workspaces WHERE login_name=?",
-                           (login_name,)).fetchone()
-        ok = same(recovery_digest(code), row["recovery_hash"] if row else digest(""))
-        if not row or not ok:
-            return None
-        conn.execute("UPDATE workspaces SET password_hash=?, recovery_hash=? WHERE id=?",
-                     (hashed, recovery_digest(fresh), row["id"]))
-        end_all(conn, row["id"])
+    found = db.by_login(login_name)
+    if not found:
+        same(recovery_digest(code), digest(""))
+        return None
+    database = db.mongo()
+    try:
+        with db.tx(found["id"], database=database) as conn:
+            row = conn.execute(
+                "SELECT id, recovery_hash FROM workspaces WHERE id=?",
+                (found["id"],),
+            ).fetchone()
+            ok = same(recovery_digest(code), row["recovery_hash"] if row else digest(""))
+            if not row or not ok:
+                return None
+            conn.execute(
+                "UPDATE workspaces SET password_hash=?, recovery_hash=? WHERE id=?",
+                (hashed, recovery_digest(fresh), row["id"]),
+            )
+            end_all(row["id"], database)
+    except db.Missing:
+        return None
     return row["id"], fresh, hashed
 
 
-def end_all(conn, workspace_id):
-    """Sign every browser out and forget the devices. Inside the caller's transaction."""
-    conn.execute("DELETE FROM sessions WHERE workspace_id=?", (workspace_id,))
-    conn.execute("DELETE FROM devices WHERE workspace_id=?", (workspace_id,))
+def end_all(workspace_id, database=None):
+    """Sign every browser out and forget the devices."""
+    database = database if database is not None else db.mongo()
+    database["sessions"].delete_many({"workspace_id": workspace_id})
+    database["devices"].delete_many({"workspace_id": workspace_id})
 
 
 def still_checked(conn, session, password_hash):
     """Inside a write transaction: the session still exists and the password that was checked a
     moment ago is still the stored one."""
-    alive = conn.execute("SELECT 1 FROM sessions WHERE token_hash=?",
-                         (session["token_hash"],)).fetchone()
+    alive = db.mongo()["sessions"].find_one({"_id": session["token_hash"]}, {"_id": 1})
     return bool(alive) and _stored_hash(conn, session["workspace_id"]) == password_hash
 
 
 def change_password(session, password, checked):
     hashed = hash_password(password)
-    with db.tx() as conn:
+    wid = session["workspace_id"]
+    database = db.mongo()
+    with db.tx(wid, database=database) as conn:
         if not still_checked(conn, session, checked):
             return False
-        conn.execute("UPDATE workspaces SET password_hash=? WHERE id=?",
-                     (hashed, session["workspace_id"]))
-        conn.execute("DELETE FROM sessions WHERE workspace_id=? AND token_hash<>?",
-                     (session["workspace_id"], session["token_hash"]))
-        conn.execute("DELETE FROM devices WHERE workspace_id=? AND token_hash<>?",
-                     (session["workspace_id"], _device_hash()))
+        conn.execute("UPDATE workspaces SET password_hash=? WHERE id=?", (hashed, wid))
+        database["sessions"].delete_many(
+            {"workspace_id": wid, "_id": {"$ne": session["token_hash"]}}
+        )
+        database["devices"].delete_many(
+            {"workspace_id": wid, "_id": {"$ne": _device_hash()}}
+        )
     return True
 
 
 def replace_recovery_code(session, checked):
     """The new code, or None."""
     code = new_recovery_code()
-    with db.tx() as conn:
+    wid = session["workspace_id"]
+    with db.tx(wid) as conn:
         if not still_checked(conn, session, checked):
             return None
-        conn.execute("UPDATE workspaces SET recovery_hash=? WHERE id=?",
-                     (recovery_digest(code), session["workspace_id"]))
+        conn.execute(
+            "UPDATE workspaces SET recovery_hash=? WHERE id=?",
+            (recovery_digest(code), wid),
+        )
     return code

@@ -18,12 +18,12 @@ owner's browser ---+
                    +--HTTPS--> reverse proxy (TLS) --HTTP--> gunicorn (2 workers x 4 threads, gthread)
 client's browser --+                                           Flask package "app"
  (/c/<token>)                                                    before_request: session or link, CSRF
-                                                                 route modules -> store.py -> SQLite
-operator / cron --> flask --app app init | backup | reset-owner | report
+                                                                 route modules -> store.py -> in-memory SQLite <-> MongoDB
+operator / cron --> flask --app app init | backup | restore | after-restore | reset-owner | report
 ```
 
-One host, one `DATA_DIR`: `data.db` (+ `-wal`, `-shm`), `link.key`, `backups/`. The server makes no outside calls: it builds WhatsApp and
-email links that the owner's own device opens.
+One host, one `DATA_DIR` (`link.key`, export locks, `backups/`), and one MongoDB server (`MONGO_URL`, `MONGO_DB`).
+The server makes no outside calls except MongoDB: it builds WhatsApp and email links that the owner's own device opens.
 
 **Name:** `app/brand.py` holds `NAME = "VachanDesk"`, the only place it appears in code; text uses `{app}`. The package, cookies and data
 files have neutral names, so a rename is one line plus the docs and the folder.
@@ -320,9 +320,25 @@ no workspace and let the rows go.
 **Limit of the promise:** no request can change a record, but someone with the database file can drop a trigger. The privacy page says
 "cannot be edited in the app", never "tamper-proof".
 
-**Connection:** one per request, `isolation_level=None`, `foreign_keys=ON`, `recursive_triggers=ON` (without it `INSERT OR REPLACE` skips
-delete triggers), `busy_timeout=5000`, `journal_mode=WAL`, `synchronous=FULL`, `secure_delete=ON`. Every write runs inside `with tx():`
-(`BEGIN IMMEDIATE`, commit, rollback on any exception). Hash passwords before opening it.
+**Connection and storage (MongoDB + in-memory SQLite):** MongoDB is a single server (no transactions). One document per workspace in
+`workspaces` holds `{_id, rev, schema, login_name, tables, seq, lease}` with all rows of that workspace except `sessions`, `devices` and
+`attempts` (stored in rowid order, preserving `fresh_links` order). `seq` holds `sqlite_sequence` (new workspaces start `clients`,
+`projects`, `items`, `questions`, `billings` at `id * 1_000_000`). Indexes: unique `login_name`, `tables.items.link_hash`,
+`tables.fresh_links.link_hash`. `sessions` (`_id` = token hash, index `workspace_id`), `devices` (`_id` = token hash, index `workspace_id`),
+`throttle` (`{_id: key, hits: [{id, at}], last}`), and `meta` (`schema` version and `workspace_id` counter) live directly in MongoDB.
+
+Each request loads the workspace document into an in-memory SQLite connection (`isolation_level=None`, `sqlite3.Row`, `foreign_keys=ON`,
+`recursive_triggers=ON`, `PRAGMA query_only=ON` outside `tx`). Refilling uses `conn.deserialize()` of a cached trigger-free template,
+inserts rows with foreign keys off, restores `sqlite_sequence`, turns foreign keys and recursive triggers on, runs `PRAGMA foreign_key_check`,
+and creates the triggers. Inside `tx()`, a 15-second lease is taken with `find_one_and_update` using MongoDB's clock (`$$NOW`), retrying every
+25 ms for 5 seconds (`Busy` on timeout, `Missing` if absent). If the body changed rows, the document is saved atomically with `replace_one`
+matching `_id`, `rev`, and `lease.token`, incrementing `rev` and removing `lease`, before `COMMIT` in memory. Deleting a workspace deletes
+its sessions and devices first, then the document. `003_mongo.sql` drops `sessions`, `devices`, and `attempts` (`user_version = 3`).
+
+`mongo()` creates one `MongoClient` per process and URL (after gunicorn forks) with `serverSelectionTimeoutMS=5000`, `w=1`, `journal=True`.
+Throttle updates each key with one atomic pipeline update (dropping expired hits and appending only when under the limit); if a later key is
+full, earlier additions are pulled before returning 429. Session/device deletion for password or code changes runs inside `tx(workspace_id)`
+before saving the workspace document. Hash passwords before opening `tx()`.
 
 **Input limits** (trim; strip control characters, except newlines in long text; blank becomes NULL):
 
@@ -357,7 +373,7 @@ saved → 303 to `/setup`; bad CSRF → 400; invalid fields → 400 with the for
 
 | Method | Path | Who | Purpose | Specific errors |
 |---|---|---|---|---|
-| GET | `/healthz` | public | 200 `{"status":"ok"}` after `SELECT 1` and a writable `DATA_DIR` | 503 |
+| GET | `/healthz` | public | 200 `{"status":"ok"}` after MongoDB ping, matching schema version, and a writable `DATA_DIR` | 503 |
 | GET | `/static/...` | public | CSS, JS | |
 | GET | `/welcome` | public | Landing. `/` when logged out goes here | |
 | GET | `/privacy` | public | What is stored, what remains after deletion, operator contact | |
@@ -679,7 +695,9 @@ and export column names stay in English.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | `./data` (`/data` in Docker) | Database, key, backups |
+| `DATA_DIR` | `./data` (`/data` in Docker) | Link key, export locks, backups |
+| `MONGO_URL` | `mongodb://127.0.0.1:27017` | MongoDB connection string (never logged or shown) |
+| `MONGO_DB` | `vachandesk` | MongoDB database name |
 | `PUBLIC_URL` | `http://localhost:8000` | Exact address users open. Its path is the URL prefix; its scheme sets Secure and HSTS; it builds client links |
 | `PROXY_HOPS` | `0` | Trusted reverse proxies (usually 1): `ProxyFix(x_for=N, x_proto=0, x_host=0)`. If 0 behind a proxy, all users share one IP and one throttle |
 | `BIND` | `127.0.0.1:8000` (`0.0.0.0:8000` in Docker) | gunicorn address |
@@ -697,16 +715,20 @@ it works whether or not the proxy strips it. All links use `url_for`.
 ## 9. Operations
 
 - **Start:** `flask --app app init && gunicorn -c gunicorn.conf.py 'app:create_app()'`, the same in Docker and systemd.
-- **`init`:** creates directories (0700) and, if missing, `link.key` (32 random bytes, 0600; warns if sent items already exist), applies migrations, then deletes
-  expired sessions, attempts over a day old and expired backups.
-- **Migrations:** `migrations/NNN_name.sql`, applied in order above `PRAGMA user_version`, each in one transaction that also sets the version. An existing database is
-  first copied with `VACUUM INTO`. Forward only. The app will not start if the versions differ.
-- **`reset-owner`:** disables the old password and recovery code, ends all sessions and devices, prints a new code.
-- **`after-restore`:** a backup has forgotten later changes, so this ends all sessions and devices, disables every password and recovery code
-  until `reset-owner`, cuts every sent link not yet approved and withdraws the open ones. Home then lists "Send these links again".
-- **`backup`:** writes `backups/<stamp>.db` through SQLite's backup API, then cleans up like `init`. Safe while running. Run it every 6 hours: the interval is how many
-  hours of approvals a dead disk can lose. Copy the files, encrypted, to another machine in India. **Keep a copy of `link.key` elsewhere**, not beside the backups.
-- **Restore:** stop the app, set the old `DATA_DIR` aside, put the backup in a new one as `data.db` with `link.key`, run `init` then
+- **`init`:** creates directories (0700) and, if missing, `link.key` (32 random bytes, 0600; warns if sent items already exist), creates
+  MongoDB indexes and migrates older workspace documents, then deletes expired sessions, stale devices, throttle records over a day old,
+  orphan export locks, and expired backups.
+- **Migrations:** `migrations/NNN_name.sql`, applied in order above each workspace document's `schema` version by filling a memory database
+  of its old version, running the later files, and saving. If any document will change, a backup is written first. Forward only. The app will
+  not start if the versions differ.
+- **`reset-owner`:** disables the old password and recovery code, ends all sessions and devices (inside `tx` before saving), prints a new code.
+- **`after-restore`:** a backup has forgotten later changes, so this ends all sessions, devices and throttle records, disables every password
+  and recovery code until `reset-owner`, cuts every sent link not yet approved and withdraws the open ones. Home then lists "Send these links again".
+- **`backup`:** writes `backups/<stamp>.jsonl.gz` (Extended JSON: schema version first, one workspace document per line without its lease,
+  counter last; no sessions), after cleaning up like `init`. Safe while running. Run it every 6 hours. Copy the files, encrypted, to another
+  machine in India. **Keep a copy of `link.key` elsewhere**, not beside the backups.
+- **`restore FILE`:** restores a `.jsonl.gz` backup into an empty database; refuses otherwise.
+- **Restore:** stop the app, provide an empty MongoDB database and a new `DATA_DIR` with `link.key`, run `restore FILE`, `init`, then
   `after-restore`, delete again any workspace deleted since (the logs show its number), start, then `reset-owner` for each owner. README has
   the full steps, including links withdrawn or cut off since the backup.
 - **Proxy:** required, and it must buffer both requests and responses: gunicorn holds a thread for as long as a connection lasts and has no

@@ -3,8 +3,7 @@ import sqlite3
 
 import pytest
 
-from app import db
-from conftest import Owner, Visitor, approve_extra, dump, race, visit
+from conftest import Owner, Visitor, approve_extra, dump, race, visit, whole
 
 
 @pytest.fixture
@@ -117,12 +116,9 @@ def test_every_post_route_leaves_an_approved_item_alone(record):
 def test_direct_sql_is_stopped_by_the_database(record, sql):
     owner, _project, item, _client = record
     before = dump(owner.app, owner.id)
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    try:
+    with whole(owner.app) as conn:
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(sql, {"item": item} if ":item" in sql else {})
-    finally:
-        conn.close()
     assert dump(owner.app, owner.id) == before
 
 
@@ -132,9 +128,8 @@ def test_deleting_the_workspace_passes_the_guards(record, app):
     approve_extra(other, other.project())
     kept = dump(app, other.id)
     gone = owner.id
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    conn.execute("DELETE FROM workspaces WHERE id=?", (gone,))
-    conn.close()
+    with whole(app, write=True) as conn:
+        conn.execute("DELETE FROM workspaces WHERE id=?", (gone,))
     assert all(rows == [] for rows in dump(app, gone).values())
     assert dump(app, other.id) == kept
 

@@ -2,11 +2,11 @@
 from flask import abort
 
 TABLES = {"clients", "projects", "items", "approvals", "questions", "billings", "dead_links",
-          "fresh_links", "set_asides", "sessions"}
+          "fresh_links", "set_asides"}
 # Items are read through a view in which a set-aside answer is neither a yes nor a no.
 READ_AS = {"items": "items_now"}
 KEYS = {"set_asides": "item_id", "approvals": "item_id", "billings": "item_id", "dead_links": "link_hash",
-        "fresh_links": "link_hash", "sessions": "token_hash"}
+        "fresh_links": "link_hash"}
 
 
 class WorkspaceStore:
@@ -73,7 +73,12 @@ class WorkspaceStore:
         """Like query, one row at a time."""
         if ":wid" not in sql:
             raise ValueError("query must be scoped with :wid")
-        for row in self.conn.execute(sql, {**(params or {}), "wid": self.workspace_id}):
+        cur = self.conn.execute(sql, {**(params or {}), "wid": self.workspace_id})
+        try:
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+        for row in rows:
             yield dict(row)
 
     def one(self, sql, params=None):
@@ -100,6 +105,3 @@ class WorkspaceStore:
     def delete_workspace(self):
         """The only way a record goes: everything cascades from the workspace row."""
         self.conn.execute("DELETE FROM workspaces WHERE id=?", (self.workspace_id,))
-
-    def checkpoint(self):
-        self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")

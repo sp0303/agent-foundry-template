@@ -3,7 +3,7 @@
 Get a clear yes before doing extra work. A small Flask app: each extra gets a price, the client
 says yes from a private link, and the running tally shows what has been agreed and not billed.
 
-Python 3.11+, SQLite, one Linux server. No outside calls, no CDN, no build step.
+Python 3.11+, MongoDB (single server, with per-workspace in-memory SQLite), one Linux server. No outside calls, no CDN, no build step.
 
 ## Run it locally
 
@@ -26,7 +26,9 @@ All are environment variables. A bad value stops start-up with a one-line reason
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | `./data` (`/data` in Docker) | Database, key, backups |
+| `DATA_DIR` | `./data` (`/data` in Docker) | Link key, export locks, backups |
+| `MONGO_URL` | `mongodb://127.0.0.1:27017` | MongoDB connection string (never logged or shown) |
+| `MONGO_DB` | `vachandesk` | MongoDB database name |
 | `PUBLIC_URL` | `http://localhost:8000` | The exact address users open. Its path is the URL prefix; `https` turns on Secure cookies and HSTS; client links are built from it |
 | `PROXY_HOPS` | `0` | Trusted reverse proxies, usually `1`. If left `0` behind a proxy, everyone shares one IP and one throttle |
 | `BIND` | `127.0.0.1:8000` (`0.0.0.0:8000` in Docker) | gunicorn address |
@@ -83,11 +85,12 @@ log off: a client link is a secret.
 
 ## Backups
 
-`flask --app app backup` writes `DATA_DIR/backups/<time>.db` while the app runs, and removes
-backups older than `BACKUP_DAYS`. Run it every 6 hours: that interval is how many hours of
-approvals a dead disk can lose.
+`flask --app app backup` writes `DATA_DIR/backups/<time>.jsonl.gz` while the app runs (Extended JSON,
+schema version first, one workspace document per line without its lease, workspace counter last; no
+sessions), and removes backups older than `BACKUP_DAYS`. Run it every 6 hours: that interval is how
+many hours of approvals a dead disk can lose.
 
-- Copy the backups to another machine in India, **encrypted** (SQLite is not encrypted), for
+- Copy the backups to another machine in India, **encrypted** (backups are not encrypted), for
   example with `age` or `gpg` before `rsync`. Apply the same age limit to the copies.
 - **Keep a copy of `DATA_DIR/link.key` somewhere else**, not beside the backups. Without it,
   links already sent keep working but cannot be shown again. With it and a backup together,
@@ -100,12 +103,11 @@ password, a signed-out thief. So a restore ends every session, password, recover
 link.
 
 1. Stop the app.
-2. Set the old `DATA_DIR` aside.
-3. In a new, empty `DATA_DIR`, put the backup as `data.db` and the saved `link.key`.
+2. Start with an empty MongoDB database and a new, empty `DATA_DIR` containing the saved `link.key`.
+3. Run `flask --app app restore <backup.jsonl.gz>` (it refuses if the database is not empty).
 4. Run `flask --app app init`, then `flask --app app after-restore`. It prints the login names.
 5. **Repeat deletions:** delete again any workspace deleted since the backup. The request log
-   has a `workspace_deleted` line with its number:
-   `sqlite3 $DATA_DIR/data.db "PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; DELETE FROM workspaces WHERE id=N;"`
+   has a `workspace_deleted` line with its number.
 6. Start the app.
 7. For each owner, **after checking who is asking**, run `flask --app app reset-owner <login>`
    and give them the recovery code; they set a new password at `/recover`.
@@ -123,6 +125,7 @@ link.
 - `flask --app app reset-owner <login name>` disables the old password and recovery code, signs
   that owner out everywhere and prints a new recovery code. **Check who is asking first**:
   whoever gets the code gets the workspace.
+- `flask --app app restore <file>` restores a `.jsonl.gz` backup into an empty database.
 - `flask --app app after-restore` is for a restored database only (see Restore).
 - `flask --app app report` prints counts by sign-up channel: workspaces, first extra sent,
   first approval, first marked billed, at least 28 days old, active in week 4. No names or

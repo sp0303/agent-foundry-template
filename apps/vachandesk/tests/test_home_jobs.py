@@ -3,8 +3,8 @@ import re
 
 import pytest
 
-from app import db, home, views
-from conftest import approve_extra, visit
+from app import home, views
+from conftest import approve_extra, visit, whole
 
 
 def home_context(owner, monkeypatch, query="/"):
@@ -26,16 +26,13 @@ def home_context(owner, monkeypatch, query="/"):
 
 def cut_for_restore(owner, item_id):
     """Simulate a restore cutting an open link so Home puts it in resend."""
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    try:
+    with whole(owner.app, write=True) as conn:
         row = conn.execute("SELECT link_hash, workspace_id FROM items WHERE id=?",
                            (item_id,)).fetchone()
         conn.execute(
             "INSERT INTO dead_links(link_hash, item_id, workspace_id, reason, cut_at) "
             "VALUES (?, ?, ?, 'restore', 1)", (row["link_hash"], item_id, row["workspace_id"]))
         conn.execute("UPDATE items SET status='withdrawn', closed_at=1 WHERE id=?", (item_id,))
-    finally:
-        conn.close()
 
 
 def all_tower_ids(job):

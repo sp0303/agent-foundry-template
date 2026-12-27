@@ -71,8 +71,9 @@ def pages_of(owner):
     visit(owner, waiting).ask("A question?")
     draft = owner.extra(project, title="Draft one", do="draft")
     note = owner.noted(project)
-    signed_in = ["/", "/clients", "/clients/new", "/clients/1", "/clients/1/edit",
-                 "/clients/1/projects/new", f"/projects/{project}", f"/projects/{project}/edit",
+    client = owner.one("SELECT id FROM clients")
+    signed_in = ["/", "/clients", "/clients/new", f"/clients/{client}", f"/clients/{client}/edit",
+                 f"/clients/{client}/projects/new", f"/projects/{project}", f"/projects/{project}/edit",
                  f"/projects/{project}/statement", "/extras/new", "/extras/noted/new",
                  f"/items/{done}", f"/items/{waiting}", f"/items/{draft}", f"/items/{note}",
                  f"/items/{draft}/edit", f"/items/{waiting}/share", "/settings",
@@ -164,7 +165,7 @@ def test_plan_limits(make_app):
     app = make_app(PLANS_JSON='{"free":{"projects":1,"extras":2}}')
     owner = Owner(app)
     project = owner.project()
-    assert owner.post("/clients/1/projects/new", {"title": "t", "agreed_price": "1"}).status_code == 409
+    assert owner.post(f"/clients/{owner.one('SELECT id FROM clients')}/projects/new", {"title": "t", "agreed_price": "1"}).status_code == 409
     assert owner.post("/extras/new", {"project": "new", "client_name": "c", "contact": "c",
                                       "project_title": "p", "agreed_price": "1", "title": "t",
                                       "price": "1"}).status_code == 409
@@ -179,7 +180,7 @@ def test_plan_limits(make_app):
 
 def test_gst_change_reaches_only_untouched_projects(owner):
     touched = owner.project(title="A")
-    fresh = owner.project(title="B", client_id=1)
+    fresh = owner.project(title="B", client_id=owner.one("SELECT id FROM clients"))
     owner.extra(touched)
     draft = owner.extra(fresh, do="draft")
     owner.ok(owner.post("/settings", {"business_name": "Kite Studio", "phone": "9800000000",

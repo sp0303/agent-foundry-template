@@ -1,11 +1,18 @@
+import os
 import re
+import sqlite3
 import sys
 import threading
+import uuid
+from collections import Counter
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -14,6 +21,30 @@ from app.cli import initialise  # noqa: E402
 
 IST = ZoneInfo("Asia/Kolkata")
 FAST_HASH = "pbkdf2:sha256:1"
+TEST_MONGO_URL = os.environ.get("TEST_MONGO_URL", "mongodb://127.0.0.1:27117")
+_SHARED_CLIENT = None
+
+
+def mongo_client_shared():
+    global _SHARED_CLIENT
+    if _SHARED_CLIENT is None:
+        _SHARED_CLIENT = MongoClient(
+            TEST_MONGO_URL,
+            serverSelectionTimeoutMS=5000,
+            w=1,
+            journal=True,
+        )
+    return _SHARED_CLIENT
+
+
+@pytest.fixture(scope="session")
+def mongo_client():
+    client = mongo_client_shared()
+    try:
+        client.admin.command("ping")
+    except PyMongoError as exc:
+        pytest.fail(f"MongoDB did not answer at {TEST_MONGO_URL}: {exc}")
+    return client
 
 
 def ist(year, month, day, hour=0, minute=0, second=0):
@@ -42,19 +73,247 @@ def fake_clock(monkeypatch):
 
 
 @pytest.fixture
-def make_app(tmp_path):
+def make_app(tmp_path, mongo_client):
+    run = uuid.uuid4().hex[:12]
+    used = set()
+
+    def db_name(folder):
+        slug = re.sub(r"[^a-zA-Z0-9_-]", "_", str(folder))
+        return f"vd_t_{run}_{slug}"[:63]
+
     def make(folder="data", **config):
-        app = create_app({"DATA_DIR": str(tmp_path / folder), "PASSWORD_HASH_METHOD": FAST_HASH,
-                          "OPERATOR_NAME": "Op", "OPERATOR_CONTACT": "op@example.com", **config})
+        name = config.pop("MONGO_DB", db_name(folder))
+        used.add(name)
+        app = create_app({
+            "DATA_DIR": str(tmp_path / folder),
+            "MONGO_URL": TEST_MONGO_URL,
+            "MONGO_DB": name,
+            "PASSWORD_HASH_METHOD": FAST_HASH,
+            "OPERATOR_NAME": "Op",
+            "OPERATOR_CONTACT": "op@example.com",
+            **config,
+        })
         app.testing = True
         initialise(app.config)
         return app
-    return make
+
+    yield make
+    for name in used:
+        mongo_client.drop_database(name)
 
 
 @pytest.fixture
 def app(make_app):
     return make_app()
+
+
+def _build_schema_without_triggers(conn):
+    for _num, file in db.migrations():
+        conn.executescript(file.read_text(encoding="utf-8"))
+    triggers = [
+        (name, sql)
+        for name, sql in conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL"
+        ).fetchall()
+    ]
+    for name, _sql in triggers:
+        conn.execute(f"DROP TRIGGER IF EXISTS {name}")
+    # Plain helper tables standing in for MongoDB collections.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS sessions ("
+        "token_hash TEXT PRIMARY KEY, workspace_id INTEGER, csrf_token TEXT, "
+        "flash TEXT, created_at INTEGER, last_seen_at INTEGER)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS devices ("
+        "token_hash TEXT PRIMARY KEY, workspace_id INTEGER, created_at INTEGER)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, at INTEGER NOT NULL)"
+    )
+    return [sql for _name, sql in triggers]
+
+
+@contextmanager
+def whole(app, write=False):
+    """One in-memory sqlite3 connection with the full schema, all workspaces, sessions,
+    devices and attempts. With write=True, saves changes back to MongoDB."""
+    mdb = db.mongo(app.config)
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        triggers = _build_schema_without_triggers(conn)
+        conn.execute("PRAGMA foreign_keys=OFF")
+
+        orig_docs = {doc["_id"]: doc for doc in mdb.workspaces.find({})}
+        ws_tables = [
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' "
+                "AND name NOT IN ('sessions', 'devices', 'attempts')"
+            ).fetchall()
+        ]
+        max_seq = {}
+        for wid in sorted(orig_docs):
+            doc = orig_docs[wid]
+            tables = doc.get("tables", {})
+            for table in ws_tables:
+                for row in tables.get(table, []):
+                    cols = list(row.keys())
+                    marks = ",".join("?" * len(cols))
+                    conn.execute(
+                        f"INSERT INTO {table}({','.join(cols)}) VALUES ({marks})",
+                        tuple(row[c] for c in cols),
+                    )
+            for name, val in doc.get("seq", {}).items():
+                if val > max_seq.get(name, 0):
+                    max_seq[name] = val
+
+        # Populate sqlite_sequence so AUTOINCREMENT matches MongoDB docs.
+        has_seq = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+        ).fetchone()
+        if has_seq and max_seq:
+            conn.execute("DELETE FROM sqlite_sequence")
+            for name, val in max_seq.items():
+                conn.execute("INSERT INTO sqlite_sequence(name, seq) VALUES (?, ?)", (name, val))
+
+        orig_sessions = {d["_id"]: d for d in mdb.sessions.find({})}
+        for token_hash, s in orig_sessions.items():
+            conn.execute(
+                "INSERT INTO sessions(token_hash, workspace_id, csrf_token, flash, created_at, last_seen_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (token_hash, s["workspace_id"], s["csrf_token"], s.get("flash"),
+                 s["created_at"], s["last_seen_at"]),
+            )
+
+        orig_devices = {d["_id"]: d for d in mdb.devices.find({})}
+        for token_hash, d in orig_devices.items():
+            conn.execute(
+                "INSERT INTO devices(token_hash, workspace_id, created_at) VALUES (?,?,?)",
+                (token_hash, d["workspace_id"], d["created_at"]),
+            )
+
+        orig_attempts = []
+        for t in mdb.throttle.find({}):
+            for hit in t.get("hits", []):
+                orig_attempts.append((t["_id"], hit["at"]))
+                conn.execute("INSERT INTO attempts(key, at) VALUES (?, ?)", (t["_id"], hit["at"]))
+
+        for sql in triggers:
+            conn.execute(sql)
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA recursive_triggers=ON")
+
+        yield conn
+
+        if write:
+            current_wids = {r[0] for r in conn.execute("SELECT id FROM workspaces").fetchall()}
+            for wid, doc in orig_docs.items():
+                if wid not in current_wids:
+                    mdb.workspaces.delete_one({"_id": wid})
+                    mdb.sessions.delete_many({"workspace_id": wid})
+                    mdb.devices.delete_many({"workspace_id": wid})
+                    continue
+                new_tables = {}
+                for table in ws_tables:
+                    if table == "workspaces":
+                        rows = conn.execute(
+                            "SELECT * FROM workspaces WHERE id=?", (wid,)
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            f"SELECT * FROM {table} WHERE workspace_id=? ORDER BY rowid", (wid,)
+                        ).fetchall()
+                    new_tables[table] = [dict(r) for r in rows]
+                new_login = new_tables["workspaces"][0]["login_name"]
+                new_seq = dict(doc.get("seq", {}))
+                for table in ws_tables:
+                    if table in new_seq:
+                        vals = [r["id"] for r in new_tables[table] if "id" in r and r["id"] is not None]
+                        if vals:
+                            new_seq[table] = max(new_seq[table], max(vals))
+                if (new_tables != doc.get("tables", {})
+                        or new_login != doc.get("login_name")
+                        or new_seq != doc.get("seq", {})):
+                    updated = {
+                        "_id": wid,
+                        "rev": doc["rev"] + 1,
+                        "schema": doc["schema"],
+                        "login_name": new_login,
+                        "tables": new_tables,
+                        "seq": new_seq,
+                    }
+                    mdb.workspaces.replace_one({"_id": wid}, updated)
+
+            for wid in current_wids - set(orig_docs):
+                new_tables = {}
+                for table in ws_tables:
+                    if table == "workspaces":
+                        rows = conn.execute(
+                            "SELECT * FROM workspaces WHERE id=?", (wid,)
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            f"SELECT * FROM {table} WHERE workspace_id=? ORDER BY rowid", (wid,)
+                        ).fetchall()
+                    new_tables[table] = [dict(r) for r in rows]
+                new_seq = {}
+                for table in ("clients", "projects", "items", "questions", "billings"):
+                    if table in new_tables:
+                        vals = [r["id"] for r in new_tables[table] if "id" in r and r["id"] is not None]
+                        new_seq[table] = max(vals, default=wid * 1_000_000)
+                mdb.workspaces.insert_one({
+                    "_id": wid,
+                    "rev": 1,
+                    "schema": db.latest_version(),
+                    "login_name": new_tables["workspaces"][0]["login_name"],
+                    "tables": new_tables,
+                    "seq": new_seq,
+                })
+
+            cur_sessions = {}
+            for r in conn.execute("SELECT * FROM sessions").fetchall():
+                d = dict(r)
+                tid = d.pop("token_hash")
+                cur_sessions[tid] = {"_id": tid, **d}
+            for tid in set(orig_sessions) - set(cur_sessions):
+                mdb.sessions.delete_one({"_id": tid})
+            for tid, doc in cur_sessions.items():
+                if orig_sessions.get(tid) != doc:
+                    mdb.sessions.replace_one({"_id": tid}, doc, upsert=True)
+
+            cur_devices = {}
+            for r in conn.execute("SELECT * FROM devices").fetchall():
+                d = dict(r)
+                tid = d.pop("token_hash")
+                cur_devices[tid] = {"_id": tid, **d}
+            for tid in set(orig_devices) - set(cur_devices):
+                mdb.devices.delete_one({"_id": tid})
+            for tid, doc in cur_devices.items():
+                if orig_devices.get(tid) != doc:
+                    mdb.devices.replace_one({"_id": tid}, doc, upsert=True)
+
+            cur_attempts = [(r[0], r[1]) for r in conn.execute("SELECT key, at FROM attempts").fetchall()]
+            if Counter(cur_attempts) != Counter(orig_attempts):
+                by_key = {}
+                for key, at in cur_attempts:
+                    by_key.setdefault(key, []).append(at)
+                orig_keys = {k for k, _ in orig_attempts}
+                for key in orig_keys - set(by_key):
+                    mdb.throttle.delete_one({"_id": key})
+                for key, ats in by_key.items():
+                    orig_ats = [a for k, a in orig_attempts if k == key]
+                    if Counter(ats) != Counter(orig_ats):
+                        hits = [{"id": i + 1, "at": at} for i, at in enumerate(ats)]
+                        mdb.throttle.replace_one(
+                            {"_id": key},
+                            {"_id": key, "hits": hits, "last": len(hits)},
+                            upsert=True,
+                        )
+    finally:
+        conn.close()
 
 
 def csrf_in(html):
@@ -116,12 +375,9 @@ class Owner:
         return response
 
     def one(self, sql, *params):
-        conn = db.connect(db.path(self.app.config["DATA_DIR"]))
-        try:
+        with whole(self.app) as conn:
             row = conn.execute(sql, params).fetchone()
             return None if row is None else (row[0] if len(row) == 1 else dict(row))
-        finally:
-            conn.close()
 
     @property
     def id(self):
@@ -212,8 +468,7 @@ def approve_extra(owner, project_id, name="Neha Sharma", **kw):
 
 def dump(app, workspace_id):
     """Every row of one workspace, to prove nothing changed."""
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    try:
+    with whole(app) as conn:
         tables = ["clients", "projects", "items", "approvals", "questions", "billings",
                   "set_asides"]
         data = {t: [tuple(r) for r in conn.execute(
@@ -221,28 +476,25 @@ def dump(app, workspace_id):
         data["workspaces"] = [tuple(r) for r in conn.execute(
             "SELECT * FROM workspaces WHERE id=?", (workspace_id,))]
         return data
-    finally:
-        conn.close()
 
 
 def race(app, *calls):
-    """Run calls in threads that all reach the write lock before any of them may take it."""
-    blocker = db.connect(db.path(app.config["DATA_DIR"]))
-    blocker.execute("BEGIN IMMEDIATE")
+    """Run calls in threads that all reach the workspace lease before any may take it."""
+    mdb = db.mongo(app.config)
+    wids = list(db.each_workspace(mdb))
     results = [None] * len(calls)
 
     def run(index, call):
         results[index] = call()
 
     threads = [threading.Thread(target=run, args=(i, c)) for i, c in enumerate(calls)]
-    try:
+    with ExitStack() as stack:
+        for wid in wids:
+            stack.enter_context(db.hold(wid, mdb))
         for thread in threads:
             thread.start()
         threads[0].join(0.15)
-        assert all(t.is_alive() for t in threads), "a call did not wait for the lock"
-    finally:
-        blocker.execute("ROLLBACK")
-        blocker.close()
+        assert all(t.is_alive() for t in threads), "a call did not wait for the lease"
     for thread in threads:
         thread.join(10)
     return results

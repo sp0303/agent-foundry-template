@@ -192,6 +192,7 @@ def test_a_lock_file_left_by_a_hand_deletion_is_cleared_at_the_next_start(app, o
     owner.get("/settings/export").get_data()
     other = os.path.join(data, "export-999.lock")
     open(other, "w").close()
-    cleanup(data, 7)
+    with app.app_context():
+        cleanup(data, 7)
     assert not os.path.exists(other)
     assert os.path.exists(os.path.join(data, f"export-{owner.id}.lock"))

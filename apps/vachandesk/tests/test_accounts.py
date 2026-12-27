@@ -15,11 +15,9 @@ def signup(app, web=None, **form):
 
 
 def count(app, table):
-    from app import db
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    n = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-    conn.close()
-    return n
+    from conftest import whole
+    with whole(app) as conn:
+        return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
 @pytest.mark.parametrize("codes,sent", [
@@ -37,14 +35,14 @@ def test_valid_code_stores_its_channel(make_app):
     assert 'value="GOODCODE"' in app.test_client().get("/signup?code=GOODCODE").get_data(as_text=True)
     _web, response = signup(app, code="goodcode")
     assert response.status_code == 200
-    from app import cli
-    assert cli.report_rows(app.config["DATA_DIR"])[0][:2] == ("meetup", 1)
+    output = app.test_cli_runner().invoke(args=["report"]).output
+    assert "meetup\t1\t" in output
 
 
 def test_open_signup_unknown_code_is_none(app):
     signup(app, code="whatever")
-    from app import cli
-    assert cli.report_rows(app.config["DATA_DIR"])[0][:2] == ("none", 1)
+    output = app.test_cli_runner().invoke(args=["report"]).output
+    assert "none\t1\t" in output
 
 
 @pytest.mark.parametrize("form,message", [

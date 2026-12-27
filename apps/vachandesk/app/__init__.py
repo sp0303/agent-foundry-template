@@ -106,8 +106,17 @@ def create_app(config=None):
             if request.query_string:
                 wanted += "?" + request.query_string.decode("latin-1")
             return redirect(url_for("public.login", next=wanted), 303)
+        conn = db.open(g.session["workspace_id"])
+        if conn is None:
+            g.session = None
+            if request.path == "/" and request.method in ("GET", "HEAD"):
+                return redirect(url_for("public.welcome"), 303)
+            wanted = request.path
+            if request.query_string:
+                wanted += "?" + request.query_string.decode("latin-1")
+            return redirect(url_for("public.login", next=wanted), 303)
         auth.keep_session(g.session)
-        g.store = store.WorkspaceStore(db.get(), g.session["workspace_id"])
+        g.store = store.WorkspaceStore(conn, g.session["workspace_id"])
         g.workspace = g.store.workspace()
         if request.method == "POST":
             auth.check_csrf()

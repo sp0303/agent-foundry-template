@@ -76,8 +76,5 @@ def find(token):
     if not TOKEN.fullmatch(token):
         return None
     digest = token_hash(token)
-    row = db.get().execute(
-        "SELECT id, workspace_id FROM items WHERE link_hash=? UNION ALL "
-        "SELECT item_id, workspace_id FROM fresh_links WHERE link_hash=?",
-        (digest, digest)).fetchone()
-    return (row[0], row[1], digest) if row else None
+    found = db.by_link(digest)
+    return (found[0], found[1], digest) if found else None

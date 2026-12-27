@@ -3,8 +3,7 @@ import sqlite3
 
 import pytest
 
-from app import db
-from conftest import text_of, visit
+from conftest import text_of, visit, whole
 
 WORDS = "Noted by you, not confirmed by the client"
 
@@ -53,13 +52,12 @@ def test_line_on_another_client_page(noted):
 
 def test_database_refuses_an_approval(noted):
     owner, _project, item = noted
-    conn = db.connect(db.path(owner.app.config["DATA_DIR"]))
-    for sql in ("UPDATE items SET status='approved', closed_at=1 WHERE id=?",
-                "UPDATE items SET status='sent' WHERE id=?",
-                "INSERT INTO approvals VALUES(?,1,'x',1,'{}')"):
-        with pytest.raises(sqlite3.IntegrityError):
-            conn.execute(sql, (item,))
-    conn.close()
+    with whole(owner.app) as conn:
+        for sql in ("UPDATE items SET status='approved', closed_at=1 WHERE id=?",
+                    "UPDATE items SET status='sent' WHERE id=?",
+                    "INSERT INTO approvals VALUES(?,1,'x',1,'{}')"):
+            with pytest.raises(sqlite3.IntegrityError):
+                conn.execute(sql, (item,))
 
 
 def confirm(owner, item):

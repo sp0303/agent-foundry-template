@@ -1,19 +1,15 @@
 """K8 and the client page states: opening it records nothing."""
 import pytest
 
-from app import db
-from conftest import Owner, Visitor, text_of, visit
+from conftest import Owner, Visitor, text_of, visit, whole
 
 ROBOT = "WhatsApp/2.23.20.0 A"
 
 
 def whole_database(app):
-    conn = db.connect(db.path(app.config["DATA_DIR"]))
-    try:
+    with whole(app) as conn:
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
         return {n: [tuple(r) for r in conn.execute(f"SELECT * FROM {n}")] for n in names}
-    finally:
-        conn.close()
 
 
 @pytest.fixture
@@ -154,7 +150,7 @@ def test_page_shows_only_its_own_item(owner):
     other = owner.extra(project, title="SECRET-OTHER-TITLE", price="1234")
     visit(owner, other).approve("OTHER-APPROVER")
     owner.noted(project, title="SECRET-NOTE-TITLE", note="SECRET-PRIVATE-NOTE")
-    owner.project(title="SECRET-PROJECT", client_id=1)
+    owner.project(title="SECRET-PROJECT", client_id=owner.one("SELECT id FROM clients"))
     page = visit(owner, owner.extra(project, title="Mine")).open().get_data(as_text=True)
     assert "SECRET" not in page and "OTHER-APPROVER" not in page
     assert "Website" in page and "Mine" in page

@@ -14,7 +14,10 @@ def _open_link(token):
     if found is None:
         abort(404)
     item_id, workspace_id, g.link_hash = found
-    g.store = WorkspaceStore(db.get(), workspace_id)
+    conn = db.open(workspace_id)
+    if conn is None:
+        abort(404)
+    g.store = WorkspaceStore(conn, workspace_id)
     _refuse_cut()
     return g.store.get("items", item_id)
 

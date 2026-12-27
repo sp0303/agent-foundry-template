@@ -1,0 +1,6 @@
+BEGIN;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS devices;
+DROP TABLE IF EXISTS attempts;
+PRAGMA user_version = 3;
+COMMIT;
