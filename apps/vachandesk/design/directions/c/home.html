@@ -1,52 +1,486 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Home | VachanDesk (C, sample data)</title><link rel="stylesheet" href="c.css"></head>
-<body>
-<nav class="nav" aria-label="Main">
-  <a href="home.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Home</a>
-  <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>Clients</a>
-  <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New extra</a>
-  <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</a>
-</nav>
-<main class="app">
-  <aside class="rail-wrap">
-    <div class="lead">
-      <h1>You have <span class="fig">₹1,57,550</span> agreed and not billed yet.</h1>
-      <p class="muted">5 extras, excluding GST. ₹2,000 of this is noted by you, not confirmed by the client.</p>
-      <p><span class="money">₹1,22,800</span> more is waiting for a yes, and you have given away <span class="money">₹14,000</span> as goodwill.</p>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VachanDesk — Home (sample data)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="app-body">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+<symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 18v-2a4 4 0 0 0-4-4H4" /> <path d="m9 17-5-5 5-5" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14" /> <path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" /> <path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5" /> <rect x="3" y="7" width="18" height="4" rx="1" /></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-receipt-indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /> <path d="M8 11h8" /> <path d="M8 7h8" /> <path d="M9 7a4 4 0 0 1 0 8H8l3 2" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+</svg>
+
+<div class="home-shell">
+  <nav class="app-nav" aria-label="Main">
+    <a class="rail-brand" href="home.html" aria-label="VachanDesk">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M9 0H19A9 9 0 0 1 28 9V19A9 9 0 0 1 19 28H2A2 2 0 0 1 0 26V9A9 9 0 0 1 9 0Z" fill="#A3134F"/>
+        <path d="M8.5 14.5l3.5 3.5 7.5-7.5" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </a>
+    <a class="nav-link" href="home.html" aria-current="page">
+      <span class="nav-pill"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg></span>
+      <span class="nav-label">Home</span>
+    </a>
+    <a class="nav-link" href="home.html#people">
+      <span class="nav-pill"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span>
+      <span class="nav-label">Clients</span>
+    </a>
+    <a class="nav-link nav-phone-only" href="project.html#new-extra">
+      <span class="nav-pill"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span>
+      <span class="nav-label">New extra</span>
+    </a>
+    <a class="nav-link" href="#settings">
+      <span class="nav-pill"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></span>
+      <span class="nav-label">Settings</span>
+    </a>
+  </nav>
+
+  <main class="people-pane" id="people">
+    <header class="brand-row">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M9 0H19A9 9 0 0 1 28 9V19A9 9 0 0 1 19 28H2A2 2 0 0 1 0 26V9A9 9 0 0 1 9 0Z" fill="#A3134F"/>
+        <path d="M8.5 14.5l3.5 3.5 7.5-7.5" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">VachanDesk</span>
+    </header>
+
+    <section class="tally-box" aria-labelledby="tally-heading">
+      <h1 class="tally-title" id="tally-heading">Your tally</h1>
+      <p class="headline fig">₹1,57,550</p>
+      <p class="tally-lead">approved, not billed yet</p>
+      <p class="tally-sub">Across 5 extras, excluding GST.</p>
+    </section>
+
+    <div class="filter-row" role="group" aria-label="Filter people">
+      <button type="button" class="pill pill--active" aria-pressed="true">All</button>
+      <button type="button" class="pill" aria-pressed="false">1 question</button>
+      <button type="button" class="pill" aria-pressed="false">3 waiting</button>
     </div>
+
+    <ul class="people-list">
+      <li class="person-row person-row--highlight">
+        <span class="avatar av-sk" aria-hidden="true">SK</span>
+        <div class="person-body">
+          <div class="person-top">
+            <div class="person-head-left">
+              <a class="person-link" href="project.html">
+                <span class="person-name">Dr Sameer Kulkarni</span>
+                <span class="person-project">Kulkarni Dental</span>
+              </a>
+              <span class="person-subline">Two more ceiling lights, <span class="fig">₹12,800</span></span>
+            </div>
+          </div>
+          <ul class="person-items">
+            <li class="person-item person-item--urgent">
+              <svg class="i i-sm" aria-hidden="true"><use href="#i-message-circle"/></svg>
+              <span class="item-text w-700">“Will these match the ones at reception?”</span>
+              <div class="item-pill-wrap item-pill-wrap--urgent">
+                <button type="button" class="pill pill--berry pill--compact">Reply</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="person-row">
+        <span class="avatar av-mi" aria-hidden="true">MI</span>
+        <div class="person-body">
+          <div class="person-top">
+            <a class="person-link" href="project.html">
+              <span class="person-name">Meera Iyer</span>
+              <span class="person-project">Iyer and Fernandes wedding</span>
+            </a>
+            <div class="person-bill">
+              <span class="person-bill-amt fig">₹18,500</span>
+              <span class="bill-label">to bill</span>
+            </div>
+          </div>
+          <ul class="person-items">
+            <li class="person-item person-item--with-pill">
+              <svg class="i i-sm i-berry" aria-hidden="true"><use href="#i-check"/></svg>
+              <span class="item-text">Yes to Extra mehendi seating for&nbsp;40</span>
+              <div class="item-pill-wrap">
+                <button type="button" class="pill pill--compact">Mark billed</button>
+              </div>
+            </li>
+            <li class="person-item person-item--with-pill">
+              <svg class="i i-sm i-muted" aria-hidden="true"><use href="#i-clock"/></svg>
+              <span class="item-text">Waiting on Sangeet stage, marigold backdrop, <span class="fig">₹64,000</span>. <strong>Expires tomorrow</strong></span>
+              <div class="item-pill-wrap">
+                <button type="button" class="pill pill--compact">Nudge</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="person-row is-selected">
+        <span class="avatar av-rm" aria-hidden="true">RM</span>
+        <div class="person-body">
+          <div class="person-top">
+            <a class="person-link" href="project.html">
+              <span class="person-name">Rohan Mehta</span>
+              <span class="person-project">Mehta residence</span>
+            </a>
+            <div class="person-bill">
+              <span class="person-bill-amt fig">₹1,23,450</span>
+              <span class="bill-label">to bill</span>
+            </div>
+          </div>
+          <ul class="person-items">
+            <li class="person-item person-item--with-pill">
+              <svg class="i i-sm i-berry" aria-hidden="true"><use href="#i-check"/></svg>
+              <span class="item-text">Yes to Modular wardrobe, second bedroom</span>
+              <div class="item-pill-wrap">
+                <button type="button" class="pill pill--compact">Mark billed</button>
+              </div>
+            </li>
+            <li class="person-item">
+              <svg class="i i-sm i-muted" aria-hidden="true"><use href="#i-clock"/></svg>
+              <span class="item-text">Waiting on Pooja unit with brass inlay, <span class="fig">₹38,500</span><span class="phone-only-inline">. Expires in 3&nbsp;days</span></span>
+            </li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="person-row">
+        <span class="avatar av-ns" aria-hidden="true">NS</span>
+        <div class="person-body">
+          <div class="person-top">
+            <a class="person-link" href="project.html">
+              <span class="person-name">Neha Sharma</span>
+              <span class="person-project">Sharma Foods store</span>
+            </a>
+            <div class="person-bill">
+              <span class="person-bill-amt fig">₹6,000</span>
+              <span class="bill-label">to bill</span>
+            </div>
+          </div>
+          <ul class="person-items">
+            <li class="person-item person-item--with-pill">
+              <svg class="i i-sm i-berry" aria-hidden="true"><use href="#i-check"/></svg>
+              <span class="item-text">Yes to One more window display, <span class="fig">₹4,000</span></span>
+              <div class="item-pill-wrap">
+                <button type="button" class="pill pill--compact">Mark billed</button>
+              </div>
+            </li>
+            <li class="person-item person-item--with-pill">
+              <svg class="i i-sm i-muted" aria-hidden="true"><use href="#i-file-text"/></svg>
+              <span class="item-text">Menu card design, <span class="fig">₹2,000</span>. Noted by you, not confirmed by the client</span>
+              <div class="item-pill-wrap">
+                <button type="button" class="pill pill--compact">Mark billed</button>
+              </div>
+            </li>
+            <li class="person-item">
+              <svg class="i i-sm i-muted" aria-hidden="true"><use href="#i-clock"/></svg>
+              <span class="item-text">Waiting on Festive gift box artwork, <span class="fig">₹7,500</span><span class="phone-only-inline">. Expires in 6&nbsp;days</span></span>
+            </li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="person-row">
+        <span class="avatar av-iq" aria-hidden="true">IQ</span>
+        <div class="person-body">
+          <div class="person-top">
+            <a class="person-link" href="project.html">
+              <span class="person-name">Imran Qureshi</span>
+              <span class="person-project">Bluepeak Cafe</span>
+            </a>
+            <div class="person-bill">
+              <span class="person-bill-amt fig">₹9,600</span>
+              <span class="bill-label">to bill</span>
+            </div>
+          </div>
+          <ul class="person-items">
+            <li class="person-item person-item--with-pill">
+              <svg class="i i-sm i-berry" aria-hidden="true"><use href="#i-check"/></svg>
+              <span class="item-text">Yes to Outdoor menu board</span>
+              <div class="item-pill-wrap">
+                <button type="button" class="pill pill--compact">Mark billed</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </li>
+    </ul>
+
+    <section class="phone-summary" aria-label="All jobs summary">
+      <div class="fact-box">
+        <div>
+          <div class="t-16 w-700">Waiting for a yes</div>
+          <div class="t-14 muted">4 extras</div>
+        </div>
+        <span class="t-18 w-800 fig">₹1,22,800</span>
+      </div>
+
+      <div>
+        <h2 class="section-heading">True totals</h2>
+        <ul class="totals-list">
+          <li class="totals-row">
+            <a class="totals-link" href="project.html">
+              <span class="totals-project">Mehta residence</span>
+              <span class="totals-agreed">Agreed <span class="fig">₹8,50,000</span></span>
+            </a>
+            <span class="totals-now fig">₹10,25,950</span>
+          </li>
+          <li class="totals-row">
+            <div class="totals-link">
+              <span class="totals-project">Iyer and Fernandes wedding</span>
+              <span class="totals-agreed">Agreed <span class="fig">₹4,20,000</span></span>
+            </div>
+            <span class="totals-now fig">₹4,38,500</span>
+          </li>
+          <li class="totals-row">
+            <div class="totals-link">
+              <span class="totals-project">Bluepeak Cafe</span>
+              <span class="totals-agreed">Agreed <span class="fig">₹1,80,000</span></span>
+            </div>
+            <span class="totals-now fig">₹1,89,600</span>
+          </li>
+          <li class="totals-row">
+            <div class="totals-link">
+              <span class="totals-project">Sharma Foods store</span>
+              <span class="totals-agreed">Agreed <span class="fig">₹50,000</span></span>
+            </div>
+            <span class="totals-now fig">₹56,000</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="fact-box">
+        <span class="t-16 w-700">Goodwill given away</span>
+        <span class="t-18 w-800 fig">₹14,000</span>
+      </div>
+
+      <section aria-labelledby="closed-heading">
+        <h2 class="section-heading" id="closed-heading">Recently closed</h2>
+        <div class="closed-card">
+          <div class="closed-head">
+            <div>
+              <div class="t-16 w-700">Balcony wooden deck</div>
+              <div class="t-14 muted">Declined</div>
+            </div>
+            <span class="t-18 w-800 fig">₹46,000</span>
+          </div>
+          <button type="button" class="pill">Send again</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <section class="desktop-thread" aria-label="Selected project thread">
+    <header class="thread-header">
+      <div class="thread-peer">
+        <span class="avatar av-rm" aria-hidden="true">RM</span>
+        <a class="thread-peer-link" href="project.html">
+          <span class="t-18 w-700">Rohan Mehta</span>
+          <span class="t-14 muted">Mehta residence, Flat 1204</span>
+        </a>
+      </div>
+      <button type="button" class="btn">Statement</button>
+    </header>
+
+    <div class="thread-messages">
+      <div class="day-divider">28&nbsp;November</div>
+      <div class="bubble-row bubble-row--mine">
+        <div class="mine">
+          <div class="mine-head">
+            <p class="mine-title">Chimney duct rework</p>
+            <p class="mine-amount fig">₹14,500</p>
+          </div>
+          <p class="mine-status"><span class="mine-status-label"><svg class="i i-sm" aria-hidden="true"><use href="#i-check"/></svg> Billed</span></p>
+        </div>
+      </div>
+      <div class="bubble-row bubble-row--theirs">
+        <div class="yes yes--billed">
+          <p class="yes-line"><svg class="i i-sm" aria-hidden="true"><use href="#i-check"/></svg> Yes, go ahead</p>
+          <p class="yes-meta">Rohan Mehta, 28&nbsp;November</p>
+        </div>
+      </div>
+
+      <div class="day-divider">6&nbsp;December</div>
+      <div class="bubble-row bubble-row--mine">
+        <div class="mine">
+          <div class="mine-head">
+            <p class="mine-title">False ceiling in the study</p>
+            <p class="mine-amount fig">₹38,000</p>
+          </div>
+          <p class="mine-status"><span class="mine-status-label"><svg class="i i-sm" aria-hidden="true"><use href="#i-check"/></svg> Billed</span></p>
+        </div>
+      </div>
+      <div class="bubble-row bubble-row--theirs">
+        <div class="yes yes--billed">
+          <p class="yes-line"><svg class="i i-sm" aria-hidden="true"><use href="#i-check"/></svg> Yes, go ahead</p>
+          <p class="yes-meta">Rohan Mehta, 6&nbsp;December</p>
+        </div>
+      </div>
+
+      <div class="day-divider">18&nbsp;December</div>
+      <div class="bubble-row bubble-row--mine">
+        <div class="mine">
+          <div class="mine-head">
+            <p class="mine-title">Modular wardrobe, second bedroom</p>
+            <p class="mine-amount fig">₹1,23,450</p>
+          </div>
+          <div class="mine-status">
+            <span>Approved, not billed</span>
+            <button type="button" class="btn">Mark billed</button>
+          </div>
+        </div>
+      </div>
+      <div class="bubble-row bubble-row--theirs">
+        <div class="yes">
+          <p class="yes-line"><svg class="i i-sm" aria-hidden="true"><use href="#i-check"/></svg> Yes, go ahead</p>
+          <p class="yes-meta">Rohan Mehta, 18&nbsp;December</p>
+        </div>
+      </div>
+
+      <div class="day-divider">23&nbsp;December</div>
+      <div class="bubble-row bubble-row--mine">
+        <div class="mine">
+          <div class="mine-head">
+            <p class="mine-title">Pooja unit with brass inlay</p>
+            <p class="mine-amount fig">₹38,500</p>
+          </div>
+          <div class="mine-status">
+            <span class="mine-status-label"><svg class="i i-sm" aria-hidden="true"><use href="#i-clock"/></svg> Waiting, sent 4 days&nbsp;ago</span>
+            <button type="button" class="btn">Nudge</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="desktop-composer-wrap">
+      <form class="desktop-composer-form">
+        <div class="t-14 w-700">New extra for Mehta residence</div>
+        <div class="desktop-composer-row">
+          <div class="field-group composer-wide">
+            <label class="field-label" for="home-extra">What's extra?</label>
+            <input class="field-input" id="home-extra" type="text" placeholder="e.g. One more shelf">
+          </div>
+          <div class="field-group composer-price">
+            <label class="field-label" for="home-price">Price (₹)</label>
+            <input class="field-input fig" id="home-price" type="text" inputmode="numeric" placeholder="4000">
+          </div>
+          <button type="submit" class="btn btn--berry-line">
+            <svg class="i i-sm" aria-hidden="true"><use href="#i-send"/></svg>
+            <span>Send</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="money-pane" aria-label="Money details">
+    <div>
+      <div class="t-14 muted">True total</div>
+      <div class="t-30 w-800 fig">₹10,25,950</div>
+    </div>
+
+    <dl class="money-dl">
+      <div class="money-dl-row">
+        <dt>Agreed price</dt>
+        <dd class="fig">₹8,50,000</dd>
+      </div>
+      <div class="money-dl-row">
+        <dt>Approved extras (4)</dt>
+        <dd class="fig">₹1,75,950</dd>
+      </div>
+    </dl>
+
+    <div class="money-panel-berry">
+      <span class="t-14 w-700">Not billed yet</span>
+      <span class="t-22 w-800 fig">₹1,23,450</span>
+    </div>
+
+    <dl class="money-dl">
+      <div class="money-dl-row">
+        <dt>Goodwill given away</dt>
+        <dd class="fig">₹3,500</dd>
+      </div>
+      <div class="money-dl-row">
+        <dt>Delivery</dt>
+        <dd>14&nbsp;February (was 30&nbsp;January)</dd>
+      </div>
+    </dl>
+
+    <hr class="money-rule">
+
+    <section aria-labelledby="all-jobs-heading">
+      <h2 class="money-group-title" id="all-jobs-heading">All jobs</h2>
+      <dl class="money-dl">
+        <div class="money-dl-row">
+          <dt>Waiting for a yes</dt>
+          <dd class="fig">₹1,22,800</dd>
+        </div>
+        <div class="money-dl-row">
+          <dt>Goodwill given away</dt>
+          <dd class="fig">₹14,000</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="desktop-totals-heading">
+      <h2 class="money-group-title" id="desktop-totals-heading">True totals</h2>
+      <ul class="money-totals-list">
+        <li class="money-totals-row">
+          <div>
+            <span class="w-700">Iyer and Fernandes wedding</span>
+            <span class="money-totals-sub">Agreed <span class="fig">₹4,20,000</span></span>
+          </div>
+          <span class="w-800 fig">₹4,38,500</span>
+        </li>
+        <li class="money-totals-row">
+          <div>
+            <span class="w-700">Bluepeak Cafe</span>
+            <span class="money-totals-sub">Agreed <span class="fig">₹1,80,000</span></span>
+          </div>
+          <span class="w-800 fig">₹1,89,600</span>
+        </li>
+        <li class="money-totals-row">
+          <div>
+            <span class="w-700">Sharma Foods store</span>
+            <span class="money-totals-sub">Agreed <span class="fig">₹50,000</span></span>
+          </div>
+          <span class="w-800 fig">₹56,000</span>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="declined-heading">
+      <h2 class="money-group-title" id="declined-heading">Declined</h2>
+      <div class="declined-pane-card">
+        <div class="money-dl-row w-full">
+          <span>Balcony wooden deck</span>
+          <span class="w-700 fig">₹46,000</span>
+        </div>
+        <button type="button" class="btn">Send again</button>
+      </div>
+    </section>
   </aside>
-  <div class="accounts">
-    <section class="account">
-      <header><span class="mono" aria-hidden="true">RM</span><div><h2>Mehta residence</h2><p class="muted">Rohan Mehta</p></div></header>
-      <div class="line"><h3>Modular wardrobe, second bedroom</h3><span class="money">₹1,23,450</span><p class="muted">Said yes on 18 December, not billed</p><button class="btn">Mark billed</button></div>
-      <div class="line"><h3>Pooja unit with brass inlay</h3><span class="money">₹38,500</span><p class="muted">Waiting for a yes, 3 days left</p><button class="btn">Nudge</button></div>
-      <div class="line"><h3>Balcony wooden deck</h3><span class="money">₹46,000</span><p class="muted">Declined</p><button class="btn">Send again</button></div>
-      <p class="foot"><span>Agreed <span class="money">₹8,50,000</span></span><span>Now <span class="money">₹10,25,950</span></span></p>
-    </section>
-    <section class="account">
-      <header><span class="mono" aria-hidden="true">IF</span><div><h2>Iyer and Fernandes wedding</h2><p class="muted">Meera Iyer</p></div></header>
-      <div class="line"><h3>Sangeet stage, marigold backdrop</h3><span class="money">₹64,000</span><p><span class="flag">Expires tomorrow</span></p><button class="btn btn-main">Nudge</button></div>
-      <div class="line"><h3>Extra mehendi seating for 40</h3><span class="money">₹18,500</span><p class="muted">Said yes on 20 December, not billed</p><button class="btn">Mark billed</button></div>
-      <p class="foot"><span>Agreed <span class="money">₹4,20,000</span></span><span>Now <span class="money">₹4,38,500</span></span></p>
-    </section>
-    <section class="account">
-      <header><span class="mono" aria-hidden="true">KD</span><div><h2>Kulkarni Dental</h2><p class="muted">Dr Sameer Kulkarni</p></div></header>
-      <div class="line"><h3>Two more ceiling lights</h3><span class="money">₹12,800</span><blockquote>“Will these match the ones at reception?”</blockquote><p><span class="flag">Question for you</span></p><button class="btn btn-main">Reply</button></div>
-    </section>
-    <section class="account">
-      <header><span class="mono" aria-hidden="true">SF</span><div><h2>Sharma Foods website</h2><p class="muted">Neha Sharma</p></div></header>
-      <div class="line"><h3>One more landing page</h3><span class="money">₹4,000</span><p class="muted">Said yes on 22 December, not billed</p><button class="btn">Mark billed</button></div>
-      <div class="line"><h3>Menu card design</h3><span class="money">₹2,000</span><p class="muted">Noted by you, not confirmed by the client</p><button class="btn">Mark billed</button></div>
-      <div class="line"><h3>Festive gift box artwork</h3><span class="money">₹7,500</span><p class="muted">Waiting for a yes, sent yesterday</p><button class="btn">Nudge</button></div>
-      <p class="foot"><span>Agreed <span class="money">₹50,000</span></span><span>Now <span class="money">₹56,000</span></span></p>
-    </section>
-    <section class="account">
-      <header><span class="mono" aria-hidden="true">BC</span><div><h2>Bluepeak Cafe</h2><p class="muted">Imran Qureshi</p></div></header>
-      <div class="line"><h3>Outdoor menu board</h3><span class="money">₹9,600</span><p class="muted">Said yes on 12 December, not billed</p><button class="btn">Mark billed</button></div>
-      <p class="foot"><span>Agreed <span class="money">₹1,80,000</span></span><span>Now <span class="money">₹1,89,600</span></span></p>
-    </section>
-  </div>
-</main>
+</div>
 </body>
 </html>

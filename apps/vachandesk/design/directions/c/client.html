@@ -1,41 +1,123 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ananya Rao Interiors: please confirm (C, sample data)</title><link rel="stylesheet" href="c.css"></head>
-<body>
-<main class="letter">
-  <header class="letterhead">
-    <span class="mono" aria-hidden="true">AR</span>
-    <p><span class="who">Ananya Rao Interiors</span>sent you an extra to confirm<br><a href="tel:+919800000000">98000&nbsp;00000</a></p>
-  </header>
-  <div class="body">
-    <p><span class="flag">Needs your yes by 30 December</span></p>
-    <h1>Pooja unit with brass inlay</h1>
-    <p class="muted">For Mehta residence, Flat 1204</p>
-    <p>Wall-mounted unit in teak finish, brass inlay on both shutters, a pull-out tray and warm strip light.</p>
-    <span class="fig">₹38,500</span>
-    <p class="muted">excluding GST. Adds 6 days.</p>
-    <dl class="sum">
-      <div><dt>Total so far</dt><dd class="money">₹10,25,950</dd></div>
-      <div><dt>This extra</dt><dd class="money">+ ₹38,500</dd></div>
-      <div><dt>Delivery moves</dt><dd>14 to <strong>20 February</strong></dd></div>
-      <div class="total"><dt>New total if you say yes</dt><dd class="money">₹10,64,450</dd></div>
-    </dl>
-  </div>
-  <form class="answer">
-    <label for="name">Your name</label>
-    <span class="muted">So there's no mix-up about who said yes.</span>
-    <input id="name" name="name" autocomplete="name">
-    <button type="button" class="btn btn-main">Yes, go ahead</button>
-    <p class="muted">You're saying yes to ₹38,500 (excluding GST).</p>
-    <div class="two">
-      <details><summary class="btn">Ask a question</summary></details>
-      <details><summary class="btn">No, not this</summary></details>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extra to confirm — Ananya Rao Design (sample data)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="client-body">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+<symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 18v-2a4 4 0 0 0-4-4H4" /> <path d="m9 17-5-5 5-5" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14" /> <path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" /> <path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5" /> <rect x="3" y="7" width="18" height="4" rx="1" /></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-receipt-indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /> <path d="M8 11h8" /> <path d="M8 7h8" /> <path d="M9 7a4 4 0 0 1 0 8H8l3 2" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+</svg>
+
+<div class="client-page">
+  <header class="client-header">
+    <div class="client-sender">
+      <span class="avatar av-ar" aria-hidden="true">AR</span>
+      <div>
+        <p class="client-biz">Ananya Rao Design</p>
+        <p class="t-16 muted m-0">sent you an extra to confirm</p>
+      </div>
     </div>
-  </form>
-  <footer class="honest muted">
-    <p>This is a written record of what you both agreed. It isn't a legal contract or an e-signature.</p>
-    <p>VachanDesk keeps a written note of what was agreed. No account needed. No payment here.</p>
-  </footer>
-</main>
+    <a class="phone-link" href="tel:+919800000000">
+      <svg class="i i-sm" aria-hidden="true"><use href="#i-phone"/></svg>
+      <span class="fig">98000 00000</span>
+    </a>
+  </header>
+
+  <main class="client-main">
+    <section class="client-bubble" aria-labelledby="extra-title">
+      <p class="deadline"><svg class="i i-sm" aria-hidden="true"><use href="#i-clock"/></svg> Needs your yes by 30&nbsp;December</p>
+      <p class="t-14 muted m-0">For Mehta residence, Flat 1204</p>
+      <h1 class="client-item-title" id="extra-title">Pooja unit with brass inlay</h1>
+      <p class="client-details">Wall-mounted unit in teak finish, brass inlay on both shutters, a pull-out tray and a warm strip light.</p>
+      <p class="headline fig">₹38,500</p>
+      <p class="t-14 muted m-0">excluding GST. Adds 6&nbsp;days</p>
+
+      <hr class="bubble-rule">
+
+      <dl class="client-dl">
+        <div class="dl-row">
+          <dt>Total so far</dt>
+          <dd class="fig">₹10,25,950</dd>
+        </div>
+        <div class="dl-row">
+          <dt>This extra</dt>
+          <dd class="fig">+ ₹38,500</dd>
+        </div>
+        <div class="dl-row dl-row--total">
+          <dt>New total if you say yes</dt>
+          <dd class="fig">₹10,64,450</dd>
+        </div>
+      </dl>
+
+      <p class="delivery-line t-14 muted m-0"><svg class="i i-sm" aria-hidden="true"><use href="#i-calendar"/></svg> <span>Delivery moves from 14&nbsp;February to 20&nbsp;February</span></p>
+    </section>
+
+    <form class="reply-section">
+      <h2 class="reply-heading">Your reply</h2>
+      <div class="field-group">
+        <label class="t-16 w-700" for="client-name">Your name</label>
+        <p class="t-14 muted m-0" id="name-hint">So there's no mix-up about who said yes.</p>
+        <input class="name-input" id="client-name" type="text" autocomplete="name" aria-describedby="name-hint" value="">
+      </div>
+      <button type="submit" class="yes-reply-btn">
+        <svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+        <span>Yes, go ahead</span>
+      </button>
+      <p class="t-14 muted m-0">You're saying yes to <span class="fig">₹38,500</span> (excluding GST).</p>
+    </form>
+
+    <div class="details-row">
+      <details class="quiet-details">
+        <summary class="quiet-summary">
+          <svg class="i i-sm" aria-hidden="true"><use href="#i-message-circle"/></svg>
+          <span>Ask a question</span>
+        </summary>
+        <div class="details-panel">
+          <label class="field-label" for="client-question">Your question</label>
+          <textarea class="field-textarea" id="client-question" rows="3"></textarea>
+          <button type="button" class="btn">Send question</button>
+        </div>
+      </details>
+
+      <details class="quiet-details">
+        <summary class="quiet-summary">
+          <svg class="i i-sm" aria-hidden="true"><use href="#i-x"/></svg>
+          <span>No, not this</span>
+        </summary>
+        <div class="details-panel">
+          <label class="field-label" for="client-reason">Reason (optional)</label>
+          <textarea class="field-textarea" id="client-reason" rows="3"></textarea>
+          <button type="button" class="btn">Send my no</button>
+        </div>
+      </details>
+    </div>
+
+    <p class="small-print">This is a written record of what you both agreed. It isn't a legal contract or an e-signature.</p>
+    <p class="small-print">VachanDesk keeps a written note of what was agreed. No account needed. No payment here.</p>
+  </main>
+</div>
 </body>
 </html>

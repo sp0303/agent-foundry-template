@@ -1,53 +1,221 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mehta residence | VachanDesk (A, sample data)</title><link rel="stylesheet" href="a.css"></head>
-<body>
-<nav class="nav" aria-label="Main">
-  <span class="brand">VachanDesk</span>
-  <a href="home.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Home</a>
-  <a href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>Clients</a>
-  <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New extra</a>
-  <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</a>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mehta residence, Flat 1204 — VachanDesk (sample data)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="has-bar">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+<symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 18v-2a4 4 0 0 0-4-4H4" /> <path d="m9 17-5-5 5-5" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14" /> <path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" /> <path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5" /> <rect x="3" y="7" width="18" height="4" rx="1" /></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol>
+<symbol id="i-receipt-indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /> <path d="M8 11h8" /> <path d="M8 7h8" /> <path d="M9 7a4 4 0 0 1 0 8H8l3 2" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+</svg>
+
+<div class="app-shell">
+  <aside class="side-nav" aria-label="Workspace navigation">
+    <a class="brand" href="home.html">
+      <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true">
+        <rect x="0" y="0" width="18" height="5" rx="1.5" class="fill-tobill"/>
+        <rect x="0" y="7" width="26" height="6" rx="1.5" class="fill-billed"/>
+        <rect x="0" y="15" width="26" height="11" rx="2" class="fill-base"/>
+      </svg>
+      <span>VachanDesk</span>
+    </a>
+    <nav aria-label="Primary">
+      <ul class="side-links">
+        <li>
+          <a class="side-link" href="home.html">
+            <svg class="i" aria-hidden="true"><use href="#i-house"/></svg>
+            <span>Home</span>
+          </a>
+        </li>
+        <li>
+          <a class="side-link" href="project.html" aria-current="page">
+            <svg class="i" aria-hidden="true"><use href="#i-users"/></svg>
+            <span>Clients</span>
+          </a>
+        </li>
+        <li>
+          <a class="side-link" href="#settings">
+            <svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>
+            <span>Settings</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <a class="btn btn-main btn-full" href="#new-extra">
+      <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
+      <span>New extra</span>
+    </a>
+  </aside>
+
+  <main class="proj-main">
+    <div class="proj-head">
+      <a class="back-link" href="home.html">
+        <svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+        <span>Home</span>
+      </a>
+      <h1 class="proj-title">Mehta residence, Flat 1204</h1>
+      <p class="proj-client">Rohan Mehta</p>
+    </div>
+
+    <div class="proj-layout">
+      <section class="proj-summary" aria-labelledby="proj-total-heading">
+        <div>
+          <h2 id="proj-total-heading" class="proj-total-label">True total</h2>
+          <p class="hero-num num">₹10,25,950</p>
+        </div>
+
+        <dl class="proj-facts">
+          <div class="fact-item">
+            <dd class="fact-val num">₹1,23,450</dd>
+            <dt class="fact-label"><span class="coral-sq" aria-hidden="true"></span><span>not billed yet</span></dt>
+          </div>
+          <div class="fact-item">
+            <dd class="fact-val">14&nbsp;February</dd>
+            <dt class="fact-label">delivery, was 30&nbsp;January</dt>
+          </div>
+        </dl>
+      </section>
+
+      <section class="proj-tower" aria-label="Project stack">
+        <div class="tower">
+          <article class="block block-wait block-compact">
+            <h3 class="block-title"><a href="client.html">Pooja unit with brass inlay</a></h3>
+            <p class="block-detail">Waiting, sent 4 days&nbsp;ago</p>
+            <p class="block-amt num">₹38,500</p>
+            <button type="button" class="btn block-action">
+              <svg class="i" aria-hidden="true"><use href="#i-send"/></svg>
+              <span>Nudge</span>
+            </button>
+          </article>
+
+          <div class="tower-divider">
+            <span class="tower-divider-text">True total counts from here down</span>
+            <span class="tower-divider-line" aria-hidden="true"></span>
+          </div>
+
+          <article class="block block-coral block-wide h-proj-wardrobe">
+            <h3 class="block-title">Modular wardrobe, second bedroom</h3>
+            <p class="block-detail">Yes on 18&nbsp;December, adds 10&nbsp;days</p>
+            <p class="block-amt block-amt-lg num">₹1,23,450</p>
+            <button type="button" class="btn block-action">Mark billed</button>
+          </article>
+
+          <article class="block block-billed h-proj-ceiling">
+            <h3 class="block-title">False ceiling in the study</h3>
+            <p class="block-amt num">₹38,000</p>
+            <p class="block-detail">Yes on 6&nbsp;December, adds 3&nbsp;days</p>
+            <p class="block-status">
+              <svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+              <span>Billed</span>
+            </p>
+          </article>
+
+          <article class="block block-billed h-proj-chimney">
+            <h3 class="block-title">Chimney duct rework</h3>
+            <p class="block-amt num">₹14,500</p>
+            <p class="block-detail">Yes on 28&nbsp;November, adds 2&nbsp;days</p>
+            <p class="block-status">
+              <svg class="i" aria-hidden="true"><use href="#i-check"/></svg>
+              <span>Billed</span>
+            </p>
+          </article>
+
+          <article class="block block-goodwill h-proj-gift">
+            <h3 class="block-title">Shift two switchboards</h3>
+            <p class="block-detail inline-note">
+              <svg class="i" aria-hidden="true"><use href="#i-gift"/></svg>
+              <span>No charge, usually <span class="num">₹3,500</span></span>
+            </p>
+          </article>
+
+          <div class="block block-base h-proj-base">
+            <div class="proj-base-left">
+              <p class="proj-base-title">Agreed price</p>
+              <p class="proj-base-date">2&nbsp;November</p>
+            </div>
+            <p class="proj-base-amt num">₹8,50,000</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="proj-actions">
+        <button type="button" class="btn btn-main">
+          <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
+          <span>New extra</span>
+        </button>
+        <button type="button" class="btn btn-quiet">
+          <svg class="i" aria-hidden="true"><use href="#i-file-text"/></svg>
+          <span>Statement</span>
+        </button>
+      </div>
+
+      <section class="proj-closed plain-rows" aria-label="Not counted and goodwill">
+        <div class="plain-row">
+          <div class="plain-main">
+            <h2 class="plain-title">Not counted</h2>
+            <p class="plain-sub">Balcony wooden deck, Declined on 9&nbsp;December</p>
+          </div>
+          <p class="plain-amt num">₹46,000</p>
+        </div>
+
+        <div class="plain-row">
+          <div class="plain-main">
+            <h2 class="plain-title">Goodwill given away</h2>
+          </div>
+          <p class="plain-amt num">₹3,500</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<nav class="bottom-bar" aria-label="Primary">
+  <a class="bar-item" href="home.html">
+    <span class="bar-icon">
+      <svg class="i" aria-hidden="true"><use href="#i-house"/></svg>
+    </span>
+    <span>Home</span>
+  </a>
+  <a class="bar-item" href="project.html" aria-current="page">
+    <span class="bar-icon">
+      <svg class="i" aria-hidden="true"><use href="#i-users"/></svg>
+    </span>
+    <span>Clients</span>
+  </a>
+  <a class="bar-item" href="#new-extra">
+    <span class="bar-icon bar-pill">
+      <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
+    </span>
+    <span>New extra</span>
+  </a>
+  <a class="bar-item" href="#settings">
+    <span class="bar-icon">
+      <svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>
+    </span>
+    <span>Settings</span>
+  </a>
 </nav>
-<main class="app">
-  <div class="cover">
-    <a class="back" href="#">&lt; Rohan Mehta</a>
-    <h2>Mehta residence, Flat 1204</h2>
-    <p class="muted">True total, excluding GST</p>
-    <span class="big">₹10,25,950</span>
-    <div class="sub">
-      <div><span class="money">₹1,23,450</span><span class="muted">not billed yet</span></div>
-      <div><span class="money">14 February</span><span class="muted">delivery (was 30 January)</span></div>
-    </div>
-  </div>
-  <div class="split">
-    <div class="main">
-      <section class="sheet">
-        <header><h2>Running account</h2><span class="muted">Amount, then total</span></header>
-        <ol class="book">
-          <li><span class="what">Agreed price</span><span class="amt">₹8,50,000</span><span class="meta muted">2 November</span><span class="bal">₹8,50,000</span></li>
-          <li><span class="what">Shift two switchboards</span><span class="amt">No charge</span><span class="meta muted">Yes on 20 November. Usually ₹3,500</span><span class="bal">₹8,50,000</span></li>
-          <li><span class="what">Chimney duct rework</span><span class="amt">+ ₹14,500</span><span class="meta muted">Yes on 28 November <span class="tag tag-off">Billed</span></span><span class="bal">₹8,64,500</span></li>
-          <li><span class="what">False ceiling in study</span><span class="amt">+ ₹38,000</span><span class="meta muted">Yes on 6 December <span class="tag tag-off">Billed</span></span><span class="bal">₹9,02,500</span></li>
-          <li><span class="what">Modular wardrobe, second bedroom</span><span class="amt">+ ₹1,23,450</span><span class="meta muted">Yes on 18 December <span class="tag tag-yes">Approved, not billed</span></span><span class="bal">₹10,25,950</span></li>
-          <li class="total"><span class="what">True total</span><span class="amt">₹10,25,950</span></li>
-        </ol>
-        <div class="actions"><a class="btn btn-main" href="#">New extra</a><a class="btn" href="#">Statement</a></div>
-      </section>
-    </div>
-    <div class="side">
-      <section class="sheet">
-        <header><h2>Not counted</h2></header>
-        <ul>
-          <li class="entry"><h3><a href="#">Pooja unit with brass inlay</a></h3><span class="money">₹38,500</span><p class="meta"><span class="tag tag-wait">Waiting</span> <span class="muted">sent 4 days ago</span></p><button class="btn">Nudge</button></li>
-          <li class="entry"><h3><a href="#">Balcony wooden deck</a></h3><span class="money">₹46,000</span><p class="meta"><span class="tag tag-off">Declined</span></p></li>
-        </ul>
-      </section>
-      <section class="sheet">
-        <header><h2>Goodwill given away</h2><span class="money">₹3,500</span></header>
-      </section>
-    </div>
-  </div>
-</main>
 </body>
 </html>
