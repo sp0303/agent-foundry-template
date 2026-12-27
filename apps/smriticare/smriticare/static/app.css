@@ -432,6 +432,7 @@ details.more-meds[open] .when-closed { display: none; }
 .strip-big .dot { display: none; }
 
 .dose { font-weight: var(--weight-strong); font-size: var(--text-l); max-width: 100%; min-width: 0; overflow-wrap: break-word; }
+.dose-parts { display: inline-block; max-width: 100%; }
 .med-row { flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-right: 1.75rem; }
 .med-row > .row-body { flex: 1 1 min(8rem, 100%); }
 .med-row > .dose { flex: 0 1 auto; }
