@@ -1,6 +1,6 @@
 # Project log
 
-Kept by Lekha (project scribe). Last updated 2026-12-26.
+Kept by Lekha (project scribe). Last updated 2026-12-27.
 Facts only: each line comes from the orchestrator's message or from a file in the repo.
 "Not recorded" means the source did not say.
 AI model names and versions are left out of this file (orchestrator's request, 2026-12-26).
@@ -11,19 +11,25 @@ AI model names and versions are left out of this file (orchestrator's request, 2
 
 | Work item | Owner | State | Link |
 |---|---|---|---|
-| SmritiCare (was Parchi): core app | team (developer: Claude agent) | done: approved by Tara and Kara; draft, not merged, not deployed; 317 tests; GitHub checks pass | PR 4, https://github.com/sp0303/agent-foundry-template/pull/4 (commit 16d61ff) |
-| VachanDesk (was Pakka): core app | team (developer: Claude agent) | done: approved by Tara and Kara; draft, not merged, not deployed; 410 tests; GitHub checks pass; based on PR 3, so PR 3 merges first | PR 5, https://github.com/sp0303/agent-foundry-template/pull/5 (commit 4e6813a) |
+| SmritiCare (was Parchi): core app | team (developer: Claude agent) | approved by Tara and Kara on 26 Dec; draft, not merged, not deployed; 317 tests; GitHub checks pass. 27 Dec: Tara found a new problem; fix paused (see fix row below) | PR 4, https://github.com/sp0303/agent-foundry-template/pull/4 (commit 16d61ff) |
+| VachanDesk (was Pakka): core app | team (developer: Claude agent) | approved by Tara and Kara on 26 Dec; draft, not merged, not deployed; 410 tests; GitHub checks pass; based on PR 3, so PR 3 merges first. 27 Dec: Tara found a new problem; fix paused (see fix row below) | PR 5, https://github.com/sp0303/agent-foundry-template/pull/5 (commit 4e6813a) |
 | Agent roles and idea documents | team | done; draft, not merged | PR 3, https://github.com/sp0303/agent-foundry-template/pull/3 |
-| Review and fixes, both apps (Tara: QA, Kara: security) | Tara, Kara, developer | done: all findings fixed and re-checked; approvals hold only behind the nginx setup | not recorded |
-| Browser journey at 360 px, final versions | orchestrator | done: 61 SmritiCare screens and 69 VachanDesk screens fit | not recorded |
+| Skills and agent tools (27 Dec): 11 skills in .claude/skills, loaded by the agents at start; designer can take and view screenshots; scripts/check-foundry.py; Claude developer agent file for Claude-only projects | team | done (27 Dec); not checked for effect on the look | commit 14c4c22, PR 3, https://github.com/sp0303/agent-foundry-template/pull/3 |
+| Visual directions, both apps: three looks for each app (Sparsha, UX/UI) | Sparsha | running; not finished | branches feat/smriticare-new-look and feat/vachandesk-new-look; no PR |
+| Fix: VachanDesk money hidden after undoing a billing (found by Tara, 27 Dec) | not recorded | paused; not finished | PR 6, https://github.com/sp0303/agent-foundry-template/pull/6 |
+| Fix: SmritiCare unreadable strength shown as "already on the list" (found by Tara, 27 Dec) | not recorded | paused; not finished | PR 7, https://github.com/sp0303/agent-foundry-template/pull/7 |
+| Security review, SmritiCare (Kara), with a decision on a known hole in the Pillow image library (27 Dec) | Kara | paused; not finished; no fix for the hole yet; GitHub checks red for that item only | not recorded |
+| VachanDesk AI drafts (27 Dec) | not recorded | built; not checked or reviewed; paused | not recorded |
+| Review and fixes, both apps (Tara: QA, Kara: security) | Tara, Kara, developer | partly done: 26 Dec findings all fixed and re-checked; 27 Dec findings (PRs 6 and 7) and Kara's SmritiCare security review paused; approvals hold only behind the nginx setup | not recorded |
+| Browser journey at 360 px, final versions | orchestrator | done for screen fit only: 61 SmritiCare screens and 69 VachanDesk screens fit a 360 px phone. This did not check whether the look is modern; sponsor called the look "not at all nice" (27 Dec) | not recorded |
 | Try-it steps from fresh downloads | orchestrator | done; neither app runs directly on Windows (WSL or Docker needed) | not recorded |
 | GitHub checks: tests on Python 3.11 and 3.13, Docker, nginx configuration | GitHub | done: pass on both apps; Docker images built and run there, not on the team's machine | not recorded |
-| AI plans, both apps | Arjun (architect) | running: updated on branches feat/smriticare-read-slip and feat/vachandesk-ai-drafts; approved versions unchanged | branches only, no PR |
-| AI build (Stage 2) | team | planned: first provider Claude, with a made-up-output mode for testing without a key; sponsor to confirm | - |
+| AI plans, both apps | Arjun (architect) | done: updated on branches feat/smriticare-read-slip and feat/vachandesk-ai-drafts; approved versions unchanged | branches only, no PR |
+| AI build (Stage 2) | developers | SmritiCare photo reading: built, reviewed once by Tara, fixes needed (PR 7). VachanDesk drafts: built on feat/vachandesk-ai-drafts, no PR, not checked or reviewed. Never tried with a real AI service or real prescriptions; sponsor to confirm the provider | PR 7 |
 | VachanDesk open: a "yes" from the wrong person stays in the total | team | planned (being planned) | - |
 | VachanDesk open: repeated link cut-offs add records without a limit (low) | team | not recorded | - |
 | VachanDesk open: approval stamp in the app still reads PAKKA | team | open; no fix recorded | - |
-| Weekly competitor check | Kabir | planned: scheduled for Mondays at 10:38 India time; who set it and first run not recorded | - |
+| Weekly competitor check | Kabir | paused (27 Dec, when the sponsor said to stop everything); restart not recorded. Was scheduled for Mondays at 10:38 India time; who set it and first run not recorded | - |
 | Pricing and sales work | - | parked (sponsor: not a commercial product) | - |
 | Lekha (scribe): this log | Lekha | done | docs/project-log.md |
 
@@ -49,8 +55,9 @@ AI model names and versions are left out of this file (orchestrator's request, 2
 5. Lawyer review of SmritiCare's privacy, consent and deletion wording before strangers use it.
 6. Trademark check of both names, SmritiCare and VachanDesk.
 7. Try Aumi Care, Ayu and Trackdr on a phone.
-8. Decide whether "Claude writes the code" becomes the shared rule for all projects.
+8. Decide whether "Claude writes the code" becomes the shared rule for all projects. Still open (27 Dec). The new developer agent file does not change the default.
 9. Review the draft pull requests (PR 3, PR 4, PR 5) and decide on merging. PR 3 merges before PR 5. Merging is done by the human. Not restated in the latest update.
+10. Choose a look for each app from the three directions, when they are shown (27 Dec). Per the 27 Dec gate, no screens are built until the look is chosen.
 
 Resolved:
 - Public repository: the sponsor said it is fine (2026-12-26).
@@ -61,6 +68,10 @@ Resolved:
 
 Newest first. "Sponsor" means the sponsor made the decision. "Team" means the team made it on the sponsor's behalf.
 
+- **2026-12-27 - Stop everything. Strengthen all skills from two outside repos (davila7/claude-code-templates and GoogleChrome/modern-web-guidance-src), then continue.** Made by: sponsor. Why: sponsor said the look of both apps is "not at all nice" and the skills are "too basic". Everything was stopped; the sponsor then said "Start skills work".
+- **2026-12-27 - Agreed order: skills, then designs for approval, then rebuild the screens, then finish the two serious fixes.** Made by: team; the sponsor was told this order and replied "Start skills work". Why: not recorded.
+- **2026-12-27 - The designer (Sparsha) runs on the strongest model, and can take and view screenshots.** Made by: team. Why: the look is the sponsor's complaint. For this agent, this changes the 26 Dec "cheaper models where possible" decision.
+- **2026-12-27 - New gate: the sponsor picks the look from mockups before any screen is built. QA scores each built screen.** Made by: team. Sponsor's approval of this gate: not recorded. Why: the 27 Dec finding that earlier checks covered only screen fit and readability, not whether the look is modern.
 - **2026-12-26 - The public repository is fine.** Made by: sponsor. Why: not recorded.
 - **2026-12-26 - Not a commercial product: pricing and sales work is parked. Keep developing and pushing.** Made by: sponsor. Why: not recorded.
 - **2026-12-26 - nginx is the only supported web server in front of the apps. Caddy is dropped; VachanDesk changed to match.** Made by: not recorded. Why: a signed-in user could stall SmritiCare through Caddy.
@@ -90,6 +101,11 @@ Newest first. "Sponsor" means the sponsor made the decision. "Team" means the te
 
 Newest first.
 
+- **2026-12-27** - Sponsor said the look of both apps is "not at all nice" (compared to the early 2000s or a college project) and the skills are "too basic". Sponsor told the team to stop everything and strengthen all skills using two repos: davila7/claude-code-templates and GoogleChrome/modern-web-guidance-src. Everything was stopped; the sponsor then said "Start skills work".
+- **2026-12-27** - Team finding: earlier checks only confirmed that screens fit a phone and are readable, not that they look modern. The designer had no browser and never saw her own work. No agent had any skills loaded.
+- **2026-12-27** - Done: 11 skills in .claude/skills, loaded by the agents at start; designer can take and view screenshots; scripts/check-foundry.py; a Claude developer agent file for Claude-only projects. Commit 14c4c22, draft PR 3: https://github.com/sp0303/agent-foundry-template/pull/3
+- **2026-12-27** - Running: Sparsha is making three visual directions for each app, on branches feat/smriticare-new-look and feat/vachandesk-new-look. Not finished.
+- **2026-12-27** - Paused, not finished: VachanDesk fix (PR 6; money hidden after undoing a billing; found by Tara); SmritiCare fix (PR 7; an unreadable strength shown as "already on the list"; found by Tara); Kara's SmritiCare security review, which must also decide on a known hole in the Pillow image library with no fix yet; VachanDesk AI drafts built but not checked or reviewed; weekly competitor check.
 - **2026-12-26** - Final approvals. Tara approved SmritiCare at commit 16d61ff and VachanDesk at commit 952886b. Kara signed off SmritiCare at 16d61ff (that last small change checked from the diff only) and VachanDesk at 4e6813a. Both sign-offs hold only behind the nginx setup in each app's deploy folder.
 - **2026-12-26** - Both core apps are finished and approved, on draft pull requests 4 and 5 (PR 5 is based on PR 3). Not merged, not deployed. Tests: SmritiCare 317, VachanDesk 410 (supersedes the earlier 211 and 263).
 - **2026-12-26** - GitHub checks pass on both apps: tests on Python 3.11 and 3.13, Docker, and nginx configuration. Docker images are built and run there, not on the team's machine.
@@ -135,11 +151,13 @@ Newest first.
 ### Not checked (current)
 
 - Real phones, printers and screen readers: not checked. The 360 px check was a browser check only.
+- Whether the screens look modern: not judged by any check. The 360 px checks covered fit and readability only. Sponsor judged the look "not at all nice" (27 Dec).
+- Whether the 11 new skills improve the look or the work: not checked. No result recorded.
 - Real WhatsApp: not checked.
 - A live server with HTTPS, and systemd: not checked. nginx configuration is checked only in GitHub checks.
 - Docker images: built and run in GitHub checks only, not on the team's machine.
 - Neither app runs directly on Windows; WSL or Docker is needed.
-- AI features: no AI code exists yet. AI plans are being updated.
+- AI features: SmritiCare photo reading (PR 7) and VachanDesk drafts (branch only) are built and paused. Neither has been tried with a real AI service, and accuracy on real prescriptions is not measured.
 - Legal review of SmritiCare's privacy, consent and deletion wording: not done.
 - Trademark check of SmritiCare and VachanDesk: not done.
 - Aumi Care, Ayu and Trackdr: not installed or tested on a phone.
@@ -151,9 +169,12 @@ Newest first.
 - VachanDesk: the approval stamp in the app still reads PAKKA. No fix recorded.
 - Both security sign-offs hold only behind the nginx setup in each app's deploy folder.
 - Kara's SmritiCare sign-off at 16d61ff covers the last small change only, checked from the diff.
+- VachanDesk: money hidden after undoing a billing (found by Tara, 27 Dec). Fix paused (PR 6).
+- SmritiCare: an unreadable strength shown as "already on the list" (found by Tara, 27 Dec). Fix paused (PR 7).
+- SmritiCare: known hole in the Pillow image library, no fix yet. GitHub checks are red for that item only. Kara's decision on it is paused (27 Dec).
 - Commit mismatch to check: Tara's VachanDesk approval names commit 952886b; Kara's sign-off names 4e6813a, the commit on PR 5. Whether Tara reviewed 4e6813a is not recorded.
 - Reviewers are the same vendor as the author (Claude). Less independent than the original two-vendor rule.
-- Repo rules conflict: `.claude/foundry.md` still names Antigravity (agy) as developer and requires a reviewer from a different vendor. The sponsor's Claude-only instruction means developer, QA and security are all Claude. Not changed in the repo.
+- Repo rules conflict: `.claude/foundry.md` still names Antigravity (agy) as developer and requires a reviewer from a different vendor. The sponsor's Claude-only instruction means developer, QA and security are all Claude. Not changed in the repo. 27 Dec: the new Claude developer agent file does not change this default; whether `.claude/foundry.md` changed on 27 Dec is not recorded.
 
 ### History (superseded or closed; kept for reference)
 
@@ -166,6 +187,7 @@ Newest first.
 - Superseded: "The 360 px and browser checks do not replace Tara's and Kara's reviews, which are still running." Reviews are done.
 - Superseded: "No product code had been written for Parchi or Pakka." Core apps are now built.
 - Superseded in part: mockups were checked at 360 px and for colour contrast, not in a real browser preview, and not reviewed by QA or security. Browser checks and reviews are now done for the core apps.
+- Superseded in part (27 Dec): "Browser journey... screens fit" and "Review and fixes... all findings fixed" are still true as recorded on 26 Dec, but they did not judge the look. The 27 Dec findings from Tara (PRs 6 and 7) are open and paused.
 - Superseded: "The earlier Parchi and Pakka branches were committed locally but not pushed." Push status of the new branches: not recorded.
 - Superseded: "Draft pull request #3 has no automated checks, because the repo has none." Kept as history for PR 3.
 - Pakka's rivals (free approval links and Trackdr) were found by search. Whether they were installed or tested is not recorded.
