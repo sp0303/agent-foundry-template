@@ -368,17 +368,17 @@ details.people-more .list { margin-top: var(--space-2); background: var(--hush);
   .day thead th.band { font-size: var(--text-s); padding: var(--space-2) var(--space-1); }
   .day tbody tr { height: 3.5rem; }
   .day-med { padding: var(--space-1) var(--space-3) var(--space-1) 0; }
-  .day-name, .day-str { display: inline; font-size: var(--text-m); }
-  .day-name { margin-right: .375rem; }
+  .day-name { display: inline; font-size: var(--text-m); margin-right: .375rem; }
+  .day-str { display: inline-block; max-width: 100%; font-size: var(--text-m); overflow-wrap: break-word; }
   .day-purpose { display: block; }
 }
 
 .other-doses { list-style: none; display: flex; flex-direction: column; }
 .other-doses > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: var(--target); padding: var(--space-2) 0; border-top: var(--line) solid var(--rule); }
 .other-doses > li:first-child { border-top: 0; }
-.other-doses a { flex: 1 1 9rem; color: var(--ink); text-decoration: none; }
+.other-doses a { flex: 1 1 min(8rem, 100%); min-width: 0; color: var(--ink); text-decoration: none; }
 .other-doses a:hover { text-decoration: underline; }
-.other-when { font-weight: 650; text-align: right; max-width: 55%; }
+.other-when { font-weight: 650; max-width: 100%; min-width: 0; overflow-wrap: break-word; }
 .chart-note { font-size: var(--text-s); color: var(--ink-2); }
 
 details.more-meds > summary {
@@ -394,7 +394,7 @@ details.more-meds:not([open]) .when-open { display: none; }
 details.more-meds[open] .when-closed { display: none; }
 
 /* 6. Doses, strips, was/now */
-.strip { display: inline-grid; grid-template-columns: repeat(3, 2.5rem); height: 2.75rem; border-radius: .75rem; overflow: hidden; flex: none; }
+.strip { display: inline-grid; grid-template-columns: repeat(3, 2.75rem); height: 2.75rem; border-radius: .75rem; overflow: hidden; flex: none; }
 .strip:not(.strip-big) { align-self: flex-start; }
 .med-row > .strip:not(.strip-big) { align-self: center; }
 .cell { display: inline-flex; align-items: center; justify-content: center; }
@@ -414,14 +414,17 @@ details.more-meds[open] .when-closed { display: none; }
 .strip-big .none-word { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; font-size: var(--text-s); font-weight: 500; }
 .strip-big .dot { display: none; }
 
-.dose { font-weight: var(--weight-strong); font-size: var(--text-l); }
-.med-row { padding-right: 1.75rem; }
+.dose { font-weight: var(--weight-strong); font-size: var(--text-l); max-width: 100%; min-width: 0; overflow-wrap: break-word; }
+.med-row { flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-right: 1.75rem; }
+.med-row > .row-body { flex: 1 1 min(8rem, 100%); }
+.med-row > .dose { flex: 0 1 auto; }
 .key { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; background: var(--board); }
-.key-cells { display: grid; grid-template-columns: repeat(3, 2.5rem); margin-right: 1.75rem; color: var(--ink-2); }
+.key-cells { display: grid; grid-template-columns: repeat(3, 2.75rem); margin-right: 1.75rem; color: var(--ink-2); }
 .key-cells > * { display: inline-flex; align-items: center; justify-content: center; }
 
-.strength-text { display: block; font-weight: var(--weight-normal); color: var(--ink-2); }
-.other-doses > li > .tag-soon, .med-row > .tag-soon { align-self: center; }
+.strength-text { display: block; font-weight: var(--weight-normal); color: var(--ink-2); max-width: 100%; overflow-wrap: break-word; }
+.strength-inline { display: inline-block; max-width: 100%; overflow-wrap: break-word; }
+.other-doses > li > .tag-soon, .med-row > .tag-soon { align-self: center; max-width: 100%; }
 .was-now { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-radius: var(--radius-slip); overflow: hidden; margin-block: var(--space-3); }
 .slip > .was-now { margin-block: 0; }
 .was, .now { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-4) var(--space-3); text-align: center; }
@@ -493,7 +496,7 @@ details.more > * + * { margin-top: var(--space-2); }
 @container (max-width: 22em) { .choices { grid-template-columns: 1fr; } }
 
 .med-choice { background: none; }
-.med-choice > legend { font-size: var(--text-l); font-weight: var(--weight-strong); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.med-choice > legend { font-size: var(--text-l); font-weight: var(--weight-strong); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); max-width: 100%; min-width: 0; }
 .med-choice .if-changed, .med-choice .if-not-same { display: flex; flex-direction: column; gap: var(--space-4); }
 .if-changed > div { display: flex; flex-direction: column; gap: var(--space-4); }
 [data-dose], [data-rows], .if-yes { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -645,6 +648,7 @@ fieldset.slip > legend + * { clear: both; }
   h1, h2, h3, .row-title, .day-name, .name { overflow-wrap: break-word; hyphens: auto; }
   main article h1, main section h1, main div h1, main header h1, main section h2 { font-size: 1.375rem; overflow-wrap: normal; }
   .tag { white-space: normal; }
+  .strip:not(.strip-big) { width: 100%; max-width: 8.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bar { padding: var(--space-1); }
   .bar-icon { width: min(3.5rem, 100%); }
   .bar-word { font-size: min(.9375rem, 20px); }
@@ -732,7 +736,7 @@ fieldset.slip > legend + * { clear: both; }
 .panel h2, .panel .panel-doc { margin-bottom: var(--space-1); }
 .block .btn-second, .is-late .btn-second { background: var(--slip); }
 .compare { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.compare > div { flex: 1 1 8rem; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); background: var(--hush); border-radius: var(--radius-control); padding: var(--space-3); }
+.compare > div { flex: 1 1 min(10rem, 100%); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); background: var(--hush); border-radius: var(--radius-control); padding: var(--space-3); }
 .photo-box { min-height: 8rem; border-radius: var(--radius-control); }
 fieldset.slip.line { border-top: var(--line) solid var(--rule); padding-top: var(--space-5); }
 .choices .tick { gap: .375rem; padding: 0 .25rem; align-items: center; }

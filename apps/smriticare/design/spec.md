@@ -209,7 +209,7 @@ A 20-second read, same order everywhere:
 4. Conditions.
 5. **What changed since the last visit**: the loudest heading. Last visit's date and doctor, then Stopped, Started, Changed items, newest first: old and new dose, date, reason.
 6. What we want to tell you.
-7. Taking now: name, strength, dose, purpose, prescriber; "Changed" or "Started" tags. The "For, and who prescribed it" column is left out when every row is empty. A dose whose pattern does not state units shows them: "after breakfast (0.5 a day)".
+7. Taking now: name, strength, dose, purpose (under the name), prescriber; "Changed" or "Started" tags. The "Prescribed by" column is left out when every row is empty. A dose whose pattern does not state units shows them: "after breakfast (0.5 a day)".
 8. Our questions; print adds a dotted writing line each.
 9. Reports we have with us (links on screen).
 10. Footer: prepared when; not a prescription or medical advice; "Made with SmritiCare. See an example: {sample address}".

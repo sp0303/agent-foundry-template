@@ -116,7 +116,8 @@
 {% set cells = dose_cells(medicine['pattern']) %}
 {% if cells %}
 {% set shown = [cells[0]|fraction, cells[1]|fraction, cells[2]|fraction] %}
-{% set too_wide = (shown[0]|length > 4) or (shown[1]|length > 4) or (shown[2]|length > 4) %}
+{% set max_len = 4 if big else 3 %}
+{% set too_wide = (shown[0]|length > max_len) or (shown[1]|length > max_len) or (shown[2]|length > max_len) %}
 {% endif %}
 {% if cells and not too_wide %}
 <span class="strip{{ ' strip-big' if big }}">

@@ -249,8 +249,8 @@ def test_fraction_display(raw, expected):
     ({"pattern": "0.5-0-1.5", "units_milli": 2000}, "½-0-1½"),
     ({"pattern": "0.25-0.75-2.25", "units_milli": 3250}, "¼-¾-2¼"),
     ({"pattern": "0.3-0-10", "units_milli": 10300}, "0.3-0-10"),
-    ({"pattern": None, "units_milli": 500}, "½ a day"),
-    ({"pattern": None, "units_milli": 300}, "0.3 a day"),
+    ({"pattern": None, "units_milli": 500}, "½ a day, time not recorded"),
+    ({"pattern": None, "units_milli": 300}, "0.3 a day, time not recorded"),
     ({"pattern": "If needed", "units_milli": None}, "If needed"),
     ({"pattern": "If needed", "units_milli": 500}, "If needed (½ a day)"),
 ])
@@ -261,3 +261,30 @@ def test_dose_display_and_missing_dose(values, expected):
     # Decimals stay untouched for forms, saved values and WhatsApp text.
     assert dose({"pattern": "0.5-0-1.5", "units_milli": 2000}) == "0.5-0-1.5"
     assert milli(500) == "0.5"
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("0.5-0-0.25", '<span class="nowrap">½-0-¼</span>'),
+    ("1.5-0-1", '<span class="nowrap">1½-0-1</span>'),
+    ("1-1-1-0.5", '<span class="nowrap">1-1-1-½</span>'),
+    ("0.3-0-1", '<span class="nowrap">0.3-0-1</span>'),
+    ("2.5 mg to 5 mg", "2.5 mg to 5 mg"),
+    ("3 Dec 2026", "3 Dec 2026"),
+    ("<b>0.5-0-1</b>", '&lt;b&gt;<span class="nowrap">½-0-1</span>&lt;/b&gt;'),
+    ("Metformin 500 mg: 0.50-0-1 to 0.5-0-1",
+     'Metformin 500 mg: <span class="nowrap">0.50-0-1</span> to <span class="nowrap">0.5-0-1</span>'),
+])
+def test_show_doses(raw, expected):
+    from smriticare.fmt import show_doses
+    assert show_doses(raw) == expected
+
+
+def test_history_what_same_display_shows_written_patterns():
+    from smriticare.medicines import _history_what
+    entry = {
+        "kind": "changed",
+        "name": "Metformin",
+        "frm": {"strength": "500 mg", "pattern": "0.50-0-1", "units_milli": 1500},
+        "to": {"strength": "500 mg", "pattern": "0.5-0-1", "units_milli": 1500},
+    }
+    assert _history_what(entry) == "Metformin 500 mg: 0.50-0-1 to 0.5-0-1"

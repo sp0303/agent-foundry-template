@@ -510,7 +510,7 @@ TEXT = {
     "dose.morning": "Morning",
     "dose.afternoon": "Afternoon",
     "dose.night": "Night",
-    "dose.per_day": "{units} a day",
+    "dose.per_day": "{units} a day, time not recorded",
     "dose.unknown": "not recorded",
     "dose.not_recorded": "Not recorded",
     "dose.none_recorded": "Dose not recorded",

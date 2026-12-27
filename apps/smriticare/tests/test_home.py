@@ -150,7 +150,7 @@ def test_missing_dose_and_raw_dose_values(owner):
     assert by_name["E Other"]["dose_missing"] is False
 
     assert by_name["F Units Only"]["dose_cells"] is None
-    assert by_name["F Units Only"]["dose"] == "2 a day"
+    assert by_name["F Units Only"]["dose"] == "2 a day, time not recorded"
     assert by_name["F Units Only"]["dose_missing"] is False
 
 
@@ -417,3 +417,36 @@ def test_rendered_other_persons_overdue_item_is_named(owner, now):
     assert "Meera" in page
     assert "Overdue since" in page
     assert "1 overdue" in page
+
+
+def test_malformed_person_cookie_is_ignored(owner, now):
+    first = owner.add_person("Asha Rao")
+    second = owner.add_person("Ravi Rao")
+    # Default person is second (nearest visit).
+    owner.add_visit(second, now.day(1), doctor="Dr Menon")
+
+    response = owner.get(f"/?person={first}")
+    assert response.status_code == 200
+    good = owner.cookie(PERSON_COOKIE)
+    assert good
+
+    malformed = (
+        f"{first}.é",
+        "é.é",
+        f"{first}.",
+        ".",
+        "1" * 30 + ".a",
+        good + "x",
+        f"{first}.000000000000000000000000",
+        "",
+    )
+    for bad in malformed:
+        owner.http.set_cookie(PERSON_COOKIE, bad)
+        response, ctx = home_ctx(owner)
+        assert response.status_code == 200, bad
+        assert ctx["chosen"]["id"] == second, bad
+
+    owner.http.set_cookie(PERSON_COOKIE, good)
+    response, ctx = home_ctx(owner)
+    assert response.status_code == 200
+    assert ctx["chosen"]["id"] == first

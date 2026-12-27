@@ -372,8 +372,12 @@ def _history_what(entry: dict) -> str:
     label = title_of(name, to.get("strength"))
     if not dose_changed:
         old_units, new_units = frm.get("units_milli"), to.get("units_milli")
-        old_dose = t("dose.per_day", units=fraction(milli(old_units))) if old_units else unknown
-        new_dose = t("dose.per_day", units=fraction(milli(new_units))) if new_units else unknown
+        if frm.get("pattern") != to.get("pattern"):
+            old_dose = frm.get("pattern") or unknown
+            new_dose = to.get("pattern") or unknown
+        else:
+            old_dose = t("dose.per_day", units=fraction(milli(old_units))) if old_units else unknown
+            new_dose = t("dose.per_day", units=fraction(milli(new_units))) if new_units else unknown
     return t("change.dose", name=label, old=old_dose, new=new_dose)
 
 

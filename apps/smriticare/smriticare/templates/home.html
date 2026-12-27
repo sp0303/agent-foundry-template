@@ -213,12 +213,11 @@
       {% set wline = t('home.other_waiting_one', date=wvisit['visit_date']|day(year=false)) if entry['waiting_count'] == 1 else t('home.other_waiting_many', n=entry['waiting_count'], date=wvisit['visit_date']|day(year=false)) %}
       {{ m.row(url_for('home.home', person=entry['person']['id']), t('home.other_waiting', name=entry['label'], doctor=wvisit['doctor']), wline, tile='calendar-check', tone='soon') }}
       {% endif %}
-      {% if entry['soon_visit_count'] %}
-      {% set svisit = entry['soon_visits'][0] %}
+      {% for svisit in entry['soon_visits'] %}
       {% set stitle = t('home.other_visit_today', name=entry['label']) if svisit['visit_date'] == today else t('home.other_visit_tomorrow', name=entry['label']) %}
       {% set sline = t('home.other_visit_time', time=svisit['visit_time']|time_of_day, doctor=svisit['doctor']) if svisit['visit_time'] else svisit['doctor'] %}
       {{ m.row(url_for('home.home', person=entry['person']['id']), stitle, sline, tile='calendar') }}
-      {% endif %}
+      {% endfor %}
       {% endfor %}
       {% if chosen_overdue and not has_todo %}
       <p><a class="quiet" href="{{ url_for('follow_ups.index') }}">{{ t('follow_up.all') }}</a></p>
@@ -303,7 +302,7 @@
       {% if since_changes %}
       <ul class="changes">
         {% for change in since_changes %}
-        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|keep_doses }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
+        <li><b class="tag">{{ change['verb'] }}</b> <span class="what">{{ change['what']|show_doses }}</span> <span class="sub">{{ change['date'] }}{% if change['note'] %}. {{ change['note'] }}{% endif %}</span></li>
         {% endfor %}
       </ul>
       {% endif %}

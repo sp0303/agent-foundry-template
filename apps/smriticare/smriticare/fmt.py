@@ -117,6 +117,25 @@ def keep_doses(text) -> Markup:
     return Markup(DOSE_PATTERN.sub(lambda m: f'<span class="nowrap">{m[0]}</span>', str(escape(text))))
 
 
+def _dose_fractions(pattern: str) -> str:
+    return "-".join(fraction(part) for part in pattern.split("-"))
+
+
+def show_doses(text) -> Markup:
+    """Escape `text`, show DOSE_PATTERN parts as fractions, and wrap doses in nowrap.
+    When two different written patterns would display identically (such as 0.50-0-1 and
+    0.5-0-1), keep those written patterns so a change never reads as X to X."""
+    escaped = str(escape(text))
+    by_shown: dict[str, set[str]] = {}
+    for match in DOSE_PATTERN.finditer(escaped):
+        raw = match[0]
+        by_shown.setdefault(_dose_fractions(raw), set()).add(raw)
+    keep_raw = {raw for raws in by_shown.values() if len(raws) > 1 for raw in raws}
+    return Markup(DOSE_PATTERN.sub(
+        lambda m: f'<span class="nowrap">{m[0] if m[0] in keep_raw else _dose_fractions(m[0])}</span>',
+        escaped))
+
+
 # Hidden fields and choices: not something a person typed.
 NOT_TYPED = re.compile(r"(^|-)(csrf|page|base|form_key|seen|asked|offered|action|dup|doctor|report|merge|same_doctor|"
                        r"changed_any|back|draft|tick|choice|why|for|seen-[0-9]+)$|^replace-|^fu-as$")

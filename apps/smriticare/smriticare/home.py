@@ -77,7 +77,13 @@ def _read_person_cookie() -> int | None:
     raw = request.cookies.get(PERSON_COOKIE, "")
     pid_str, sep, sig = raw.partition(".")
     pid = row_id(pid_str)
-    if not sep or not pid or not hmac.compare_digest(_person_sig(pid), sig):
+    if not sep or not pid or not sig:
+        return None
+    try:
+        sig_bytes = sig.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    if not hmac.compare_digest(_person_sig(pid).encode("utf-8"), sig_bytes):
         return None
     return pid
 
@@ -310,7 +316,6 @@ def home():
 
     html, status = page(
         "home.html",
-        # existing variables (templates/home.html unchanged)
         persons=persons, after=past, next=planned[0] if planned else None,
         later=planned[1:], details=details, follow_ups=follow_ups, buy=buy,
         finish=finish, today=iso,

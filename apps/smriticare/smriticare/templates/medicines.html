@@ -65,14 +65,14 @@
       {% for ch in strength_changes %}
       <h3>{{ ch['name'] }} {{ m.tag(ch['verb']) }}</h3>
       {{ m.was_now(ch['was'], ch['now']) }}
-      {% if ch['dose_changed'] %}<p class="sub">{{ t('medicine.dose_changed_line', old=ch['old_dose'], new=ch['new_dose'])|keep_doses }}</p>{% endif %}
+      {% if ch['dose_changed'] %}<p class="sub">{{ t('medicine.dose_changed_line', old=ch['old_dose'], new=ch['new_dose'])|show_doses }}</p>{% endif %}
       <p>{{ ch['date'] }}{% if ch['reason'] %}. {{ ch['reason'] }}{% endif %}</p>
       {% if ch['prescriber'] %}<p class="sub">{{ ch['prescriber'] }}</p>{% endif %}
       {% endfor %}
       {% if other_changes %}
       <ul class="changes">
         {% for ch in other_changes %}
-        <li><b class="tag">{{ ch['verb'] }}</b> <span class="what">{{ ch['what']|keep_doses }}</span> <span class="sub">{{ ch['line'] }}</span></li>
+        <li><b class="tag">{{ ch['verb'] }}</b> <span class="what">{{ ch['what']|show_doses }}</span> <span class="sub">{{ ch['line'] }}</span></li>
         {% endfor %}
       </ul>
       {% endif %}
