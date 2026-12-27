@@ -22,12 +22,14 @@ SYNCED_PATHS=(
   .claude/foundry.md
   .claude/agents
   .claude/commands
+  .claude/skills
   .agents
   agents
   docs/architecture.md
   docs/operating-guide.md
   docs/release-checklist.md
   scripts/sync-foundry.sh
+  scripts/check-foundry.py
 )
 
 root="$(git rev-parse --show-toplevel)"

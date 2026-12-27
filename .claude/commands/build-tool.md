@@ -59,8 +59,13 @@ and wait for the human. Keep every build slice tiny so review is easy.
   stack choice fits where it will run.
 
 ## Stage 3 - Design (delegate to **Sparsha**, `ux-ui-designer`, only if there is a UI)
-- User flow, screen + state inventory (empty/loading/error/success/edge), a simple
-  visual system, and accessibility (WCAG 2.2 AA). Write specs to `design/`.
+- **Directions first:** two or three really different looks, as mockups of the same two
+  screens with real content, photographed on phone and computer, scored with the
+  `product-ui` critique.
+- **GATE 1b - the look:** show the human the images and a recommendation. **No screen is
+  built until the human has picked one.** "Plain but correct" is not an option to offer.
+- Then flows, components with every state, the remaining screens, exact words, and
+  accessibility (WCAG 2.2 AA). Write to `design/`.
 - The designer owns `design/` for the whole project and updates it whenever a
   later slice changes the design.
 
@@ -83,12 +88,15 @@ For each task contract:
    - Start it with the browser preview, load the changed screens, take a
      screenshot, and check the browser console for errors. Check both light and
      dark mode and a phone-width viewport if the UI supports them.
-   - Anything broken goes back to the developer before review.
+   - Use `node .claude/skills/product-ui/scripts/shoot.cjs` for the pictures, **open them**, and hold
+     them beside the approved mockup. Ask yourself whether the human would be proud to show it.
+   - Anything broken, or that looks weaker than the mockup, goes back to the developer before review.
 
 ## Stage 5 - Review (delegate to **Tara**, `qa-reviewer`, and **Kara**, `security-engineer`)
 - Reviewers must be a **different vendor than the author**. The developer is
   Gemini, so review on Claude.
-- QA: acceptance criteria, edge/negative/e2e, coverage, that only
+- QA scores the screens from the images with the `product-ui` critique; under the pass mark
+  means changes requested. Then: acceptance criteria, edge/negative/e2e, coverage, that only
   `allowed_paths` changed, and that `design/` and `docs/` still match the code.
   Security: threat model, OWASP/ASVS, secrets, deps.
 - Run the tests yourself. If changes are needed, resume the developer:

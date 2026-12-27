@@ -60,6 +60,9 @@ are fenced by tools; the Antigravity role is fenced by scope + review.**
 - `AGENTS.md` (repo root) — vendor-neutral rules every agent obeys. Auto-loaded by
   both Claude Code and `agy`.
 - `.claude/agents/*` — Claude subagents (auto-load, enforced).
+- `.claude/skills/*` — how each role does its job well: method, checklists and tools. Preloaded
+  through `skills:` in the agent file. Some are vendored, with licence and pinned source.
+  `scripts/check-foundry.py` checks that agents and skills fit together.
 - `.agents/skills/*`, `.agents/agents/*` — Antigravity skills/agent files (correct
   format; inert in headless mode; kept for the Antigravity IDE and for the injected
   role text).

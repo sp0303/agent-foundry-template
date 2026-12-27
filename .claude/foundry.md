@@ -31,7 +31,8 @@ it". The names are the team's identity; the role ids (`architect`,
 `qa-reviewer`, …) are what Claude uses to invoke each subagent, so either works.
 
 Claude subagents in `.claude/agents/` load automatically — just ask the main
-session to delegate to them by name. Run the whole pipeline with
+session to delegate to them by name. Each one starts with its **skills** from
+`.claude/skills/` already loaded (the `skills:` line in its file); any agent can load another when needed. Run the whole pipeline with
 **`/build-tool <idea>`** (`.claude/commands/build-tool.md`).
 
 ## The rule that protects quality
@@ -48,6 +49,8 @@ write and review the same code.
   subagent it is invoking.
 - **Specs follow the code.** If a change alters the design, the `ux-ui-designer`
   updates `design/` in the same slice; QA fails the review if specs are stale.
+- **The human approves the look before it is built**, from pictures of real mockups, and QA
+  scores the built screens against it (`product-ui` skill). Working is not enough.
 - **Look before review.** Run anything with a UI or server via the browser
   preview (`.claude/launch.json`, see the operating guide) and check it before
   handing it to QA.
@@ -78,6 +81,8 @@ The main Claude session is the orchestrator. For one task:
 
 ## Gotchas (learned the hard way)
 
+- **A Claude developer exists for Claude-only projects** (`.claude/agents/developer.md`). It is
+  used only when the human has chosen that for the project; the default above stands.
 - **Antigravity workspace skills do NOT auto-load in headless `agy -p`.** The
   files in `.agents/skills/` are correct but inert headless; the developer's role
   is enforced by **injecting the role text into the prompt** plus `allowed_paths`

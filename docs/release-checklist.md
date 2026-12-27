@@ -15,6 +15,8 @@ publish.
 - [ ] Type-check passes.
 - [ ] All tests pass.
 - [ ] Production build succeeds with no warnings you haven't explained.
+- [ ] Every main screen passes the `product-ui` critique, scored by QA from screenshots, and
+      matches the look the human approved.
 - [ ] Preview checked: key screens load, no console errors, light/dark and
       phone-width views work (if applicable).
 
