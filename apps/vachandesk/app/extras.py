@@ -178,14 +178,18 @@ def noted():
     return redirect(url_for("extras.view", item_id=item_id), 303)
 
 
-def _set_aside_warnings(store, item, every, asks, amounts):
-    """Money billed on an answer that was then set aside, to be shown on this page: its own, a
-    later version's ("don't bill it twice") or the note's it was asked about."""
+def _set_aside_warnings(store, item, every, asks, amounts, settled=False):
+    """Money billed on an answer that was then set aside, to be shown on this page: its own
+    always, and — until a later yes stands — a later version's ("don't bill it twice") or the
+    note's it was asked about."""
     billing = items.billing_ids(store)
-    found = [("billing.set_aside" if v["id"] == item["id"] else "billing.set_aside_earlier", v["id"])
-             for v in every if v["id"] <= item["id"]]
-    found += [("billing.set_aside", a["id"]) for a in asks]
-    return [{"key": key, "id": i, "amount": amounts[i], "billing": billing[i]}
+    if settled:
+        found = [("billing.set_aside", item["id"])] if item["status"] == "set_aside" else []
+    else:
+        found = [("billing.set_aside" if v["id"] == item["id"] else "billing.set_aside_earlier", v["id"])
+                 for v in every if v["id"] <= item["id"]]
+        found += [("billing.set_aside", a["id"]) for a in asks]
+    return [{"key": key, "id": i, "amount": amounts[i], "billing": billing.get(i)}
             for key, i in found if i in amounts]
 
 
@@ -197,7 +201,8 @@ def _item_page(item_id, status=200, errors=None, values=None):
         client = store.get("clients", project["client_id"])
         rows = items.rows(store, project["id"])
         billed = items.billed(store)
-        undo = items.billing_ids(store).get(item_id)
+        billing_map = items.billing_ids(store)
+        undo = billing_map.get(item_id)
         later = items.chain(store, item)
         record = store.find("approvals", item_id)
         cut = items.current_cut(store, item)
@@ -210,7 +215,11 @@ def _item_page(item_id, status=200, errors=None, values=None):
             shown = offer.build(store, item, totals=state in ("open", "draft"))
         asked = items.confirmations(store, item_id) if item["kind"] == "noted" else []
         every = items.versions(store, item)
-        warnings = _set_aside_warnings(store, item, every, asked, items.set_aside_billed(store))
+        line = tally.lines(rows)
+        settled = any(r["kind"] == "extra" and r["status"] == "approved"
+                      and line[r["id"]] == line[item_id] for r in rows)
+        warnings = _set_aside_warnings(store, item, every, asked, items.set_aside_billed(store),
+                                       settled)
         sent = [v for v in every if v["sent_at"] is not None]
         if cut == "wrong_person" and sent[-1]["id"] == item_id \
                 and items.fresh_count(store, every) >= items.FRESH_LINKS:
@@ -228,7 +237,7 @@ def _item_page(item_id, status=200, errors=None, values=None):
         "item.html", item=item, project=project, client=client, state=state, offer=shown,
         record=record, questions=questions, billed_at=billed.get(item_id), counted=counted,
         already=already, cut=cut, refused=refused, undo=undo,
-        undo_refused=items.billing_ids(store).get(refused[0]) if refused else None,
+        undo_refused=billing_map.get(refused[0]) if refused else None,
         newer=later[-1] if later else None, asked=asked[-1] if asked else None, answered=answered,
         events=events, errors=errors or {}, values=values or {}, warnings=warnings,
         held=item_id in tally.held_notes(rows, billed),
@@ -410,8 +419,8 @@ def billed(item_id):
             raise
         return _item_page(item_id, 409, errors={"billed": error.key})  # with the billing to undo
     if marked:
-        billing = items.billing_ids(g.store)[item_id]
-        auth.flash(f"flash.billed:{item_id}.{billing}")
+        billing = items.billing_ids(g.store).get(item_id)
+        auth.flash(f"flash.billed:{item_id}.{billing}" if billing else "flash.billed")
     else:
         auth.flash("flash.amount_changed")
     return _came_from(item_id)
@@ -429,8 +438,6 @@ def _after_undo(item_id):
         if line[item_id] in owed and item["confirms_id"]:
             return "flash.unbilled_set_aside_note"
         return "flash.unbilled_set_aside_newer" if owed else "flash.unbilled_set_aside"
-    if item_id in tally.held_notes(rows, billed):
-        return "flash.unbilled_held"
     return "flash.unbilled" if owed else "flash.unbilled_nothing"
 
 
@@ -441,7 +448,14 @@ def unbilled(item_id):
     # Asked before the undo: afterwards a refused note no longer looks any different.
     refused = any(n["id"] == item_id for n in
                   tally.refused_billed(items.rows(g.store), items.billed(g.store)))
-    if not items.unbill(g.store, item_id, named):
+    try:
+        undone = items.unbill(g.store, item_id, named)
+    except Refused as error:
+        if error.key != "error.undo_later":
+            raise
+        return _item_page(item_id, 409, errors={"unbill": error.key},
+                          values={"undo_later": error.item_id})
+    if not undone:
         auth.flash("flash.already_undone")
     elif refused:
         auth.flash("flash.unbilled_refused")

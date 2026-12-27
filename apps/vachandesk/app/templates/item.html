@@ -23,7 +23,7 @@
 <div class="banner" role="status">
   {{ m.icon('triangle-alert') }}
   <p>{{ t('billing.refused', amount=rupees(refused[1])) }}{% if refused[0] != item.id %} <a href="{{ url_for('extras.view', item_id=refused[0]) }}">{{ t('billing.see_note') }}</a>{% endif %}</p>
-  {% if refused[0] != item.id %}
+  {% if refused[0] != item.id and undo_refused %}
   <form method="post" action="{{ url_for('extras.unbilled', item_id=refused[0]) }}" class="one-button">
     {{ m.csrf() }}
     <input type="hidden" name="billing" value="{{ undo_refused }}">
@@ -35,15 +35,20 @@
 {% if errors.get('billed') %}
 <div class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ m.icon('triangle-alert') }}<p>{{ t(errors.billed) }}</p></div>
 {% endif %}
+{% if errors.get('unbill') %}
+<div class="banner banner--error" role="alert" tabindex="-1" autofocus>{{ m.icon('triangle-alert') }}<p>{{ t(errors.unbill) }}{% if values.get('undo_later') %} <a href="{{ url_for('extras.view', item_id=values.undo_later) }}">{{ t('item.see_later_billing') }}</a>{% endif %}</p></div>
+{% endif %}
 {% for w in warnings %}
 <div class="banner" role="status">
   {{ m.icon('triangle-alert') }}
   <p>{{ t(w.key, amount=rupees(w.amount)) }}{% if w.id != item.id %} <a href="{{ url_for('extras.view', item_id=w.id) }}">{{ t('billing.see_set_aside') }}</a>{% endif %}</p>
+  {% if w.billing %}
   <form method="post" action="{{ url_for('extras.unbilled', item_id=w.id) }}" class="one-button">
     {{ m.csrf() }}
     <input type="hidden" name="billing" value="{{ w.billing }}">
     <button class="link-btn">{{ t('action.undo_billed') }}</button>
   </form>
+  {% endif %}
 </div>
 {% endfor %}
 {% if errors.get('send') %}
@@ -119,9 +124,9 @@
         {% if not asked %}{{ m.post(url_for('extras.confirm', item_id=item.id), 'noted.ask', style='primary') }}{% endif %}
         {% if counted %}
           {% if billed_at is none %}{% if not held %}<form method="post" action="{{ url_for('extras.billed', item_id=item.id) }}" class="one-button">{{ m.csrf() }}<input type="hidden" name="owed" value="{{ item.price_paise }}"><button class="btn">{{ t('action.mark_billed') }}</button></form>{% endif %}
-          {% else %}<p>{{ m.status('noted', billed=true) }}</p><form method="post" action="{{ url_for('extras.unbilled', item_id=item.id) }}" class="one-button">{{ m.csrf() }}<input type="hidden" name="billing" value="{{ undo }}"><button class="btn">{{ t('action.undo_billed') }}</button></form>{% endif %}
+          {% else %}<p>{{ m.status('noted', billed=true) }}</p>{% if undo %}<form method="post" action="{{ url_for('extras.unbilled', item_id=item.id) }}" class="one-button">{{ m.csrf() }}<input type="hidden" name="billing" value="{{ undo }}"><button class="btn">{{ t('action.undo_billed') }}</button></form>{% endif %}{% endif %}
         {% endif %}
-        {% if refused %}<form method="post" action="{{ url_for('extras.unbilled', item_id=refused[0]) }}" class="one-button">{{ m.csrf() }}<input type="hidden" name="billing" value="{{ undo_refused }}"><button class="btn">{{ t('action.undo_billed') }}</button></form>{% endif %}
+        {% if refused and undo_refused %}<form method="post" action="{{ url_for('extras.unbilled', item_id=refused[0]) }}" class="one-button">{{ m.csrf() }}<input type="hidden" name="billing" value="{{ undo_refused }}"><button class="btn">{{ t('action.undo_billed') }}</button></form>{% endif %}
       </div>
       {% endif %}
     {% elif state == 'draft' %}

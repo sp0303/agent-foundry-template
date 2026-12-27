@@ -120,7 +120,9 @@ def project(agreed_paise, delivery_date, items, billed_ids, set_aside=None):
     held = held_notes(items, billed_ids)
     owed = unbilled(live, billed_ids, already, held)
     refused = refused_billed(items, billed_ids)
-    gone = billed_then_set_aside(items, set_aside or {})
+    line = lines(items)
+    settled = {line[i["id"]] for i in approved}
+    gone = [i for i in billed_then_set_aside(items, set_aside or {}) if line[i["id"]] not in settled]
     return {
         "agreed": agreed_paise,
         "approved": amount(approved),

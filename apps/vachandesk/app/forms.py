@@ -11,6 +11,14 @@ QUESTION_MAX = 1000
 REASON_MAX = 500
 EARLIEST = date(2000, 1, 1)
 DELIVERY_AHEAD = timedelta(days=3653)  # ten years
+_BLANK_CHARS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+
+
+def _has_visible(text):
+    return any(
+        unicodedata.category(c)[0] not in ("C", "Z", "M") and c not in _BLANK_CHARS
+        for c in text
+    )
 
 
 def clean(text, multiline=False):
@@ -72,7 +80,7 @@ class Form:
         value = clean(self.raw(name), multiline)
         if len(value) > limit:
             self.error(name, "error.too_long")
-        elif not value and required:
+        elif required and (not value or not _has_visible(value)):
             self.error(name, required)
         return value or None
 

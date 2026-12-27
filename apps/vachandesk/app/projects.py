@@ -132,13 +132,13 @@ def scope(project_id):
 
 
 def _set_aside_rows(project, rows):
-    """Set-aside answers, oldest first, until a later version has an answer that stands."""
+    """Set-aside answers, oldest first, until a later version has a yes that stands."""
     later = items.successors(rows)
 
     def replaced(row):
         while row["id"] in later:
             row = later[row["id"]]
-            if row["status"] in tally.ANSWERED:
+            if row["status"] == "approved":
                 return True
         return False
 

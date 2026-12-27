@@ -8,7 +8,7 @@
 <div class="banner banner--ok" role="status">
   {{ icon('check') }}
   <p>{{ t(message[0]) }}</p>
-  {% if message[0] == 'flash.billed' %}
+  {% if message[0] == 'flash.billed' and message[1] %}
   {% set named = message[1].split('.') %}
   <form method="post" action="{{ url_for('extras.unbilled', item_id=named[0]|int) }}" class="one-button">
     {{ csrf() }}

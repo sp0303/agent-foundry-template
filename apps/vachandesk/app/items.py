@@ -19,11 +19,12 @@ FRESH_LINKS = 20  # fresh links for one extra or scope, all versions together
 class Refused(Exception):
     """A move that is not allowed now. `key` is a text key for the person."""
 
-    def __init__(self, key, status=409):
+    def __init__(self, key, status=409, item_id=None):
         super().__init__(key)
         self.key = key
         self.status = status
         self.over_limit = key.startswith("error.plan.")
+        self.item_id = item_id
 
 
 # ---- reading ---------------------------------------------------------------
@@ -49,14 +50,20 @@ def billed(store):
 
 
 def billing_ids(store):
-    """{item id: the billing an "Undo billed" on it takes back}: its own, or else what was billed
-    on the note it confirms."""
-    found = {r["item_id"]: r["id"]
-             for r in store.query("SELECT item_id, id FROM billings WHERE workspace_id=:wid")}
-    for row in store.query(
-            "SELECT i.id AS item, b.id AS billing FROM items_now i JOIN billings b "
-            "ON b.item_id=i.confirms_id WHERE i.workspace_id=:wid AND i.status='approved'"):
-        found.setdefault(row["item"], row["billing"])
+    """{item id: the billing an "Undo billed" on it takes back}, only where that billing is the
+    newest of its line: for the item the billing is on, and for an approved extra of the same line
+    that has no billing of its own."""
+    every = rows(store)
+    line = tally.lines(every)
+    newest = {}
+    for row in store.query("SELECT id, item_id FROM billings WHERE workspace_id=:wid ORDER BY id"):
+        newest[line[row["item_id"]]] = (row["id"], row["item_id"])
+    found = {item_id: bid for bid, item_id in newest.values()}
+    for item in every:
+        if item["kind"] == "extra" and item["status"] == "approved":
+            hit = newest.get(line[item["id"]])
+            if hit:
+                found.setdefault(item["id"], hit[0])
     return found
 
 
@@ -379,6 +386,13 @@ def confirm(store, note_id, plan):
         return create_draft(store, project, wording, confirms_id=note_id)
 
 
+def _newest_billing(store, item_ids):
+    marks = {f"i{n}": i for n, i in enumerate(item_ids)}
+    return store.one(
+        "SELECT id, item_id FROM billings WHERE workspace_id=:wid AND item_id "
+        f"IN ({','.join(':' + m for m in marks)}) ORDER BY id DESC LIMIT 1", marks)
+
+
 def remove_noted(store, note_id):
     with tx():
         note = store.get("items", note_id)
@@ -388,6 +402,10 @@ def remove_noted(store, note_id):
         asked = confirmations(store, note_id)
         turned_down = tally.refused_billed([note, *asked], billed(store))
         if turned_down:
+            note_billing = store.find("billings", note_id)
+            newest = _newest_billing(store, [note["id"], *(i["id"] for i in asked)])
+            if note_billing and newest and newest["id"] > note_billing["id"]:
+                raise Refused("error.undo_later", item_id=newest["item_id"])
             store.delete("billings", note_id)  # the warning goes with the note
         elif store.find("billings", note_id):
             raise Refused("error.remove.billed")
@@ -426,19 +444,27 @@ def mark_billed(store, item_id, owed=None):
 
 
 def unbill(store, item_id, billing_id):
-    """Takes back one named billing. False when it has gone already."""
+    """Takes back one named billing, if it is the newest of its line. False when it has gone
+    already or was not named from an item that may undo it."""
     with tx():
         item = store.get("items", item_id)
-        row = None
-        if billing_id is not None:
-            row = store.one("SELECT item_id FROM billings WHERE workspace_id=:wid AND id=:id",
-                            {"id": billing_id})
-        allowed = {item_id}
-        if item["status"] == "approved" and item["confirms_id"]:
-            allowed.add(item["confirms_id"])  # what was billed on the note
-        if not row or row["item_id"] not in allowed:
+        if billing_id is None:
             return False
-        store.delete("billings", row["item_id"])
+        row = store.one("SELECT id, item_id FROM billings WHERE workspace_id=:wid AND id=:id",
+                        {"id": billing_id})
+        if not row:
+            return False
+        every = rows(store, item["project_id"])
+        line = tally.lines(every)
+        target_id = row["item_id"]
+        if target_id not in line or line[target_id] != line[item_id]:
+            return False
+        if item_id != target_id and item["status"] != "approved":
+            return False
+        newest = _newest_billing(store, [i["id"] for i in every if line[i["id"]] == line[target_id]])
+        if newest and newest["id"] > row["id"]:
+            raise Refused("error.undo_later", item_id=newest["item_id"])
+        store.delete("billings", target_id)
         return True
 
 

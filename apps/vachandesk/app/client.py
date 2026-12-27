@@ -26,10 +26,13 @@ def _refuse_cut():
 
 
 def set_aside_at():
-    """When an answer that the dead link just asked for was about was set aside, or None. Every
-    link sent for that item was cut at that moment or before; later versions' links were not."""
+    """When a set-aside answer on this item or another version was set aside at or after this
+    link was cut, or None. Returns None if this link's own item has an answer that still stands."""
     link = g.store.find("dead_links", g.link_hash)
-    every = items.versions(g.store, g.store.get("items", link["item_id"]))
+    own = g.store.get("items", link["item_id"])
+    if own["status"] in ("approved", "declined"):
+        return None
+    every = items.versions(g.store, own)
     return max((v["set_aside_at"] for v in every
                 if v["status"] == "set_aside" and link["cut_at"] <= v["set_aside_at"]),
                default=None)

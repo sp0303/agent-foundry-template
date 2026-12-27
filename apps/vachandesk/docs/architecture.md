@@ -419,8 +419,11 @@ first, ₹X is only what was billed on top of the note.
 
 **Never billed twice.** A billing reaches up to its item's price. While a set-aside confirmation is billed, its note counts in the total but is
 not offered for billing, and marking it billed is refused. A later yes on the same work offers only the part of its price beyond what the
-note or a set-aside answer was billed for. `tally.py` holds both rules; a randomised test checks them against a plain model. Limit: after a
-difference has been billed, undoing the earlier billing leaves the later item counted as billed in full, as with a note today.
+note or a set-aside answer was billed for. `tally.py` holds both rules; a randomised test checks them against a plain model. Billings on the
+same piece of work are undone newest first: undoing an earlier one while a later one still stands is refused (409, nothing changes) and names
+the later billing, and pages offer undo only for the newest standing billing. Once a later yes stands on the same work, it settles the
+set-aside warning on Home, the project page, the later version and the CSV: equal or higher drops the warning and notes how much is already
+billed, while a lower price shows "You billed ₹X more than agreed". The set-aside item's own page keeps the fact either way.
 
 ```
 total      = agreed_paise + sum(price_paise of counted)

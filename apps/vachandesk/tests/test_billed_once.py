@@ -152,13 +152,24 @@ def test_billings_on_the_same_work_are_undone_newest_first(owner, start):
 
 
 def test_a_refused_notes_billing_is_not_removed_from_under_a_later_one(owner):
-    project, note, ask = confirmation_billed_and_set_aside(owner)
+    project = owner.project()
+    note = owner.noted(project)
+    owner.ok(owner.post(f"/items/{note}/billed"))
+    ask = item_in(owner.ok(owner.post(f"/items/{note}/confirm")))
+    owner.ok(owner.post(f"/items/{ask}/edit", {
+        "title": "Logo tweak", "price": "3000", "extra_days": "0",
+        "valid_until": "2026-06-27", "do": "send"}))
+    assert visit(owner, ask).approve().status_code == 303
+    owner.ok(owner.post(f"/items/{ask}/billed"))
+    owner.ok(owner.post(f"/items/{ask}/set-aside", {"reason": "not them"}))
     again = item_in(owner.ok(owner.post(f"/items/{ask}/send-again")))
     assert visit(owner, again).decline().status_code == 303
-    owner.sql_billing = None
-    conn_count = owner.one("SELECT COUNT(*) FROM billings")
-    assert conn_count == 1
-    owner.ok(owner.post(f"/items/{note}/remove"))  # only one billing here, on the confirmation
+    assert owner.post(f"/items/{note}/remove").status_code == 409
+    assert owner.one("SELECT COUNT(*) FROM billings") == 2
+    owner.ok(owner.undo(ask))
+    assert owner.one("SELECT COUNT(*) FROM billings") == 1
+    owner.ok(owner.post(f"/items/{note}/remove"))
+    assert owner.status(note) == "removed"
 
 
 @pytest.mark.parametrize("price,more", [("3000", ""), ("2000", ""), ("1500", "₹500")])
@@ -179,6 +190,15 @@ def test_a_new_yes_settles_the_warning(owner, price, more):
     if more:
         for words in (owner.text("/"), later, owner.text(f"/projects/{project}"), csv_words):
             assert f"You billed {more} more than agreed" in words
+        existing = billing_of(owner, old)
+        for path in ("/", f"/projects/{project}", f"/items/{new}"):
+            assert existing in re.findall(
+                r'name="billing" value="(\d+)"', owner.get(path).get_data(as_text=True)), path
+        assert undo_buttons(owner, project, new) == {existing}
+        response = owner.post(f"/items/{new}/unbilled", {"billing": existing})
+        assert response.status_code == 303
+        assert owner.one("SELECT COUNT(*) FROM billings") == 0
+        assert not_billed(owner, project) == 1500
     else:
         assert "₹2,000 of this is already billed" in later and "more than agreed" not in later
 
@@ -255,7 +275,12 @@ class Model:
             return
         item = rng.choice(sorted(self.ledger))
         billing = self.owner.one("SELECT id FROM billings WHERE item_id=?", item)
-        self.owner.ok(self.owner.post(f"/items/{item}/unbilled", {"billing": str(billing)}))
+        response = self.owner.post(f"/items/{item}/unbilled", {"billing": str(billing)})
+        if item != list(self.ledger)[-1]:
+            assert response.status_code == 409
+            assert self.owner.one("SELECT COUNT(*) FROM billings") == len(self.ledger)
+            return
+        self.owner.ok(response)
         del self.ledger[item]
         if item == self.note:
             self.note_billed = False
@@ -298,8 +323,20 @@ class Model:
         assert offered == self.offered(), trail
         current = self.last["price"] if self.last["state"] == "approved" else NOTE
         assert not offered or offered <= current - sum(self.ledger.values()), trail
+        last = self.last
+        agreed = (last["price"] if last["state"] == "approved"
+                  else NOTE if self.note is not None and last["state"] != "no"
+                  else 0)
+        held_note = (self.note is not None and last["state"] != "approved"
+                     and bool(self.set_aside_billed()))
+        if held_note:
+            assert offered == 0, trail
+            assert "that answer was set aside" in self.owner.text("/"), trail
+        else:
+            assert offered == max(0, agreed - sum(self.ledger.values())), trail
         page = self.owner.text(f"/projects/{self.project}")
-        assert ("that answer was set aside" in page) == bool(self.set_aside_billed()), trail
+        warn = bool(self.set_aside_billed()) and last["state"] != "approved"
+        assert ("that answer was set aside" in page) == warn, trail
 
 
 MOVES = ["answer", "bill_version", "bill_note", "undo", "set_aside", "send_again"]

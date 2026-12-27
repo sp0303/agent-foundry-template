@@ -512,3 +512,94 @@ def test_the_set_aside_page_labels_its_totals_as_sent(owner):
     owner.ok(set_aside(owner, item))
     page = owner.text(f"/items/{item}")
     assert "As it was sent Total before ₹50,000 This extra + ₹4,000 New total ₹54,000" in page
+
+
+def test_v2_old_link_does_not_say_set_aside_when_its_own_answer_stands(owner):
+    project = owner.project()
+    v1 = owner.extra(project, "Landing page", "4000")
+    v1_link = visit(owner, v1)
+    assert v1_link.decline("no").status_code == 303
+    v2 = item_in(owner.ok(owner.post(f"/items/{v1}/revise")))
+    owner.ok(owner.post(f"/items/{v2}/send"))
+    v2_old = visit(owner, v2)
+    assert v2_old.approve("Neha Sharma").status_code == 303
+    owner.ok(set_aside(owner, v1))
+    v2_resp = v2_old.open()
+    assert v2_resp.status_code == 410
+    assert "was set aside" not in text_of(v2_resp)
+    v1_resp = v1_link.open()
+    assert v1_resp.status_code == 410
+    assert "was set aside" in text_of(v1_resp)
+
+
+def test_dead_link_cut_time_controls_set_aside_notice(owner, fake_clock):
+    project = owner.project()
+    v1 = owner.extra(project, "Landing page", "4000")
+    v1_cut_before = visit(owner, v1)
+    owner.ok(owner.post(f"/items/{v1}/wrong-person"))
+    assert visit(owner, v1).approve("Ravi Stranger").status_code == 303
+    fake_clock.forward(days=1)
+    owner.ok(set_aside(owner, v1))
+    before_resp = v1_cut_before.open()
+    assert before_resp.status_code == 410
+    assert "was set aside" in text_of(before_resp)
+
+    v2 = send_again(owner, v1)
+    v2_cut_after = visit(owner, v2)
+    fake_clock.forward(days=1)
+    owner.ok(owner.post(f"/items/{v2}/wrong-person"))
+    after_resp = v2_cut_after.open()
+    assert after_resp.status_code == 410
+    assert "was set aside" not in text_of(after_resp)
+    assert "This link no longer works." in text_of(after_resp)
+
+
+def test_two_set_aside_answers_are_listed_oldest_first(owner, fake_clock):
+    project = owner.project()
+    v1 = owner.extra(project, "Landing page", "4000")
+    assert visit(owner, v1).approve("Ravi Stranger").status_code == 303
+    fake_clock.forward(days=1)
+    owner.ok(set_aside(owner, v1))
+    v2 = item_in(owner.ok(owner.post(f"/items/{v1}/revise")))
+    owner.ok(owner.post(f"/items/{v2}/edit", {
+        "title": "Landing page", "price": "2500", "extra_days": "0",
+        "valid_until": "2026-06-29", "do": "send"}))
+    assert visit(owner, v2).approve("Other Stranger").status_code == 303
+    fake_clock.forward(days=1)
+    owner.ok(set_aside(owner, v2))
+    v3 = send_again(owner, v2)
+    page = visit(owner, v3).text()
+    first = page.find("A yes to ₹4,000, given on 20 June 2026, has been set aside.")
+    second = page.find("A yes to ₹2,500, given on 21 June 2026, has been set aside.")
+    assert 0 <= first < second
+
+
+def test_statement_keeps_set_aside_yes_after_later_no_until_later_yes(owner):
+    project, v1 = answered(owner)
+    owner.ok(set_aside(owner, v1))
+    v2 = send_again(owner, v1)
+    assert visit(owner, v2).decline("not yet").status_code == 303
+    path = f"/projects/{project}/statement"
+    page = owner.text(path)
+    assert "Answers set aside by Kite Studio, not counted" in page
+    assert "Landing page" in page and "Said yes" in page and "₹4,000" in page
+    v3 = item_in(owner.ok(owner.post(f"/items/{v2}/revise")))
+    owner.ok(owner.post(f"/items/{v3}/send"))
+    assert visit(owner, v3).approve("Neha Sharma").status_code == 303
+    page = owner.text(path)
+    assert "Answers set aside" not in page and "₹54,000" in page
+
+
+@pytest.mark.parametrize("bad", ["\u200b", "\u3164", "\u2800", "\ufe0f"])
+def test_invisible_reason_is_refused(owner, bad):
+    _project, item = answered(owner)
+    response = set_aside(owner, item, bad)
+    assert response.status_code == 400
+    assert owner.one("SELECT COUNT(*) FROM set_asides") == 0
+    assert owner.one("SELECT status FROM items_now WHERE id=?", item) == "approved"
+
+
+def test_hindi_reason_is_accepted(owner):
+    _project, item = answered(owner)
+    owner.ok(set_aside(owner, item, "गलत व्यक्ति"))
+    assert owner.one("SELECT reason FROM set_asides WHERE item_id=?", item) == "गलत व्यक्ति"
