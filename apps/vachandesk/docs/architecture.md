@@ -580,8 +580,8 @@ with the words "Noted by you, not confirmed by the client". It has a price above
 - **Home** follows the spec. When the headline includes noted money, its label becomes "agreed, not billed yet", with a second line
   "₹2,000 of this is noted by you, not confirmed by the client". "Recently closed" means 30 days and no later version.
 - **Set aside:** Home's "Recently closed" keeps one with no later version for 30 days. The statement ends with "Answers set aside by
-  {business}, not counted" (title, yes or no, amount, date answered, date set aside; no names or reasons) until a later version has an answer
-  that stands. The timeline keeps the answer and adds "Set aside".
+  {business}, not counted" (title, yes or no, amount, date answered, date set aside; no names or reasons) until a later version has a yes
+  that stands; a later no does not remove it. The timeline keeps the answer and adds "Set aside".
 - **Project page:** approved and noted extras are separate tally lines. The timeline is worked out from stored times, not an event table.
 - **Statement:** approved rows come from `shown_json`. Noted rows follow in their own table, "Noted by {business}, not confirmed by link",
   without an "Approved by" column. Pages the client can see name the business; "you" is only used on the owner's screens. This replaces the spec's "Only approved extras appear" (K14).

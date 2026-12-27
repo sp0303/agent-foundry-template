@@ -56,6 +56,8 @@
       {% if headline %}
         <span id="headline-label">{{ t('home.agreed_unbilled' if headline_noted else 'home.approved_unbilled') }}</span>
         <span class="quiet">{% if owed_more %}<a href="#unbilled">{{ tn('home.across', count.owed) }}</a>{% else %}{{ tn('home.across', count.owed) }}{% endif %}, {{ t('gst.' ~ g.workspace.gst_mode) }}</span>
+      {% elif count.over %}
+        <span id="headline-label">{{ t('home.check_bills_now') }}</span>
       {% elif any_billed %}
         <span id="headline-label">{{ t('home.all_billed') }}</span>
       {% else %}

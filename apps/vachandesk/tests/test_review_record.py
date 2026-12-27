@@ -131,7 +131,7 @@ def test_cheaper_confirmation_owes_nothing_and_says_so(owner):
     project, ask = confirmed(owner, "1500")
     words = "You billed ₹500 more than agreed"
     home, page = owner.text("/"), owner.text(f"/projects/{project}")
-    assert "All billed" in home and words in home
+    assert "Nothing to bill now. Check the bills below." in home and "All billed" not in home and words in home
     assert "Not billed yet: ₹0" in page and words in page
     assert words in owner.text(f"/items/{ask}")
     [row] = csv_rows(owner)

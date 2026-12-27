@@ -603,3 +603,65 @@ def test_hindi_reason_is_accepted(owner):
     _project, item = answered(owner)
     owner.ok(set_aside(owner, item, "गलत व्यक्ति"))
     assert owner.one("SELECT reason FROM set_asides WHERE item_id=?", item) == "गलत व्यक्ति"
+
+
+def test_unassigned_emoji_reason_is_accepted(owner):
+    _project, item = answered(owner)
+    owner.ok(set_aside(owner, item, "\U0001fae9"))
+    assert owner.one("SELECT reason FROM set_asides WHERE item_id=?", item) == "\U0001fae9"
+
+
+def test_home_with_held_note_and_set_aside_bill_is_not_all_billed_or_quiet(owner):
+    project = owner.project()
+    note = owner.noted(project)
+    ask = item_in(owner.ok(owner.post(f"/items/{note}/confirm")))
+    owner.ok(owner.post(f"/items/{ask}/send"))
+    assert visit(owner, ask).approve("Ravi Stranger").status_code == 303
+    owner.ok(owner.post(f"/items/{ask}/billed"))
+    owner.ok(set_aside(owner, ask))
+    home = owner.text("/")
+    assert "Check these bills" in home
+    assert "Nothing to bill now. Check the bills below." in home
+    assert "All billed. Nice." not in home
+    assert "Nothing to do on these" not in home
+
+
+def test_home_with_overbilled_confirmation_is_not_all_billed_or_quiet(owner):
+    noted_confirmed(owner, "1500")
+    home = owner.text("/")
+    assert "Check these bills" in home
+    assert "Nothing to bill now. Check the bills below." in home
+    assert "All billed. Nice." not in home
+    assert "Nothing to do on these" not in home
+    assert "You billed ₹500 more than agreed" in home
+
+
+def test_fully_billed_set_aside_reapproved_shows_as_billed_block(owner):
+    project = owner.project()
+    v1 = owner.extra(project, "Landing page", "2000")
+    assert visit(owner, v1).approve("Ravi Stranger").status_code == 303
+    owner.ok(owner.post(f"/items/{v1}/billed"))
+    owner.ok(set_aside(owner, v1))
+    v2 = send_again(owner, v1)
+    assert visit(owner, v2).approve("Neha Sharma").status_code == 303
+    owner.extra(project, "Waiting extra", "1000")
+
+    def blocks_of(html):
+        return [(cls, text_of(body)) for cls, body in
+                re.findall(r'<li class="block ([^"]+)">(.*?)</li>', html, re.S)]
+
+    home_html = owner.get("/").get_data(as_text=True)
+    home_text = text_of(home_html)
+    assert "Now ₹52,000" in home_text
+    home_blocks = [cls for cls, body in blocks_of(home_html) if "Landing page" in body]
+    assert len(home_blocks) == 1 and "block--billed" in home_blocks[0]
+    assert "block--yes" not in home_blocks[0]
+
+    proj_html = owner.get(f"/projects/{project}").get_data(as_text=True)
+    proj_text = text_of(proj_html)
+    assert "True total ₹52,000" in proj_text
+    assert "Not billed yet: ₹0" in proj_text
+    proj_blocks = [cls for cls, body in blocks_of(proj_html) if "Landing page" in body]
+    assert len(proj_blocks) == 1 and "block--billed" in proj_blocks[0]
+    assert "block--yes" not in proj_blocks[0]
+    assert "Undo billed" in proj_text

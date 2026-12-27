@@ -139,7 +139,8 @@
       </li>
         {% endif %}
       {% else %}
-      {% set bclass = 'block--free' if e.item.no_charge else ('block--billed' if e.billed else 'block--yes') %}
+      {% set paid = e.billed or (e.already and e.item.price_paise is not none and e.already >= e.item.price_paise) %}
+      {% set bclass = 'block--free' if e.item.no_charge else ('block--billed' if paid else 'block--yes') %}
       <li class="block {{ bclass }} {{ step(0 if e.item.no_charge else e.item.price_paise) }}">
         <p class="block-title"><a href="{{ url_for('extras.view', item_id=e.item.id) }}">{{ e.item.title }}</a></p>
         <p class="block-note">

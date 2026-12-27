@@ -365,6 +365,7 @@ TEXT = {
     "home.across.one": "across {count} extra",
     "home.across.other": "across {count} extras",
     "home.all_billed": "All billed. Nice.",
+    "home.check_bills_now": "Nothing to bill now. Check the bills below.",
     "home.nothing": "Nothing unbilled yet. Next time someone says 'just one small change', put a price on it.",
     "home.noted_part": "{amount} of this is noted by you, not confirmed by the client",
     "home.row_noted": "{amount} of this is noted by you, not confirmed by the client",

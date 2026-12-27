@@ -358,23 +358,33 @@ def build_jobs(data, shown, pager, records, billing_ids, all_open):
         ]
         to_bill_rows.sort(key=lambda r: (-r["amount_paise"], r["id"]))
 
+        line = tally.lines(project["items"])
+        line_billed_at = {}
+        for item in project["items"]:
+            at = billed_map.get(item["id"])
+            if at is not None:
+                key = line[item["id"]]
+                line_billed_at[key] = max(line_billed_at.get(key, 0), at)
+
         owed_ids = {i["id"] for i in figures["unbilled_items"]}
         billed_rows = []
         for item in project["items"]:
             item_id = item["id"]
-            if (item_id not in figures["counted_ids"] or item_id not in billed_map
-                    or item["no_charge"] or item_id in owed_ids):
-                continue
             already = figures["already"].get(item_id, 0)
-            note = (t("billing.over", amount=money.fmt(already - (item["price_paise"] or 0)))
-                    if already > (item["price_paise"] or 0) else "")
+            price = item["price_paise"] or 0
+            covered = already > 0 and already >= price
+            if (item_id not in figures["counted_ids"] or item["no_charge"] or item_id in owed_ids
+                    or (item_id not in billed_map and not covered)):
+                continue
+            note = (t("billing.over", amount=money.fmt(already - price))
+                    if already > price else "")
             billed_rows.append(_counted_row(
                 "billed", item, project,
-                amount_paise=item["price_paise"] or 0,
+                amount_paise=price,
                 already_paise=already,
                 date=_approved_date(item, records),
                 billing_note=note,
-                billed_at=billed_map[item_id],
+                billed_at=billed_map.get(item_id, line_billed_at.get(line[item_id], 0)),
                 billing_id=billing_ids.get(item_id),
             ))
         billed_rows.sort(key=lambda r: (r["billed_at"], r["id"]), reverse=True)
@@ -515,6 +525,8 @@ def index():
         | {e["project"]["id"] for e in waiting}
         | {q["project"]["id"] for q in asked}
         | {e["project"]["id"] for e in resend}
+        | {p["id"] for p in data["projects"]
+           if p["figures"]["overbilled"] or p["figures"]["held"]}
     )
     quiet = [p for p in totals if p["id"] not in full_active_ids][:5]
 
