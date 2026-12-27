@@ -163,7 +163,7 @@ def register(app) -> None:
         conn = db.connect(config["DATA_DIR"])
         try:
             for name, rows in wanted.items():
-                read = []
+                read = None
                 try:
                     jpeg = photo.prepare(os.path.join(folder, name))
                     with db.tx(conn):
@@ -172,7 +172,7 @@ def register(app) -> None:
                     draft = ai.check(adapter.read(
                         jpeg, instructions=ai.INSTRUCTIONS, schema=ai.SCHEMA, model=config["AI_MODEL"],
                         key=config["AI_API_KEY"], deadline=time.monotonic() + config["AI_TIMEOUT_S"]))
-                    read = draft["medicines"] if draft["readable"] else []
+                    read = draft["medicines"] if draft["readable"] else None
                     kind = None if draft["readable"] else "unreadable"
                 except photo.BadPhoto:
                     kind = "photo"

@@ -50,13 +50,15 @@ def pair(wanted: list, read: list) -> tuple:
 
 
 def score(slips: list, max_wrong: float, max_invented: int) -> tuple:
-    """`slips` is [(expected rows, draft rows or [] when the read failed)].
-    Returns (lines to print, passed)."""
+    """`slips` is [(expected rows, draft rows, or None when the slip was not read)].
+    Returns (lines to print, passed). A slip that was not read does not count towards the
+    30: otherwise a run in which every call failed would have nothing wrong and pass."""
     counts = {field: {"right": 0, "blank": 0, "wrong": 0} for field in FIELDS}
-    total = missed = invented = dangerous = 0
+    total = missed = invented = dangerous = done = 0
     for wanted, read in slips:
         total += len(wanted)
-        pairs, lost, extra = pair(wanted, read)
+        done += read is not None
+        pairs, lost, extra = pair(wanted, read or [])
         missed += lost
         invented += extra
         for row, other in pairs:
@@ -65,12 +67,12 @@ def score(slips: list, max_wrong: float, max_invented: int) -> tuple:
             for field in FIELDS:
                 counts[field][outcome[field]] += 1
             dangerous += "wrong" in (outcome["name"], outcome["strength"])
-    passed = (len(slips) >= MIN_SLIPS and invented <= max_invented and total > 0
+    passed = (done >= MIN_SLIPS and invented <= max_invented and total > 0
               and dangerous * 100 <= max_wrong * total)
-    lines = [f"slips: {len(slips)}", f"expected rows: {total}"]
+    lines = [f"slips: {len(slips)}", f"slips read: {done}", f"expected rows: {total}"]
     lines += [f"{field}: right {c['right']}, blank {c['blank']}, wrong {c['wrong']}" for field, c in counts.items()]
     lines += [f"rows missed: {missed}", f"rows invented: {invented}",
               f"rows with a wrong name or strength: {dangerous}", "PASS" if passed else "FAIL"]
-    if len(slips) < MIN_SLIPS:
-        lines.append(f"Fewer than {MIN_SLIPS} slips never passes.")
+    if done < MIN_SLIPS:
+        lines.append(f"Fewer than {MIN_SLIPS} slips read never passes.")
     return lines, passed
