@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A: Home</title><link rel="stylesheet" href="a.css"></head>
+<body class="shell home">
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 5a3.5 3.5 0 010 7M18 15c2.5.5 4 2.5 4 6"/></symbol>
+  <symbol id="am" viewBox="0 0 24 24"><path d="M4 18h16M7 18a5 5 0 0110 0M12 5v4M5 11l2 2M19 11l-2 2"/></symbol>
+  <symbol id="noon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="pm" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 119.500 4 7 7 0 0020 14.5z"/></symbol>
+  <symbol id="late" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500v.5"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 016 0"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></symbol>
+  <symbol id="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<header class="top"><span class="mark">SmritiCare</span></header>
+
+<main>
+  <div class="wide">
+    <h1>Savitri Kulkarni</h1>
+    <nav class="people" aria-label="Choose a parent">
+      <a class="person" href="#" aria-current="page"><span class="av" aria-hidden="true">SK</span>Savitri</a>
+      <a class="person" href="#"><span class="av" aria-hidden="true">र</span><span lang="mr">रमेश</span></a>
+    </nav>
+  </div>
+
+  <div class="col">
+    <section class="visit" aria-labelledby="v">
+      <h2 id="v">Next visit</h2>
+      <p class="soon">In 2 days</p>
+      <p class="when">Wed 13 Jan 2027, 10:30 am</p>
+      <p>Dr Sudha Menon, diabetes<br>Lakeside Clinic, Baner</p>
+      <a class="btn" href="brief.html">Open the brief</a>
+    </section>
+
+    <section class="list" aria-label="Needs doing">
+      <a class="row" href="#"><span class="dot bad"><svg class="i" aria-hidden="true"><use href="#late"/></svg></span><span><b>Book eye check</b><span class="tag bad">Overdue since 5 Jan</span> Rohan</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
+      <a class="row" href="#"><span class="dot"><svg class="i" aria-hidden="true"><use href="#cal"/></svg></span><span><b>Send BP readings to Dr Deshpande</b>Meera, by 15 Jan 2027</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
+      <a class="row" href="medicines.html"><span class="dot warn"><svg class="i" aria-hidden="true"><use href="#bag"/></svg></span><span><b>Buy soon: Metformin 500 mg</b>Runs out 16 Jan 2027 (estimate)</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
+    </section>
+
+    <section class="list" aria-label="Later visits">
+      <a class="row" href="#"><span class="dot"><svg class="i" aria-hidden="true"><use href="#cal"/></svg></span><span><b>Tue 2 Feb 2027</b>Dr Anil Deshpande, City Heart Centre</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
+    </section>
+  </div>
+
+  <div class="col">
+    <section aria-labelledby="d">
+      <h2 id="d">Her medicines through the day</h2>
+      <p class="muted">The number is how many tablets to take.</p>
+      <div class="day">
+        <div class="slot am"><h3><svg class="i" aria-hidden="true"><use href="#am"/></svg>Morning</h3>
+          <ul><li>Metformin 500 mg <b>1</b></li><li>Telmisartan 40 mg <b>1</b></li><li>Levothyroxine 50 mcg <b>1</b></li><li>Metoprolol 25 mg <b>½</b></li></ul></div>
+        <div class="slot noon"><h3><svg class="i" aria-hidden="true"><use href="#noon"/></svg>Afternoon</h3>
+          <ul><li>Calcium with D3 500 mg <b>1</b></li><li>Vitamin B12 1500 mcg <b>1</b></li></ul></div>
+        <div class="slot pm"><h3><svg class="i" aria-hidden="true"><use href="#pm"/></svg>Night</h3>
+          <ul><li>Metformin 500 mg <b>1</b></li><li>Amlodipine 5 mg <b>1</b></li><li>Atorvastatin 10 mg <b>1</b></li><li>Metoprolol 25 mg <b>½</b></li></ul></div>
+      </div>
+      <p class="muted">Only when needed: Paracetamol 650 mg, for knee pain.</p>
+    </section>
+
+    <section class="list" aria-label="Changed since the last visit">
+      <a class="row" href="medicines.html"><span><b>3 medicine changes since 12 Oct 2026</b>Amlodipine now 5 mg. Glimepiride stopped. Vitamin B12 started.</span><svg class="i" aria-hidden="true"><use href="#go"/></svg></a>
+    </section>
+  </div>
+</main>
+
+<nav class="bar" aria-label="Main">
+  <span class="mark">SmritiCare</span>
+  <a href="home.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#home"/></svg>Home</a>
+  <a href="#"><svg class="i" aria-hidden="true"><use href="#folder"/></svg>Files</a>
+  <a href="#"><svg class="i" aria-hidden="true"><use href="#users"/></svg>Family</a>
+</nav>
+</body>
+</html>

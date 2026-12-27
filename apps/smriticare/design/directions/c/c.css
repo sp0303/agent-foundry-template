@@ -1,0 +1,76 @@
+/* Direction C: Clinic pass. One loud thing for the corridor; doses drawn as circles with numbers. */
+@font-face { font-family: "Bricolage"; src: url("../assets/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Deva"; src: url("../assets/noto-deva.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0900-097F, U+200C-200D; }
+
+:root { --ground: #efefea; --surface: #fff; --ink: #191712; --ink2: #504c40; --line: #d6d4ca; --sun: #ffc533; --sun-soft: #ffeeb8; --bad: #a11d12; color-scheme: light; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 400 1.0625rem/1.45 "Bricolage", "Deva", system-ui, sans-serif; background: var(--ground); color: var(--ink); overflow-wrap: break-word; }
+a { color: var(--ink); }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+h1 { font-size: 2rem; line-height: 1.05; font-weight: 800; }
+h2 { font-size: 1.375rem; line-height: 1.15; font-weight: 800; }
+h3 { font-size: 1.1875rem; line-height: 1.25; font-weight: 700; }
+.muted { color: var(--ink2); font-size: 1rem; }
+.sprite { position: absolute; }
+.i { width: 1.4em; height: 1.4em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem 1.25rem; }
+.top a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; text-decoration: none; }
+.mark { font-weight: 800; font-size: 1.25rem; }
+
+/* the pass */
+.pass { background: var(--sun); padding: .25rem 1.25rem 1.5rem; border-radius: 0 0 2rem 2rem; display: grid; gap: .75rem; align-content: start; }
+.pass .top { padding-inline: 0; }
+.count { font-size: 5.5rem; line-height: .9; font-weight: 800; font-variant-numeric: tabular-nums; }
+.count span { font-size: 1.75rem; }
+.pass .when { font-size: 1.5rem; line-height: 1.2; font-weight: 700; }
+.btn { display: flex; justify-content: center; align-items: center; gap: .5rem; min-height: 3.75rem; padding: .75rem 1rem; border-radius: 1rem; background: var(--ink); color: #fff; font-weight: 800; font-size: 1.1875rem; text-decoration: none; text-align: center; }
+
+.body { padding: 1.5rem 1rem 6.5rem; display: grid; gap: 1.75rem; max-width: 40rem; margin-inline: auto; }
+.list { list-style: none; margin-top: .6rem; background: var(--surface); border-radius: 1.25rem; }
+.list li + li { border-top: 1px solid var(--line); }
+.list a, .list .row { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .8rem 1rem; text-decoration: none; }
+.list a > span, .list .row > span { flex: 1; min-width: 0; }
+.list b { display: block; }
+.list a > .num { flex: none; font-size: 2rem; line-height: 1; font-weight: 800; min-width: 2.25rem; text-align: center; }
+.late { color: var(--bad); font-weight: 800; }
+
+/* dose circles. The shapes are drawn through <use>, so their classes cannot be scoped to .dots. */
+.dots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; margin-top: .5rem; font-size: 1rem; }
+.dots svg { display: block; width: 2.5rem; height: 2.5rem; margin: .15rem auto; }
+.ring { fill: none; stroke: var(--line); stroke-width: 3; }
+.full { fill: var(--ink); }
+.halfring { fill: none; stroke: var(--ink); stroke-width: 3; }
+.dots b { display: block; font-size: 1.375rem; line-height: 1.1; }
+.med { background: var(--surface); border-radius: 1.25rem; padding: 1rem; margin-top: .6rem; }
+.med.changed { border: 3px solid var(--ink); }
+.flag { background: var(--sun); margin: -1rem -1rem .75rem; padding: .6rem 1rem; border-radius: 1.05rem 1.05rem 0 0; font-weight: 800; }
+
+.bar { position: fixed; inset: auto 0 0 0; background: var(--surface); display: flex; border-top: 1px solid var(--line); }
+.bar a { flex: 1; display: grid; justify-items: center; min-height: 3.5rem; padding: .5rem; text-decoration: none; color: var(--ink2); }
+.bar a[aria-current] { color: var(--ink); font-weight: 800; background: var(--sun-soft); }
+
+/* brief */
+.brief { background: var(--surface); max-width: 48rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; display: grid; gap: 1.1rem; }
+.brief h2 { margin-bottom: .5rem; }
+.allergy { border: 4px solid var(--bad); color: var(--bad); border-radius: 1rem; padding: .7rem 1rem; font-weight: 800; font-size: 1.25rem; }
+.changes { background: var(--sun-soft); border-radius: 1.25rem; padding: 1rem; }
+.changes ul { list-style: none; }
+.changes li { border-top: 2px solid var(--ink); padding-top: .5rem; margin-top: .75rem; }
+.changes strong { display: block; font-size: 1.375rem; line-height: 1.2; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+tbody th { font-weight: 400; }
+.dose { text-align: right; white-space: nowrap; padding-left: .75rem; }
+td.dose { font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+ol, .plain { padding-left: 1.3rem; }
+
+@media (min-width: 64rem) {
+  .home { display: grid; grid-template-columns: 28rem minmax(0, 1fr); min-height: 100vh; }
+  .home .pass { border-radius: 0; padding: 1.5rem 2.5rem; gap: 1.25rem; }
+  .home .count { font-size: 9rem; }
+  .home .body { width: 100%; max-width: 56rem; margin: 0; padding: 5rem 2.5rem 2rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .home .bar { inset: 0 0 auto 28rem; justify-content: flex-end; border-top: 0; background: var(--ground); padding: .5rem 2rem; gap: .5rem; }
+  .home .bar a { flex: none; display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .5rem 1rem; border-radius: 99px; }
+}
+@media (max-height: 30rem) { .bar { position: static; } }

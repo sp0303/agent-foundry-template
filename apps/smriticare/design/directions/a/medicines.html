@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A: Medicines</title><link rel="stylesheet" href="a.css"></head>
+<body class="shell">
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 5a3.5 3.5 0 010 7M18 15c2.5.5 4 2.5 4 6"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+</svg>
+
+<header class="top"><a class="back" href="#"><svg class="i" aria-hidden="true"><use href="#back"/></svg>Back to Savitri's file</a></header>
+
+<main>
+  <div class="wide"><h1>Savitri's medicines</h1><a class="btn" href="#">Add a medicine</a></div>
+
+  <section class="col" aria-labelledby="c">
+    <h2 id="c">Changed or new since 12 Oct</h2>
+    <article class="med">
+      <h3>Amlodipine 5 mg <span class="tag">Changed</span></h3>
+      <p class="muted">Blood pressure. Dr Anil Deshpande.</p>
+      <div class="change"><b>Was 2.5 mg, now 5 mg</b><br>3 Dec 2026. BP was high at home.</div>
+      <div class="cells"><div class="cell none">Morning<b>0</b></div><div class="cell none">Afternoon<b>0</b></div><div class="cell pm">Night<b>1</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Vitamin B12 1500 mcg <span class="tag">Started</span></h3>
+      <p class="muted">Low B12. Started 2 Nov 2026.</p>
+      <div class="cells"><div class="cell none">Morning<b>0</b></div><div class="cell noon">Afternoon<b>1</b></div><div class="cell none">Night<b>0</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Glimepiride 1 mg <span class="tag bad">Stopped</span></h3>
+      <p>18 Nov 2026. Sugar went low twice. <b>Do not count it below.</b></p>
+    </article>
+  </section>
+
+  <section class="col" aria-labelledby="s">
+    <h2 id="s">Also taking</h2>
+    <article class="med">
+      <h3>Metformin 500 mg <span class="tag warn">Buy soon</span></h3>
+      <p class="muted">Sugar, after food. Runs out 16 Jan 2027 (estimate).</p>
+      <div class="cells"><div class="cell am">Morning<b>1</b></div><div class="cell none">Afternoon<b>0</b></div><div class="cell pm">Night<b>1</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Telmisartan 40 mg</h3><p class="muted">Blood pressure</p>
+      <div class="cells"><div class="cell am">Morning<b>1</b></div><div class="cell none">Afternoon<b>0</b></div><div class="cell none">Night<b>0</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Metoprolol 25 mg</h3><p class="muted">Heart rate</p>
+      <div class="cells"><div class="cell am">Morning<b>½</b></div><div class="cell none">Afternoon<b>0</b></div><div class="cell pm">Night<b>½</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Levothyroxine 50 mcg</h3><p class="muted">Thyroid, before breakfast</p>
+      <div class="cells"><div class="cell am">Morning<b>1</b></div><div class="cell none">Afternoon<b>0</b></div><div class="cell none">Night<b>0</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Atorvastatin 10 mg</h3><p class="muted">Cholesterol</p>
+      <div class="cells"><div class="cell none">Morning<b>0</b></div><div class="cell none">Afternoon<b>0</b></div><div class="cell pm">Night<b>1</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Calcium with D3 500 mg</h3><p class="muted">Bones</p>
+      <div class="cells"><div class="cell none">Morning<b>0</b></div><div class="cell noon">Afternoon<b>1</b></div><div class="cell none">Night<b>0</b></div></div>
+    </article>
+    <article class="med">
+      <h3>Paracetamol 650 mg</h3><p><b>Only when needed</b>, for knee pain.</p>
+    </article>
+  </section>
+</main>
+
+<nav class="bar" aria-label="Main">
+  <span class="mark">SmritiCare</span>
+  <a href="home.html"><svg class="i" aria-hidden="true"><use href="#home"/></svg>Home</a>
+  <a href="#" aria-current="page"><svg class="i" aria-hidden="true"><use href="#folder"/></svg>Files</a>
+  <a href="#"><svg class="i" aria-hidden="true"><use href="#users"/></svg>Family</a>
+</nav>
+</body>
+</html>
